@@ -10,42 +10,33 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** User choices. API keys are encrypted with a key that never leaves the phone's Keystore. */
+/** User choices. The Claude key is encrypted with a key that never leaves the phone's Keystore. */
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-
-    var mode: CoachMode
-        get() = CoachMode.entries.firstOrNull { it.name == prefs.getString("mode", null) } ?: CoachMode.GAME
-        set(v) = prefs.edit().putString("mode", v.name).apply()
 
     var goal: String
         get() = prefs.getString("goal", "").orEmpty()
         set(v) = prefs.edit().putString("goal", v).apply()
 
-    var language: AnswerLanguage
-        get() = AnswerLanguage.entries.firstOrNull { it.name == prefs.getString("language", null) } ?: AnswerLanguage.KHMER
-        set(v) = prefs.edit().putString("language", v.name).apply()
+    var automatic: Boolean
+        get() = prefs.getBoolean("automatic", true)
+        set(v) = prefs.edit().putBoolean("automatic", v).apply()
 
-    /** Seconds between automatic looks; 0 means only when tapped. */
-    var intervalSeconds: Int
-        get() = prefs.getInt("interval", 0)
-        set(v) = prefs.edit().putInt("interval", v).apply()
-
-    var model: CoachModel
-        get() = CoachModel.entries.firstOrNull { it.name == prefs.getString("model", null) } ?: CoachModel.GEMINI_SMART
-        set(v) = prefs.edit().putString("model", v.name).apply()
+    var inKhmer: Boolean
+        get() = prefs.getBoolean("khmer", true)
+        set(v) = prefs.edit().putBoolean("khmer", v).apply()
 
     var speak: Boolean
         get() = prefs.getBoolean("speak", false)
         set(v) = prefs.edit().putBoolean("speak", v).apply()
 
-    fun apiKey(provider: Provider): String? = prefs.getString("key_$provider", null)?.let { stored ->
-        // If the Keystore entry was lost (e.g. phone reset), treat it as "no key saved".
-        runCatching { decrypt(stored) }.getOrNull()
-    }
-
-    fun saveApiKey(provider: Provider, key: String) =
-        prefs.edit().putString("key_$provider", encrypt(key)).apply()
+    /** Null when Claude is not connected. */
+    var apiKey: String?
+        get() = prefs.getString("key_CLAUDE", null)?.let { stored ->
+            // If the Keystore entry was lost (e.g. phone reset), the user has to connect again.
+            runCatching { decrypt(stored) }.getOrNull()
+        }
+        set(v) = prefs.edit().putString("key_CLAUDE", v?.let(::encrypt)).apply()
 
     private fun secretKey(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -72,17 +63,9 @@ class Settings(context: Context) {
         return String(cipher.doFinal(bytes, IV_SIZE, bytes.size - IV_SIZE))
     }
 
-    companion object {
-        /** Which AI a pasted key belongs to, or null if it cannot be a key. */
-        fun providerOf(key: String): Provider? = when {
-            key.length < 20 || key.any { it.code !in 33..126 } -> null
-            key.startsWith("sk-ant-") -> Provider.CLAUDE
-            key.startsWith("AIza") || key.startsWith("AQ.") -> Provider.GEMINI
-            else -> null
-        }
-
-        private const val ALIAS = "api_key"
-        private const val TRANSFORM = "AES/GCM/NoPadding"
-        private const val IV_SIZE = 12
+    private companion object {
+        const val ALIAS = "api_key"
+        const val TRANSFORM = "AES/GCM/NoPadding"
+        const val IV_SIZE = 12
     }
 }

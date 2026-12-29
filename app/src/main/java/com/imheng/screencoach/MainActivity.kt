@@ -4,30 +4,36 @@ import android.Manifest
 import android.content.Intent
 import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
 import android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION
 import android.provider.Settings.canDrawOverlays
-import android.widget.ArrayAdapter
+import android.view.View
+import android.widget.CompoundButton
 import android.widget.EditText
-import android.widget.RadioGroup
-import android.widget.Spinner
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.net.toUri
+import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.textfield.TextInputLayout
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
+/** Connect Claude once, then one Start button. */
 class MainActivity : AppCompatActivity() {
     private lateinit var settings: Settings
+    private var overlayHelp: AlertDialog? = null
 
     private val askNotifications = registerForActivityResult(RequestPermission()) {
         // The app works without it; Android then only hides the notification.
@@ -38,9 +44,10 @@ class MainActivity : AppCompatActivity() {
         val data = result.data
         if (result.resultCode == RESULT_OK && data != null) {
             WatchService.start(this, data)
-            toast(R.string.started)
+            // Out of the way: the user wants their game, not this screen.
+            moveTaskToBack(true)
         } else {
-            toast(R.string.consent_denied)
+            Toast.makeText(this, R.string.consent_denied, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -49,31 +56,40 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         settings = Settings(this)
 
-        showKeyState()
-        findViewById<MaterialButton>(R.id.save_key).setOnClickListener { saveKey() }
+        find<View>(R.id.connect).setOnClickListener { connect() }
+        find<View>(R.id.get_key).setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, KEYS_PAGE.toUri())) }
+        find<View>(R.id.disconnect).setOnClickListener {
+            WatchService.stop(this)
+            settings.apiKey = null
+            showConnected()
+        }
 
-        findViewById<RadioGroup>(R.id.mode).check(
-            if (settings.mode == CoachMode.GAME) R.id.mode_game else R.id.mode_task,
-        )
-        findViewById<EditText>(R.id.goal).setText(settings.goal)
-        fill(R.id.language, AnswerLanguage.entries.map { it.label }, settings.language.ordinal)
-        fill(
-            R.id.interval,
-            INTERVALS.map { if (it == 0) getString(R.string.interval_manual) else getString(R.string.interval_seconds, it) },
-            INTERVALS.indexOf(settings.intervalSeconds).coerceAtLeast(0),
-        )
-        fill(
-            R.id.model,
-            listOf(R.string.model_gemini_smart, R.string.model_gemini_fast, R.string.model_opus, R.string.model_sonnet, R.string.model_haiku).map(::getString),
-            settings.model.ordinal,
-        )
-        findViewById<MaterialSwitch>(R.id.speak).isChecked = settings.speak
+        find<EditText>(R.id.goal).setText(settings.goal)
+        find<CompoundButton>(R.id.automatic).isChecked = settings.automatic
+        find<CompoundButton>(R.id.khmer).isChecked = settings.inKhmer
+        find<CompoundButton>(R.id.speak).isChecked = settings.speak
+        showConnected()
 
-        val start = findViewById<MaterialButton>(R.id.start)
+        val start = find<MaterialButton>(R.id.start)
         start.setOnClickListener { if (WatchService.running.value) WatchService.stop(this) else begin() }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 WatchService.running.collect { start.setText(if (it) R.string.stop else R.string.start) }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (overlayHelp?.isShowing != true) return
+        lifecycleScope.launch {
+            // Android can take a moment to report the permission the user just gave.
+            repeat(5) {
+                if (canDrawOverlays(this@MainActivity)) {
+                    overlayHelp?.dismiss()
+                    return@launch begin()
+                }
+                delay(400)
             }
         }
     }
@@ -83,61 +99,80 @@ class MainActivity : AppCompatActivity() {
         saveChoices()
     }
 
-    private fun saveKey(): Boolean {
-        val field = findViewById<EditText>(R.id.key)
-        val key = field.text.toString().trim()
-        val provider = Settings.providerOf(key)
-        if (provider == null) {
-            toast(R.string.key_bad)
-            return false
-        }
-        settings.saveApiKey(provider, key)
-        field.text.clear()
-        showKeyState()
-        return true
+    private fun showConnected() {
+        val connected = settings.apiKey != null
+        find<View>(R.id.connect_group).isVisible = !connected
+        find<View>(R.id.ready_group).isVisible = connected
     }
 
-    private fun showKeyState() {
-        val saved = Provider.entries.filter { settings.apiKey(it) != null }.joinToString { it.label }
-        findViewById<TextInputLayout>(R.id.key_layout).hint =
-            if (saved.isEmpty()) getString(R.string.key_hint) else getString(R.string.key_saved, saved)
+    /** Tries the key with a tiny question, so that a problem shows here and not in the middle of a game. */
+    private fun connect() {
+        val field = find<EditText>(R.id.key)
+        val layout = find<TextInputLayout>(R.id.key_layout)
+        val button = find<MaterialButton>(R.id.connect)
+        val key = field.text.toString().trim()
+        if (!Coach.looksLikeKey(key)) {
+            layout.error = getString(R.string.key_bad)
+            return
+        }
+
+        layout.error = null
+        button.isEnabled = false
+        button.setText(R.string.checking)
+        lifecycleScope.launch {
+            val failure = withContext(Dispatchers.IO) { Coach(key).check() }
+            button.isEnabled = true
+            button.setText(R.string.connect)
+            // When Claude is only busy, the key itself was accepted.
+            if (failure == null || failure.reason == Failure.LIMIT || failure.reason == Failure.BUSY) {
+                settings.apiKey = key
+                field.text.clear()
+                showConnected()
+            } else {
+                layout.error = failure.message(this@MainActivity)
+            }
+        }
     }
 
     private fun saveChoices() {
-        settings.mode = if (findViewById<RadioGroup>(R.id.mode).checkedRadioButtonId == R.id.mode_task) CoachMode.TASK else CoachMode.GAME
-        settings.goal = findViewById<EditText>(R.id.goal).text.toString()
-        settings.language = AnswerLanguage.entries[selected(R.id.language)]
-        settings.intervalSeconds = INTERVALS[selected(R.id.interval)]
-        settings.model = CoachModel.entries[selected(R.id.model)]
-        settings.speak = findViewById<MaterialSwitch>(R.id.speak).isChecked
+        settings.goal = find<EditText>(R.id.goal).text.toString()
+        settings.automatic = find<CompoundButton>(R.id.automatic).isChecked
+        settings.inKhmer = find<CompoundButton>(R.id.khmer).isChecked
+        settings.speak = find<CompoundButton>(R.id.speak).isChecked
     }
 
     private fun begin() {
         saveChoices()
-        // A key that was pasted but not saved is saved now.
-        if (findViewById<EditText>(R.id.key).text.isNotBlank() && !saveKey()) return
-        val provider = settings.model.provider
-        if (settings.apiKey(provider) == null) {
-            Toast.makeText(this, getString(R.string.need_key, provider.label), Toast.LENGTH_LONG).show()
-            return
+        when {
+            !canDrawOverlays(this) -> askForOverlay()
+            Build.VERSION.SDK_INT >= 33 -> askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else -> askForScreen()
         }
-        if (!canDrawOverlays(this)) {
-            MaterialAlertDialogBuilder(this)
-                .setMessage(R.string.need_overlay)
-                .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.open_settings) { _, _ ->
-                    startActivity(Intent(ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-                }
-                .show()
-            return
-        }
-        if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else askForScreen()
     }
+
+    /** Stays open while the user visits Android's settings; [onResume] continues once the permission is given. */
+    private fun askForOverlay() {
+        // Android 15 refuses this permission to apps installed from a file until the user allows it in App info.
+        val restricted = Build.VERSION.SDK_INT >= 35
+        val builder = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.overlay_title)
+            .setMessage(if (restricted) R.string.overlay_help_restricted else R.string.overlay_help)
+            .setPositiveButton(R.string.open_settings, null)
+            .setNegativeButton(R.string.cancel, null)
+        if (restricted) builder.setNeutralButton(R.string.open_app_info, null)
+        overlayHelp = builder.show().apply {
+            // Set here, not in the builder, because builder listeners close the dialog.
+            getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { openSettings(ACTION_MANAGE_OVERLAY_PERMISSION) }
+            getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { openSettings(ACTION_APPLICATION_DETAILS_SETTINGS) }
+        }
+    }
+
+    private fun openSettings(action: String) = startActivity(Intent(action, "package:$packageName".toUri()))
 
     private fun askForScreen() {
         val manager = getSystemService(MediaProjectionManager::class.java)
         askScreen.launch(
-            // Android 14+ can offer "one app only"; the coach needs the whole screen.
+            // Android 14+ can offer "one app only"; Claude needs the whole screen.
             if (Build.VERSION.SDK_INT >= 34) {
                 manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
             } else {
@@ -146,16 +181,9 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun fill(id: Int, items: List<String>, selected: Int) = findViewById<Spinner>(id).run {
-        adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, items)
-        setSelection(selected)
-    }
-
-    private fun selected(id: Int) = findViewById<Spinner>(id).selectedItemPosition.coerceAtLeast(0)
-
-    private fun toast(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+    private fun <T : View> find(id: Int): T = findViewById(id)
 
     private companion object {
-        val INTERVALS = listOf(0, 10, 20, 30, 60)
+        const val KEYS_PAGE = "https://platform.claude.com/keys/api-keys"
     }
 }
