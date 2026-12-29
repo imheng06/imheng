@@ -6,6 +6,7 @@ import android.util.Base64
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -33,14 +34,21 @@ class WatchFlowTest {
     private val device = UiDevice.getInstance(instrumentation)
     private val server = MockWebServer()
 
+    /** Slow machines can pass -e slow 10 to make every wait ten times longer. */
+    private val slow = InstrumentationRegistry.getArguments().getString("slow")?.toLong() ?: 1L
+
     @Before fun setUp() {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) = MockResponse()
                 .setHeader("content-type", "application/json")
                 .setBody(
-                    """{"id":"m","type":"message","role":"assistant","model":"claude-opus-5-6",
-                    "content":[{"type":"text","text":"$TIP"}],"stop_reason":"end_turn","stop_sequence":null,
-                    "usage":{"input_tokens":1000,"output_tokens":100}}""",
+                    if (request.path!!.contains("generateContent")) {
+                        """{"candidates":[{"content":{"parts":[{"text":"$TIP"}]},"finishReason":"STOP"}]}"""
+                    } else {
+                        """{"id":"m","type":"message","role":"assistant","model":"claude-opus-5-6",
+                        "content":[{"type":"text","text":"$TIP"}],"stop_reason":"end_turn","stop_sequence":null,
+                        "usage":{"input_tokens":1000,"output_tokens":100}}"""
+                    },
                 )
         }
         server.start()
@@ -68,19 +76,25 @@ class WatchFlowTest {
         device.executeShellCommand("screencap -p $dir/$name.png")
     }
 
-    private fun find(id: String): UiObject2 {
-        val found = device.wait(Until.findObject(By.res(app.packageName, id)), 10_000)
-        if (found == null) shot("missing_$id")
-        assertNotNull("missing $id", found)
-        return found
+    /** Polls with a fresh view of the screen: UiAutomator can keep an outdated copy of floating windows. */
+    private fun waitFor(what: String, seconds: Int, selector: BySelector): UiObject2 {
+        val end = System.currentTimeMillis() + seconds * 1000 * slow
+        while (System.currentTimeMillis() < end) {
+            instrumentation.uiAutomation.serviceInfo = instrumentation.uiAutomation.serviceInfo
+            device.findObject(selector)?.let { return it }
+            Thread.sleep(250)
+        }
+        shot("missing_$what")
+        throw AssertionError("not on screen: $what")
     }
 
-    private fun waitForText(text: String) =
-        assertTrue("no text: $text", device.wait(Until.hasObject(By.textContains(text)), 15_000))
+    private fun find(id: String) = waitFor(id, 10, By.res(app.packageName, id))
+
+    private fun waitForText(text: String) = waitFor("text", 15, By.textContains(text))
 
     /** Returns the picture size and prompt the app sent. */
     private fun sentLook(): Triple<Int, Int, String> {
-        val request = server.takeRequest(15, TimeUnit.SECONDS)
+        val request = server.takeRequest(15 * slow, TimeUnit.SECONDS)
         assertNotNull("nothing was sent to the AI", request)
         val content = JSONObject(request!!.body.readUtf8()).getJSONArray("messages").getJSONObject(0).getJSONArray("content")
         val bytes = Base64.decode(content.getJSONObject(0).getJSONObject("source").getString("data"), Base64.DEFAULT)
@@ -95,7 +109,7 @@ class WatchFlowTest {
         assertTrue(!raw.contains("sk-ant"))
     }
 
-    @Test fun watchLookRotateAskPauseStop() {
+    private fun startWatching() {
         app.startActivity(
             app.packageManager.getLaunchIntentForPackage(app.packageName)!!
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
@@ -110,10 +124,29 @@ class WatchFlowTest {
 
         // Android's own screen-sharing question.
         val allow = Pattern.compile("(start now|start recording|start|share screen|next)", Pattern.CASE_INSENSITIVE)
-        val button = device.wait(Until.findObject(By.pkg("com.android.systemui").clickable(true).text(allow)), 10_000)
+        val button = device.wait(Until.findObject(By.pkg("com.android.systemui").clickable(true).text(allow)), 10_000 * slow)
         shot("3_consent")
         button?.click()
         find("bubble")
+    }
+
+    @Test fun geminiLooksAutomatically() {
+        Settings(app).apply {
+            saveApiKey(Provider.GEMINI, "AIzaTest")
+            model = CoachModel.GEMINI_SMART
+            intervalSeconds = 10
+        }
+        startWatching()
+        device.pressHome()
+        val request = server.takeRequest(40 * slow, TimeUnit.SECONDS)
+        assertNotNull("no automatic look", request)
+        assertTrue(request!!.path!!.contains("gemini-3.8-flash:generateContent"))
+        waitForText(TIP)
+        shot("8_auto")
+    }
+
+    @Test fun watchLookRotateAskPauseStop() {
+        startWatching()
 
         // Look now, on the home screen, over another app.
         device.pressHome()
@@ -126,18 +159,17 @@ class WatchFlowTest {
         shot("4_tip")
 
         // Rotate inside an app that supports it: the picture must follow.
-        app.startActivity(
-            Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        // (Not Android's Settings app: it hides all floating windows for security.)
+        app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         device.setOrientationLeft()
         device.waitForIdle()
-        Thread.sleep(2000)
+        Thread.sleep(2000 * slow)
         find("look").click()
         val landscape = sentLook()
         shot("5_landscape")
         assertTrue("expected a landscape picture: $landscape", landscape.first > landscape.second)
         device.setOrientationNatural()
-        Thread.sleep(2000)
+        Thread.sleep(2000 * slow)
 
         // Ask a question.
         find("ask").click()
@@ -154,7 +186,7 @@ class WatchFlowTest {
         shot("7_paused")
 
         find("stop").click()
-        assertTrue(device.wait(Until.gone(By.res(app.packageName, "bubble")), 10_000))
+        assertTrue(device.wait(Until.gone(By.res(app.packageName, "bubble")), 10_000 * slow))
         assertEquals(false, WatchService.running.value)
     }
 

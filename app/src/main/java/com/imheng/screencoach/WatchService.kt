@@ -139,7 +139,7 @@ class WatchService : Service(), Overlay.Actions {
         lookJob = scope.launch {
             // Give the keyboard time to close so it is not in the picture.
             if (question != null) delay(400)
-            val frame = grabber?.grab()
+            val frame = grabWithoutCard()
             if (frame == null) {
                 if (!automatic) overlay?.showText(getString(R.string.err_no_frame))
                 return@launch
@@ -166,6 +166,19 @@ class WatchService : Service(), Overlay.Actions {
         }
     }
 
+    /** The advice card would hide part of the game, so take it away for a moment. */
+    private suspend fun grabWithoutCard(): Frame? {
+        val o = overlay
+        if (o == null || !o.isCardOpen) return grabber?.grab()
+        o.setHidden(true)
+        try {
+            delay(300)
+            return grabber?.grab()
+        } finally {
+            o.setHidden(false)
+        }
+    }
+
     private suspend fun show(result: LookResult, automatic: Boolean) {
         // Do not cover a question the user started typing meanwhile.
         if (automatic && overlay?.isAsking == true) return
@@ -179,7 +192,7 @@ class WatchService : Service(), Overlay.Actions {
             }
             is LookResult.Silent -> if (!automatic) overlay?.showText(getString(R.string.nothing))
             is LookResult.Failed -> {
-                overlay?.showText(failureText(result))
+                overlay?.showText(failureText(result), if (automatic) 8_000 else 0)
                 when (result.reason) {
                     // Trying again would fail the same way, so stop spending the user's time.
                     Failure.AUTH, Failure.BILLING, Failure.MODEL -> if (automatic) {

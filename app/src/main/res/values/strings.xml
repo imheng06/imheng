@@ -5,7 +5,7 @@
     <string name="key_hint">Paste your Gemini or Claude key</string>
     <string name="key_saved">Saved on this phone (encrypted): %1$s</string>
     <string name="key_save">Save key</string>
-    <string name="key_help">Free: create a Gemini key at aistudio.google.com. The key in your Screen Watcher app also works. Paid: create a Claude key at platform.claude.com and set a spending limit there first.</string>
+    <string name="key_help">Free: create a Gemini key at aistudio.google.com. Paid: create a Claude key at platform.claude.com and set a spending limit there first.</string>
     <string name="key_bad">That does not look like a key. Gemini keys start with AIza or AQ. and Claude keys start with sk-ant-</string>
     <string name="goal_title">2. What are you doing?</string>
     <string name="mode_game">Playing a game</string>

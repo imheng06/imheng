@@ -5,7 +5,7 @@
     <string name="key_hint">បិទភ្ជាប់ Gemini key ឬ Claude key</string>
     <string name="key_saved">បានរក្សាទុកក្នុងទូរស័ព្ទនេះ (បានអ៊ិនគ្រីប)៖ %1$s</string>
     <string name="key_save">រក្សាទុក key</string>
-    <string name="key_help">ឥតគិតថ្លៃ៖ បង្កើត Gemini key នៅ aistudio.google.com។ Key ក្នុងកម្មវិធី Screen Watcher របស់អ្នកក៏ប្រើបានដែរ។ បង់លុយ៖ បង្កើត Claude key នៅ platform.claude.com ហើយកំណត់កម្រិតចំណាយនៅទីនោះជាមុន។</string>
+    <string name="key_help">ឥតគិតថ្លៃ៖ បង្កើត Gemini key នៅ aistudio.google.com។ បង់លុយ៖ បង្កើត Claude key នៅ platform.claude.com ហើយកំណត់កម្រិតចំណាយនៅទីនោះជាមុន។</string>
     <string name="key_bad">នេះមិនដូចជា key ទេ។ Gemini key ចាប់ផ្ដើមដោយ AIza ឬ AQ. ហើយ Claude key ចាប់ផ្ដើមដោយ sk-ant-</string>
     <string name="goal_title">២. តើអ្នកកំពុងធ្វើអ្វី?</string>
     <string name="mode_game">លេងហ្គេម</string>

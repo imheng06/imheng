@@ -68,7 +68,8 @@ class ScreenGrabber(context: Context, private val projection: MediaProjection, o
             d.surface = r.surface
             newest?.close()
             newest = null
-            old?.close()
+            // Android switches to the new reader a moment later and may still draw into the old one.
+            handler.postDelayed({ old?.close() }, 2000)
         }
     }
 

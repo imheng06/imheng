@@ -90,6 +90,12 @@ class Overlay(private val context: Context, private val actions: Actions) {
     /** True while the user is typing, so automatic advice must not interrupt. */
     val isAsking get() = askRow.visibility == View.VISIBLE
 
+    val isCardOpen get() = card.visibility == View.VISIBLE
+
+    fun setHidden(hidden: Boolean) {
+        root.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
+    }
+
     private fun hideCard() {
         closeQuestion()
         card.visibility = View.GONE
