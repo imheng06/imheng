@@ -42,7 +42,7 @@ class InkView(context: Context) : View(context) {
     var under: Bitmap? = null; set(v) { field = v; stale() }
     var ruler = false; set(v) { field = v; if (v) { val p = toSheet(width / 2f, height / 2f); rx = p[0]; ry = p[1] }; invalidate() }
 
-    private var doc = Ink()
+    internal var doc = Ink(); private set
     private val undo = ArrayDeque<Ink>(); private val redo = ArrayDeque<Ink>()
     val canUndo get() = undo.isNotEmpty(); val canRedo get() = redo.isNotEmpty()
     var selection = emptySet<Int>(); private set
@@ -184,19 +184,28 @@ class InkView(context: Context) : View(context) {
                     invalidate()
                 }
                 two -> {}
-                current != null -> {
-                    for (h in 0 until e.historySize) point(e.getHistoricalX(h), e.getHistoricalY(h), e.getHistoricalPressure(h), pen); point(e.x, e.y, e.pressure, pen)
-                    if (hypot(e.x - sx, e.y - sy) > 9 * density) { sx = e.x; sy = e.y; removeCallbacks(hold); if (!straight && edge == 0) postDelayed(hold, 650) }
-                    current = stroke(); invalidate()
-                }
-                rub != null -> { for (h in 0 until e.historySize) erase(toSheet(e.getHistoricalX(h), e.getHistoricalY(h))); rub = toSheet(e.x, e.y).also(::erase); invalidate() }
-                drag != null -> { val p = toSheet(e.x, e.y); val b = bounds()!!
-                    drag = if (resizing) { val s = (hypot(p[0] - b.l, p[1] - b.t) / hypot(b.w, b.h)).coerceIn(0.1f, 10f); Move(s, b.l - b.l * s, b.t - b.t * s) } else Move(1f, p[0] - sx, p[1] - sy); invalidate() }
-                loop != null -> { val p = toSheet(e.x, e.y); loopPts.add(p[0]); loopPts.add(p[1]); loop!!.lineTo(p[0], p[1]); invalidate() }
+                else -> follow(e, pen)
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { removeCallbacks(hold); finish(e.actionMasked == MotionEvent.ACTION_CANCEL); if (e.actionMasked == MotionEvent.ACTION_UP) performClick() }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { // A quick stroke ends where the finger leaves, which can be far from the last movement.
+                if (e.actionMasked == MotionEvent.ACTION_UP && !two) follow(e, pen)
+                removeCallbacks(hold); finish(e.actionMasked == MotionEvent.ACTION_CANCEL); if (e.actionMasked == MotionEvent.ACTION_UP) performClick() }
         }
         return true
+    }
+
+    /** What the finger or pen does now, up to its newest position. */
+    private fun follow(e: MotionEvent, pen: Boolean) {
+        when {
+            current != null -> {
+                for (h in 0 until e.historySize) point(e.getHistoricalX(h), e.getHistoricalY(h), e.getHistoricalPressure(h), pen); point(e.x, e.y, e.pressure, pen)
+                if (hypot(e.x - sx, e.y - sy) > 9 * density) { sx = e.x; sy = e.y; removeCallbacks(hold); if (!straight && edge == 0) postDelayed(hold, 650) }
+                current = stroke(); invalidate()
+            }
+            rub != null -> { for (h in 0 until e.historySize) erase(toSheet(e.getHistoricalX(h), e.getHistoricalY(h))); rub = toSheet(e.x, e.y).also(::erase); invalidate() }
+            drag != null -> { val p = toSheet(e.x, e.y); val b = bounds()!!
+                drag = if (resizing) { val s = (hypot(p[0] - b.l, p[1] - b.t) / hypot(b.w, b.h)).coerceIn(0.1f, 10f); Move(s, b.l - b.l * s, b.t - b.t * s) } else Move(1f, p[0] - sx, p[1] - sy); invalidate() }
+            loop != null -> { val p = toSheet(e.x, e.y); loopPts.add(p[0]); loopPts.add(p[1]); loop!!.lineTo(p[0], p[1]); invalidate() }
+        }
     }
 
     override fun performClick(): Boolean { super.performClick(); return true }
