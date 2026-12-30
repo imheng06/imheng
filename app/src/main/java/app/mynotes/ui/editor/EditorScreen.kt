@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -193,7 +194,9 @@ private fun Ready(vm: EditorViewModel, phase: EditorPhase.Ready, isNew: Boolean,
             Add.PAGE -> { fields.keyboard(false); vm.newPage { id -> nav.page(id) } }
         }
     }
-    LaunchedEffect(start) { when (start) { "audio" -> add(Add.AUDIO); "camera" -> add(Add.CAMERA); "scan" -> add(Add.SCAN); "drawing" -> add(Add.DRAWING); "checklist" -> { fields.body.toggleLine(BlockType.CHECK); fields.focusBody() } } }
+    // Once only: coming back from the camera must not open it again.
+    var begun by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(start) { if (!begun) { begun = true; when (start) { "audio" -> add(Add.AUDIO); "camera" -> add(Add.CAMERA); "scan" -> add(Add.SCAN); "drawing" -> add(Add.DRAWING); "checklist" -> { fields.body.toggleLine(BlockType.CHECK); fields.focusBody() } } } }
     BackHandler(finding) { finding = false; fields.body.find("") }
 
     val private = vm.meta?.isPrivate == true

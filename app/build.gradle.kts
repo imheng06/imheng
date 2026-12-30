@@ -59,7 +59,8 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.maxHeapSize = "2g"
-                it.maxParallelForks = 3
+                // The tests with a cloud server share its one account.
+                it.maxParallelForks = if (providers.gradleProperty("cloud.url").isPresent) 1 else 3
                 it.systemProperty("robolectric.graphicsMode", "NATIVE")
                 providers.gradleProperty("shots.dir").orNull?.let { d -> it.systemProperty("shots.dir", d) }
                 for (k in listOf("cloud.url", "format.update")) providers.gradleProperty(k).orNull?.let { d -> it.systemProperty(k, d) }

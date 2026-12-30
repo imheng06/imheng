@@ -61,9 +61,16 @@ class Ocr(private val app: Context, private val notes: NoteRepository, private v
         // The native code blocks its thread, so another one passes on a cancellation.
         val stop = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { Tesseract.cancel(h) } }
         try {
-            val out = Tesseract.read(h, grey, b.width, b.height, 3, 300)?.decodeToString()
-            ensureActive()
-            parse(out ?: throw IOException("ocr"))
+            fun read(px: ByteArray, w: Int, mode: Int): List<Line> { val o = Tesseract.read(h, px, w, b.height, mode, 300)?.decodeToString(); ensureActive(); return parse(o ?: throw IOException("ocr")) }
+            val auto = read(grey, b.width, AUTO)
+            // The engine's own layout analysis takes Khmer signs above and below the line apart and gets a third of
+            // the letters wrong. Reading column by column brings that to about one in twenty-five.
+            if (auto.isNotEmpty() && auto.none { l -> l.text.any { it in '\u1780'..'\u17FF' } }) auto
+            else columns(grey, b.width, b.height).flatMap { c ->
+                val w = c.last - c.first + 1
+                val part = if (w == b.width) grey else ByteArray(w * b.height).also { for (y in 0 until b.height) grey.copyInto(it, y * w, y * b.width + c.first, y * b.width + c.last + 1) }
+                read(part, w, COLUMN).map { Line(it.l + c.first, it.t, it.r + c.first, it.b, it.sure, it.text, it.lastOfParagraph) }
+            }.ifEmpty { auto }
         } finally { withContext(NonCancellable) { stop.cancelAndJoin() }; Tesseract.close(h) }
     } }
 
@@ -109,9 +116,27 @@ class Ocr(private val app: Context, private val notes: NoteRepository, private v
             return out
         }
 
+        private const val AUTO = 3; private const val COLUMN = 4
+
+        /** The columns of a page: parts with empty strips from top to bottom between them. */
+        internal fun columns(g: ByteArray, w: Int, h: Int): List<IntRange> {
+            val dark = g.fold(0L) { a, x -> a + (x.toInt() and 255) } / g.size - 50
+            val ink = LongArray(w); for (i in g.indices) if ((g[i].toInt() and 255) < dark) ink[i % w]++
+            val all = ink.sum(); val out = ArrayList<IntRange>(); var last = 0; var x = 0; var before = 0L
+            while (x < w) {
+                var e = x; while (e < w && ink[e] <= h * 0.002) e++
+                if (e == x) { before += ink[x++]; continue }
+                if (e - x >= w * 0.025) { val rest = (e until w).sumOf { ink[it] }; if (before > all * 0.15 && rest > all * 0.15) { val m = (x + e) / 2; out.add(last until m); last = m; before = 0 } }
+                for (i in x until e) before += ink[i]
+                x = e
+            }
+            return out + listOf(last until w)
+        }
+
         internal fun parse(s: String): List<Line> {
+            // Unsure lines stay if they are long: a line with mistakes is better than one that vanishes silently.
             val out = ArrayList<Line>(); val l = s.lines()
-            l.forEachIndexed { i, x -> val p = x.split('\t', limit = 6); if (p.size == 6 && p[4].toInt() >= 25) out.add(Line(p[0].toInt(), p[1].toInt(), p[2].toInt(), p[3].toInt(), p[4].toInt(), p[5], l.getOrNull(i + 1).isNullOrEmpty())) }
+            l.forEachIndexed { i, x -> val p = x.split('\t', limit = 6); if (p.size == 6 && (p[4].toInt() >= 25 || p[5].count(Char::isLetter) >= 8)) out.add(Line(p[0].toInt(), p[1].toInt(), p[2].toInt(), p[3].toInt(), p[4].toInt(), p[5], l.getOrNull(i + 1).isNullOrEmpty())) }
             return out
         }
 
