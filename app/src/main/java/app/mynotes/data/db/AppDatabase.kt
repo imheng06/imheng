@@ -1,6 +1,7 @@
 package app.mynotes.data.db
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Insert
@@ -11,10 +12,12 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Update
-import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteQuery
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 
 private const val ROW = """
     SELECT n.id, n.folderId, n.title, n.preview, n.checkTotal, n.checkDone, n.pinned, n.isPrivate, n.cipherHead,
@@ -130,7 +133,6 @@ interface MiscDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putVault(v: VaultRow)
     @Query("DELETE FROM vault") suspend fun deleteVault()
 
-    @RawQuery suspend fun pragma(q: SupportSQLiteQuery): Int
 }
 
 @Database(
@@ -145,8 +147,21 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun misc(): MiscDao
     abstract fun sync(): SyncDao
 
-    /** Empties the write-ahead log so that text which was just encrypted does not linger there. */
-    suspend fun flushLog() { misc().pragma(SimpleSQLiteQuery("PRAGMA wal_checkpoint(TRUNCATE)")) }
+    /**
+     * Rewrites the database file and empties its write-ahead log, so that text which was just encrypted or deleted
+     * lingers in neither. A reader can be in the way of that for a moment; says whether it worked in the end.
+     */
+    suspend fun flushLog(): Boolean = withContext(Dispatchers.IO) {
+        val db = openHelper.writableDatabase
+        repeat(40) {
+            try {
+                db.execSQL("VACUUM")
+                if (db.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() && it.getInt(0) == 0 }) return@withContext true
+            } catch (_: SQLiteException) {}
+            delay(50)
+        }
+        false
+    }
 
     companion object {
         /**
@@ -177,8 +192,9 @@ abstract class AppDatabase : RoomDatabase() {
                 override fun onCreate(db: SupportSQLiteDatabase) = triggers(db)
 
                 override fun onOpen(db: SupportSQLiteDatabase) {
-                    // Overwrite deleted content with zeros instead of leaving it in free pages.
-                    db.query("PRAGMA secure_delete = ON").use { it.moveToFirst() }
+                    // Overwrite deleted content with zeros instead of leaving it in free pages. This is a setting of a
+                    // connection, and Android has several: it must reach the one that writes.
+                    db.execPerConnectionSQL("PRAGMA secure_delete = ON", null)
                 }
             }).build()
         }

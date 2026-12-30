@@ -5,6 +5,7 @@ import app.mynotes.domain.FileKind
 import app.mynotes.domain.Ink
 import app.mynotes.domain.Embed
 import app.mynotes.domain.Block
+import app.mynotes.data.FilesOnTheirWayException
 import app.mynotes.data.NoteRepository
 import app.mynotes.data.AppSettings
 import android.net.Uri
@@ -185,6 +186,7 @@ class EditorViewModel(private val c: AppContainer, val noteId: String, private v
         try { block() } catch (e: CancellationException) { throw e
         } catch (e: LowStorageException) { messageChannel.send(UiMessage(R.string.err_storage))
         } catch (e: VaultLockedException) { messageChannel.send(UiMessage(R.string.private_locked))
+        } catch (e: FilesOnTheirWayException) { messageChannel.send(UiMessage(R.string.err_files_coming))
         } catch (e: IOException) { messageChannel.send(UiMessage(R.string.err_general)) }
     }
 

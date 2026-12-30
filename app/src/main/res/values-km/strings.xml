@@ -78,7 +78,6 @@
     <string name="copy_saved">បានរក្សាទុកច្បាប់ចម្លង</string>
     <string name="open_failed">មិនអាចបង្ហាញឯកសារនេះបានទេ</string>
     <string name="page_of">ទំព័រ %1$d នៃ %2$d</string>
-    <string name="make_private">ធ្វើជាឯកជន</string>
     <string name="make_normal">ឈប់ធ្វើជាឯកជន</string>
     <string name="now_private">កំណត់ត្រានេះត្រូវបានអ៊ិនគ្រីបហើយ</string>
     <string name="now_normal">កំណត់ត្រានេះលែងជាឯកជនហើយ</string>
@@ -133,7 +132,7 @@
     <string name="private_locked">បានចាក់សោ</string>
     <string name="private_unlocked">បានដោះសោ</string>
     <string name="private_setup">បង្កើតពាក្យសម្ងាត់</string>
-    <string name="private_how">ដើម្បីការពារកំណត់ត្រា សូមបើកវា ហើយជ្រើស “ធ្វើជាឯកជន” ក្នុងម៉ឺនុយ។</string>
+    <string name="private_how">ដើម្បីការពារកំណត់ត្រា សូមបើកវា ហើយជ្រើស “ចាក់សោ” ក្នុងម៉ឺនុយ។</string>
     <string name="password">ពាក្យសម្ងាត់</string>
     <string name="password_new">ពាក្យសម្ងាត់ថ្មី</string>
     <string name="password_repeat">វាយពាក្យសម្ងាត់ម្តងទៀត</string>
@@ -687,4 +686,5 @@
     <string name="backup_some_off">រក្សាទុកទាំងអស់</string>
     <string name="loose_notes">កំណត់ត្រាដែលគ្មានថត</string>
     <string name="backup_some_hint">ថតនៅខាងក្នុងថតដែលបានជ្រើសត្រូវបានរួមបញ្ចូល។</string>
+    <string name="err_files_coming">ឯកសារខ្លះនៃកំណត់ត្រានេះកំពុងទាញយកនៅឡើយ។ សូមសាកម្ដងទៀតបន្តិចទៀត។</string>
 </resources>

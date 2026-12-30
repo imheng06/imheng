@@ -1,6 +1,5 @@
 package app.mynotes.ui.common
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -28,21 +27,19 @@ import java.nio.ByteBuffer
  * Previews of ordinary files are also kept in the cache folder, which may be cleared at any time. A private
  * picture is never written there, so it never leaves a readable copy behind.
  */
-class Thumbnails(context: Context, private val notes: NoteRepository, vault: Vault, scope: CoroutineScope) {
-    private class Entry(val bitmap: Bitmap, val private: Boolean)
-
-    val dir = File(context.cacheDir, "previews")
-    private val cache = object : LruCache<String, Entry>(((Runtime.getRuntime().maxMemory() / 8) / 1024).toInt()) {
-        override fun sizeOf(key: String, value: Entry) = value.bitmap.byteCount / 1024
+class Thumbnails(private val notes: NoteRepository, vault: Vault, scope: CoroutineScope) {
+    private val dir = notes.files.previews
+    private val cache = object : LruCache<String, Bitmap>(((Runtime.getRuntime().maxMemory() / 8) / 1024).toInt()) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount / 1024
     }
     private val slots = Semaphore(3)
 
     init {
-        scope.launch { vault.state.collect { if (it != VaultState.UNLOCKED) { cache.snapshot().filterValues { e -> e.private }.keys.forEach(cache::remove); InkRenderer.forget() } } }
+        scope.launch { vault.state.collect { if (it != VaultState.UNLOCKED) { cache.evictAll(); InkRenderer.forget() } } }
     }
 
     private fun name(id: String, px: Int, dark: Boolean, key: Any?) = "$id/$px/$dark/$key"
-    fun cached(id: String, px: Int, dark: Boolean = false, key: Any? = null): Bitmap? = cache.get(name(id, px, dark, key))?.bitmap
+    fun cached(id: String, px: Int, dark: Boolean = false, key: Any? = null): Bitmap? = cache.get(name(id, px, dark, key))
 
     /** Null if the file is missing, damaged, locked or cannot be decoded. */
     suspend fun load(id: String, px: Int, dark: Boolean = false, key: Any? = null): Bitmap? = cached(id, px, dark, key) ?: withContext(Dispatchers.IO) {
@@ -61,7 +58,7 @@ class Thumbnails(context: Context, private val notes: NoteRepository, vault: Vau
                     FileKind.IMAGE -> InkRenderer.over(image(a, px), layers.firstOrNull()?.let { notes.markup(it).pages[0] }); else -> null
                 }
             }.getOrNull()?.also { b -> if (disk != null) runCatching { dir.mkdirs(); val t = File(dir, disk.name + ".tmp"); t.outputStream().use { b.compress(Bitmap.CompressFormat.WEBP_LOSSY, 85, it) }; t.renameTo(disk) } }
-            if (b != null) cache.put(name(id, px, dark, key), Entry(b, a.isPrivate))
+            if (b != null) cache.put(name(id, px, dark, key), b)
             b
         }
     }

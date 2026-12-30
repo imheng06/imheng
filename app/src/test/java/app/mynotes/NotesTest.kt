@@ -117,7 +117,8 @@ class NotesTest {
         c.notes.attach(n.id, c.files.stage(file.byteInputStream()), "secretname.pdf", "application/pdf")
         c.vault.load(); c.vault.create("correct horse"); c.db.flushLog()
         assertTrue("test can see plain text", databaseContains(body) && filesContain(file))
-        c.notes.setPrivate(n.id, true)
+        val f = c.db.attachments().forNote(n.id).single().fileName; c.files.previews.mkdirs(); java.io.File(c.files.previews, "$f-240-").writeText("picture")
+        c.notes.setPrivate(n.id, true); assertEquals(0, c.files.previews.list()!!.size)
         for (s in listOf(body, title, "secretname")) assertFalse(s, databaseContains(s))
         assertFalse(filesContain(file))
         assertEquals(body, c.notes.load(n.id)!!.doc.plainText)
@@ -136,6 +137,16 @@ class NotesTest {
         assertEquals("edited secret", c.notes.load(n.id)!!.doc.plainText)
         assertEquals("secretname.pdf", c.notes.attachmentsNow(n.id).single().name)
         assertEquals(file, c.files.open(c.notes.attachmentEntity(c.notes.attachmentsNow(n.id).single().id)!!).use { it.readBytes().decodeToString() })
+    }
+
+    @Test fun nothingOfAnEditedNoteIsLeftAfterLockingIt() = test {
+        // Many edits of different lengths move the text around in the database file, like real use does.
+        val many = List(40) { c.notes.create("note $it", text("filler ".repeat(it * 20))) }
+        val n = c.notes.create("t", text("hiddenphrase")); var rev = 1
+        for (i in 1..30) { c.notes.save(n.id, rev++, "t", text("hiddenphrase ".repeat(i * 7 % 50 + 1))); c.notes.save(many[i].id, 1, "x", text("other ".repeat(i * 30))) }
+        c.vault.load(); c.vault.create("correct horse"); c.notes.setPrivate(n.id, true)
+        assertFalse(databaseContains("hiddenphrase")); assertTrue(c.db.flushLog())
+        c.db.openHelper.writableDatabase.query("PRAGMA secure_delete").use { it.moveToFirst(); assertEquals(1, it.getInt(0)) }
     }
 
     @Test fun vaultSurvivesRestart() = test {

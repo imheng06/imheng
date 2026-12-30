@@ -25,6 +25,8 @@ class StagedFile(val file: File, val size: Long, val sha256: String)
  */
 class AttachmentStore(context: Context, private val vault: Vault) {
     val dir = File(context.filesDir, "attachments").apply { mkdirs() }
+    /** Small pictures of ordinary files, which can be made again at any time. */
+    val previews = File(context.cacheDir, "previews")
     private val staging = File(context.filesDir, "staging").apply { mkdirs() }
 
     fun ensureSpace(bytes: Long) {
@@ -68,7 +70,12 @@ class AttachmentStore(context: Context, private val vault: Vault) {
     }
 
     fun file(name: String) = File(dir, name)
-    fun delete(names: Collection<String>) = names.forEach { file(it).delete() }
+    /** Deletes files together with the small pictures that were made of them. */
+    fun delete(names: Collection<String>) {
+        if (names.isEmpty()) return
+        names.forEach { file(it).delete() }
+        val gone = names.toSet(); previews.listFiles()?.forEach { p -> if (p.name.take(36) in gone) p.delete() }
+    }
 
     /** The readable content; private files are decrypted on the fly and need an unlocked vault. */
     fun open(a: AttachmentEntity): InputStream =

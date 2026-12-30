@@ -31,6 +31,7 @@ import app.mynotes.security.SecretBox
 import app.mynotes.security.Vault
 import app.mynotes.ui.common.Exports
 import app.mynotes.ui.common.Thumbnails
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -66,7 +67,7 @@ class AppContainer(val app: Context, val db: AppDatabase = AppDatabase.open(app)
     val speech = Speech(app, notes, scope)
     val recorder = Recorder(app, notes, importer, vault, speech, scope)
     val ocr = Ocr(app, notes, scope) { exports.pdfText(it) }
-    val thumbnails: Thumbnails = Thumbnails(app, notes, vault, scope)
+    val thumbnails: Thumbnails = Thumbnails(notes, vault, scope)
     val exports: Exports = Exports(app, notes, thumbnails)
 
     fun start() {
@@ -82,6 +83,8 @@ class AppContainer(val app: Context, val db: AppDatabase = AppDatabase.open(app)
             notes.sweepFiles()
             recorder.recover()
             exports.clear()
+            // Pictures that were taken but never kept, because the app was closed in between.
+            File(app.cacheDir, "camera").listFiles()?.forEach { if (it.lastModified() < System.currentTimeMillis() - 600_000) it.delete() }
             NotesWidget.keepCurrent(this@AppContainer)
         }
     }

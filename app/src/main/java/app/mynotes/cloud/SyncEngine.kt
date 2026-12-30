@@ -48,7 +48,6 @@ data class SyncReport(val received: Int = 0, val sent: Int = 0, val copies: Int 
  */
 class SyncEngine(private val db: AppDatabase, private val files: AttachmentStore, private val vault: Vault) {
     private val dao = db.sync()
-    private val json = BackupFormat.json
     private val one = Mutex()
 
     /** Forgets what the cloud knows, so that the next run compares everything. Notes are not touched. */
@@ -62,12 +61,14 @@ class SyncEngine(private val db: AppDatabase, private val files: AttachmentStore
             var round = 0
             while (r.push() && ++round < 6) Unit
             r.pull(); r.fetchFiles()
+            // Another phone locked a note: nothing readable of it may stay in the database file.
+            if (r.locked) db.flushLog()
             r.report()
         }
     }
 
     private inner class Run(val api: CloudApi, val withFiles: Boolean, val progress: (Int, Int) -> Unit) {
-        var received = 0; var sent = 0; var copies = 0
+        var received = 0; var sent = 0; var copies = 0; var locked = false
         val failed = HashSet<String>(); var otherVault = false
 
         suspend fun report() = SyncReport(received, sent, copies, dao.pending().count { it.key !in failed } + dao.dirty().count { it.key.startsWith("a:") && it.key !in failed && !withFiles }, failed.size, otherVault)
@@ -99,14 +100,14 @@ class SyncEngine(private val db: AppDatabase, private val files: AttachmentStore
             val id = key.drop(2)
             if (key == VAULT) { receiveVault(ver, raw); return }
             val theirs = raw?.let { clean(key, it) }
-            if (theirs != null && theirs.contains("\"private\":true") && !vaultFits()) { otherVault = true; return }
+            if (theirs != null && PRIVATE in theirs && !vaultFits()) { otherVault = true; return }
             val changed = dao.isDirty(key); val known = dao.state(key)
             // If the answer to the last attempt was lost, the cloud's version is simply what this phone sent.
-            val base = if (known?.sent != null && known.sent == theirs) theirs else known?.base
+            val base = if (known?.sent != null && theirs != null && same(key, known.sent, theirs)) theirs else fill(key, known?.base, theirs)
             val mine = if (changed) encode(key) else null
             if (!changed || mine == theirs) {
                 val done = apply(key, id, theirs, gone)
-                dao.put(SyncState(key, ver, theirs, !done)); dao.forget(key); received++
+                dao.put(SyncState(key, ver, if (done) keep(key, theirs) else theirs, !done)); dao.forget(key); received++
                 return
             }
             if (theirs == null) {
@@ -126,7 +127,7 @@ class SyncEngine(private val db: AppDatabase, private val files: AttachmentStore
                 json.encodeToString(BackupNote.serializer(), m.note)
             } else clean(key, Merge.fields(base, mine, theirs))
             val done = apply(key, id, result, gone)
-            dao.put(SyncState(key, ver, theirs, !done)); received++
+            dao.put(SyncState(key, ver, if (done) keep(key, theirs) else theirs, !done)); received++
             // Applying marked it as changed. That is right only if something is left to tell the cloud.
             if (result == theirs) dao.forget(key) else dao.mark(SyncDirty(key, (dao.dirtyCount(key) ?: 0) + 1))
         }
@@ -147,6 +148,13 @@ class SyncEngine(private val db: AppDatabase, private val files: AttachmentStore
         private suspend fun vaultFits(): Boolean {
             val cloud = dao.state(VAULT)?.base?.let { json.decodeFromString(SealedKey.serializer(), it).vaultId } ?: return true
             return vault.sealedKey?.vaultId == cloud
+        }
+
+        /** What to remember of an item: without its content if it was locked on this phone in the meantime. */
+        private suspend fun keep(key: String, data: String?): String? = when {
+            data == null || PRIVATE in data -> data
+            key[0] == 'n' && db.notes().get(key.drop(2))?.isPrivate == true || key[0] == 'a' && db.attachments().get(key.drop(2))?.isPrivate == true -> { locked = true; strip(key, data) }
+            else -> data
         }
 
         /** Stores an item of the cloud. False if its file has to be fetched first. */
@@ -194,6 +202,7 @@ class SyncEngine(private val db: AppDatabase, private val files: AttachmentStore
                 doc.blocks.any { it.embed?.table != null }, n.paper, if (old == null) 1 else if (same) old.rev else old.rev + 1, n.icon,
             )
             if (old == null) db.notes().insert(e) else db.notes().update(e)
+            if (old != null && !old.isPrivate && n.private) locked = true
         }
 
         /** Keeps this phone's version as a second note with the same files. */
@@ -238,7 +247,7 @@ class SyncEngine(private val db: AppDatabase, private val files: AttachmentStore
             suspend fun flush() {
                 if (batch.isEmpty()) return
                 coroutineContext.ensureActive()
-                db.withTransaction { for ((d, s, data) in batch) dao.put((s ?: SyncState(d.key, 0, null)).copy(sent = data)) }
+                db.withTransaction { for ((d, s, data) in batch) dao.put((s ?: SyncState(d.key, 0, null)).copy(sent = keep(d.key, data))) }
                 val results = api.push(batch.map { (d, s, data) -> Triple(d.key, s?.version ?: 0, data) })
                 if (results.size != batch.size) throw CloudException("server")
                 val gone = ArrayList<String>()
@@ -246,7 +255,7 @@ class SyncEngine(private val db: AppDatabase, private val files: AttachmentStore
                     results.forEachIndexed { i, r ->
                         val (d, _, data) = batch[i]
                         when (r.status) {
-                            "ok" -> { dao.put(SyncState(d.key, r.ver, data)); dao.clean(d.key, d.n); sent++; if (dao.isDirty(d.key)) again = true }
+                            "ok" -> { dao.put(SyncState(d.key, r.ver, keep(d.key, data))); dao.clean(d.key, d.n); sent++; if (dao.isDirty(d.key)) again = true }
                             "conflict" -> { if (r.ver == 0L) dao.drop(d.key) else receive(d.key, r.ver, r.data, gone); again = true }
                             else -> failed.add(d.key)
                         }
@@ -266,7 +275,7 @@ class SyncEngine(private val db: AppDatabase, private val files: AttachmentStore
                     if (d.key in failed || !dao.isDirty(d.key)) continue
                     val state = dao.state(d.key); val data = encode(d.key)
                     if (data == null && state?.base == null && state?.sent == null || data != null && data == state?.base && (state.sent == null || state.sent == data)) { dao.clean(d.key, d.n); continue }
-                    if (data != null && data.contains("\"private\":true") && !vaultFits()) { otherVault = true; continue }
+                    if (data != null && PRIVATE in data && !vaultFits()) { otherVault = true; continue }
                     val f = ready[d.key]
                     if (f != null && f.blob in missing) {
                         if (!withFiles && f.size > SMALL) continue
@@ -339,12 +348,36 @@ class SyncEngine(private val db: AppDatabase, private val files: AttachmentStore
         return md.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private companion object {
-        const val VAULT = "v:1"
-        const val CURSOR = "#cursor"
-        const val ORDER = "vfna"
-        const val PART = 1_000_000
+    companion object {
+        private val json = BackupFormat.json
+        private const val PRIVATE = "\"private\":true"
+
+        /**
+         * What the cloud last had, without anything that says what is in the note or file. Kept for notes that were
+         * locked since: the dates are enough to notice whether somebody else changed them as well.
+         */
+        fun strip(key: String, s: String): String = when {
+            PRIVATE in s -> s
+            key[0] == 'n' -> json.encodeToString(BackupNote.serializer(), json.decodeFromString(BackupNote.serializer(), s).copy(title = "", doc = "", icon = ""))
+            key[0] == 'a' -> json.encodeToString(CloudFile.serializer(), json.decodeFromString(CloudFile.serializer(), s).copy(name = "", text = "", extra = "", sha256 = ""))
+            else -> s
+        }
+
+        private fun same(key: String, remembered: String?, data: String) = remembered != null && (remembered == data || remembered == strip(key, data))
+
+        /** Puts back what [strip] took out, as far as the cloud's version shows that nobody changed it. */
+        private fun fill(key: String, base: String?, theirs: String?): String? {
+            if (base == null || theirs == null || PRIVATE in base || PRIVATE in theirs || strip(key, base) != base) return base
+            if (key[0] == 'n') { val b = json.decodeFromString(BackupNote.serializer(), base); val t = json.decodeFromString(BackupNote.serializer(), theirs); if (b.updatedAt == t.updatedAt) return json.encodeToString(BackupNote.serializer(), b.copy(title = t.title, doc = t.doc, icon = t.icon)) }
+            if (key[0] == 'a') { val t = json.decodeFromString(CloudFile.serializer(), theirs); return json.encodeToString(CloudFile.serializer(), json.decodeFromString(CloudFile.serializer(), base).copy(name = t.name, text = t.text, extra = t.extra, sha256 = t.sha256)) }
+            return base
+        }
+
+        private const val VAULT = "v:1"
+        private const val CURSOR = "#cursor"
+        private const val ORDER = "vfna"
+        private const val PART = 1_000_000
         /** Small files are carried even without Wi-Fi. */
-        const val SMALL = 300_000
+        private const val SMALL = 300_000
     }
 }

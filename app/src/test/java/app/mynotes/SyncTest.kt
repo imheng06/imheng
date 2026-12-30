@@ -156,6 +156,24 @@ class SyncTest {
         a.vault.changePassword("another password"); a.sync(); b.sync(); b.vault.lock(); assertFalse(b.vault.unlock("vault password")); assertTrue(b.vault.unlock("another password")); a.clean(); b.clean()
     }
 
+    @Test fun lockingANoteLeavesNothingReadableInTheSyncMemory() = test {
+        val a = Phone("A").join(); val b = Phone("B").join(); a.vault.create("vault password")
+        suspend fun memory(p: Phone) = p.db.sync().run { listOf("n", "a").flatMap { k -> (p.db.notes().allIds() + p.db.notes().allIds().flatMap { n -> p.db.attachments().forNote(n).map { it.id } }).mapNotNull { state("$k:$it") } } }.joinToString { it.base + it.sent }
+        val id = a.add("Secret title", text("secret words"), null); a.attach(id, "secret file".toByteArray(), "secret.txt"); a.sync(); b.sync(); b.vault.unlock("vault password")
+        assertTrue("secret words" in memory(a) && "secret.txt" in memory(a))
+        a.notes.setPrivate(id, true); memory(a).let { m -> assertTrue(m.isNotEmpty()); assertFalse(m, "ecret title" in m || "secret words" in m || "secret.txt" in m) }
+        // The other phone only pinned it meanwhile: that is no conflict, and it is locked there too.
+        b.notes.setPinned(listOf(id), true); b.sync(); assertEquals(0, a.sync().copies); assertTrue(a.db.notes().get(id)!!.isPrivate); assertTrue(a.db.notes().get(id)!!.pinned)
+        assertEquals(0, b.sync().copies); assertTrue(b.db.notes().get(id)!!.isPrivate); assertEquals("secret words", b.body(id)); assertEquals("secret file", String(b.bytes(id).single())); a.clean(); b.clean()
+        for (p in listOf(a, b)) memory(p).let { m -> assertFalse(m, "ecret title" in m || "secret words" in m || "secret.txt" in m) }
+        // The answer of the cloud was lost before it was locked: still one note, and a locked one.
+        val x = a.add("Second", text("other secret"), null); a.breakAt = 0; a.answerLost = true; runCatching { a.sync() }; a.breakAt = 1; runCatching { a.sync() }; a.breakAt = -1
+        a.notes.setPrivate(x, true); assertEquals(0, a.sync().copies); b.sync(); assertEquals(2, b.notes.active.first().size); assertTrue(b.notes.active.first().all { it.isPrivate })
+        // Changed elsewhere in the same moment: nothing is lost.
+        val y = a.add("Third", text("one"), null); a.sync(); b.sync(); b.write(y, "two"); b.sync(); a.notes.setPrivate(y, true); assertEquals(1, a.sync().copies)
+        assertEquals(setOf("one", "two"), a.notes.active.first().map { a.body(it.id) }.toSet() - setOf("secret words", "other secret"))
+    }
+
     @Test fun aPhoneWithAnotherVaultKeepsItsPrivateNotes() = test {
         val a = Phone("A").join(); val b = Phone("B").join(); a.vault.create("password A"); b.vault.create("password B")
         val x = a.add("a", text("of A"), null); a.notes.setPrivate(x, true); val y = b.add("b", text("of B"), null); b.notes.setPrivate(y, true); b.add("open", text("o"), null)

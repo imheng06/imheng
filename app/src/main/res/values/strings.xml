@@ -78,7 +78,6 @@
     <string name="copy_saved">Copy saved</string>
     <string name="open_failed">This file cannot be shown</string>
     <string name="page_of">Page %1$d of %2$d</string>
-    <string name="make_private">Make private</string>
     <string name="make_normal">Remove from private</string>
     <string name="now_private">This note is now encrypted</string>
     <string name="now_normal">This note is no longer private</string>
@@ -133,7 +132,7 @@
     <string name="private_locked">Locked</string>
     <string name="private_unlocked">Unlocked</string>
     <string name="private_setup">Create password</string>
-    <string name="private_how">To protect a note, open it and choose “Make private” in the menu.</string>
+    <string name="private_how">To protect a note, open it and choose “Lock” in the menu.</string>
     <string name="password">Password</string>
     <string name="password_new">New password</string>
     <string name="password_repeat">Repeat password</string>
@@ -698,4 +697,5 @@
     <string name="backup_some_off">Everything is saved</string>
     <string name="loose_notes">Notes without a folder</string>
     <string name="backup_some_hint">Folders inside a chosen folder are included.</string>
+    <string name="err_files_coming">Some files of this note are still being downloaded. Try again in a moment.</string>
 </resources>

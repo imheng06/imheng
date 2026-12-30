@@ -2,6 +2,7 @@ package app.mynotes.data
 
 import androidx.room.withTransaction
 import androidx.sqlite.db.SimpleSQLiteQuery
+import app.mynotes.cloud.SyncEngine
 import app.mynotes.data.db.AppDatabase
 import app.mynotes.data.db.AttachmentEntity
 import app.mynotes.data.db.ImportRecord
@@ -21,6 +22,7 @@ import app.mynotes.security.DamagedDataException
 import app.mynotes.security.Vault
 import app.mynotes.security.VaultLockedException
 import app.mynotes.domain.BlockType
+import java.io.IOException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -32,6 +34,9 @@ import kotlinx.serialization.json.Json
 import java.util.UUID
 
 data class SearchResult(val note: NoteItem, val snippet: String)
+
+/** A note cannot be locked while some of its files have not arrived yet. */
+class FilesOnTheirWayException : IOException()
 
 class NoteRepository(
     private val db: AppDatabase,
@@ -226,6 +231,8 @@ class NoteRepository(
     /** Encrypts or decrypts a note with all its files. The old files are deleted once the change is stored. */
     suspend fun setPrivate(id: String, private: Boolean) = withContext(Dispatchers.IO) {
         if (!vault.isUnlocked) throw VaultLockedException()
+        // A file that is still on its way from the cloud would arrive readable.
+        if (private && db.sync().filesOf(id).any { it.pending }) throw FilesOnTheirWayException()
         val list = att.forNote(id)
         val ready = ArrayList<Pair<AttachmentEntity, String>>()
         try {
@@ -239,7 +246,10 @@ class NoteRepository(
                 // The content revision also changes, so an open editor reloads instead of saving over it.
                 dao.update(entity(c.copy(isPrivate = private, rev = c.rev + 1)))
                 for ((a, name) in ready) att.update(convert(a, name, private))
-                if (private) { db.misc().forgetImports(listOf(id)) }
+                if (private) {
+                    db.misc().forgetImports(listOf(id))
+                    for (k in list.map { "a:" + it.id } + ("n:$id")) db.sync().state(k)?.let { s -> db.sync().put(s.copy(base = s.base?.let { SyncEngine.strip(k, it) }, sent = s.sent?.let { SyncEngine.strip(k, it) })) }
+                }
             }
         } catch (t: Throwable) {
             files.delete(ready.map { it.second })
