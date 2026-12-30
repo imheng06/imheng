@@ -1,10 +1,10 @@
 {
-  "name": "mynotes-relay",
+  "name": "mynotes-cloud",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.js",
-    "dev": "wrangler dev --var RELAY_KEY:local-test-key-local-test-key-local-test-key",
+    "dev": "wrangler dev --var SETUP_CODE:local-setup-code-1234",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {

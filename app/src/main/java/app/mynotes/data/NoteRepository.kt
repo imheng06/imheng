@@ -208,7 +208,6 @@ class NoteRepository(
         for (part in ids.chunked(500)) {
             val names = att.forNotes(part).map { it.fileName }
             db.withTransaction {
-                db.misc().scrubLog(part)
                 db.misc().forgetImports(part)
                 dao.delete(part)
             }
@@ -240,7 +239,7 @@ class NoteRepository(
                 // The content revision also changes, so an open editor reloads instead of saving over it.
                 dao.update(entity(c.copy(isPrivate = private, rev = c.rev + 1)))
                 for ((a, name) in ready) att.update(convert(a, name, private))
-                if (private) { db.misc().scrubLog(listOf(id)); db.misc().forgetImports(listOf(id)) }
+                if (private) { db.misc().forgetImports(listOf(id)) }
             }
         } catch (t: Throwable) {
             files.delete(ready.map { it.second })

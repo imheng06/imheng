@@ -8,7 +8,7 @@ local.properties
 *.jks
 *.keystore
 keystore.properties
-# Relay
+# Cloud server
 node_modules/
 .wrangler/
 .dev.vars

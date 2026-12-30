@@ -55,6 +55,7 @@ interface NoteDao {
     @Query("UPDATE notes SET viewedAt = :at WHERE id = :id") suspend fun setViewed(id: String, at: Long)
     @Query("UPDATE notes SET position = :pos WHERE id = :id") suspend fun setPosition(id: String, pos: Double)
     @Query("UPDATE notes SET paper = :paper WHERE id = :id") suspend fun setPaper(id: String, paper: Int)
+    @Query("UPDATE notes SET folderId = NULL WHERE folderId IS NOT NULL AND folderId NOT IN (SELECT id FROM folders)") suspend fun freeOrphans()
     @Query("SELECT id FROM notes WHERE tags != ''") suspend fun taggedIds(): List<String>
     @Query("SELECT COALESCE(SUM(LENGTH(CAST(doc AS BLOB)) + LENGTH(CAST(plainText AS BLOB)) + LENGTH(CAST(searchText AS BLOB)) + COALESCE(LENGTH(cipher), 0)), 0) FROM notes") suspend fun contentBytes(): Long
     @Query("SELECT id FROM notes WHERE deletedAt IS NOT NULL AND deletedAt < :before") suspend fun expired(before: Long): List<String>
@@ -72,12 +73,17 @@ interface SyncDao {
     /** Only if it did not change again while it was being sent. */
     @Query("DELETE FROM sync_dirty WHERE key = :key AND n = :n") suspend fun clean(key: String, n: Long)
     @Query("DELETE FROM sync_dirty WHERE key = :key") suspend fun forget(key: String)
+    @Query("SELECT EXISTS(SELECT 1 FROM sync_dirty WHERE key = :key)") suspend fun isDirty(key: String): Boolean
+    @Query("SELECT n FROM sync_dirty WHERE key = :key") suspend fun dirtyCount(key: String): Long?
+    /** Files the cloud has and this phone does not have yet. */
+    @Query("SELECT * FROM sync_state WHERE pending = 1") suspend fun pending(): List<SyncState>
+    @Query("SELECT * FROM sync_state WHERE key LIKE 'a:%' AND base LIKE '%\"note\":\"' || :note || '\"%'") suspend fun filesOf(note: String): List<SyncState>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun mark(d: SyncDirty)
     @Query("SELECT * FROM sync_state WHERE key = :key") suspend fun state(key: String): SyncState?
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(s: SyncState)
     @Query("DELETE FROM sync_state WHERE key = :key") suspend fun drop(key: String)
     @Query("DELETE FROM sync_state") suspend fun clear()
-    @Query("INSERT OR IGNORE INTO sync_dirty(key, n) SELECT 'f:' || id, 1 FROM folders UNION SELECT 'n:' || id, 1 FROM notes UNION SELECT 'a:' || id, 1 FROM attachments") suspend fun markAll()
+    @Query("INSERT OR IGNORE INTO sync_dirty(key, n) SELECT 'f:' || id, 1 FROM folders UNION SELECT 'n:' || id, 1 FROM notes UNION SELECT 'a:' || id, 1 FROM attachments UNION SELECT 'v:1', 1 FROM vault") suspend fun markAll()
 }
 
 class SearchHit(val id: String, val score: Int)
@@ -119,15 +125,6 @@ interface MiscDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putImport(r: ImportRecord)
     @Query("DELETE FROM import_records WHERE noteId IN (:ids)") suspend fun forgetImports(ids: List<String>)
 
-    @Query("SELECT * FROM ai_log ORDER BY id DESC LIMIT 500") fun observeLog(): Flow<List<AiLogEntry>>
-    @Query("SELECT * FROM ai_log WHERE id = :id") suspend fun logEntry(id: Long): AiLogEntry?
-    @Insert suspend fun addLog(e: AiLogEntry): Long
-    @Update suspend fun updateLog(e: AiLogEntry)
-    @Query("DELETE FROM ai_log") suspend fun clearLog()
-    @Query("DELETE FROM ai_log WHERE id NOT IN (SELECT id FROM ai_log ORDER BY id DESC LIMIT 500)") suspend fun trimLog()
-    /** The log must not keep readable copies of notes that were made private or erased. */
-    @Query("UPDATE ai_log SET undo = NULL, summary = '' WHERE noteId = :id OR undo LIKE '%' || :id || '%'") suspend fun scrubLogOf(id: String)
-    @Transaction suspend fun scrubLog(ids: List<String>) = ids.forEach { scrubLogOf(it) }
 
     @Query("SELECT * FROM vault WHERE id = 1") suspend fun vault(): VaultRow?
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putVault(v: VaultRow)
@@ -137,7 +134,7 @@ interface MiscDao {
 }
 
 @Database(
-    entities = [FolderEntity::class, NoteEntity::class, AttachmentEntity::class, ImportRecord::class, AiLogEntry::class, VaultRow::class, SyncDirty::class, SyncState::class],
+    entities = [FolderEntity::class, NoteEntity::class, AttachmentEntity::class, ImportRecord::class, VaultRow::class, SyncDirty::class, SyncState::class],
     version = 1,
     exportSchema = true,
 )
@@ -169,6 +166,7 @@ abstract class AppDatabase : RoomDatabase() {
                 note("sync_${t}_u", "UPDATE OF $cols ON $t", "'$p:' || NEW.id")
                 note("sync_${t}_d", "DELETE ON $t", "'$p:' || OLD.id")
             }
+            for (e in listOf("INSERT", "UPDATE", "DELETE")) note("sync_vault_${e.lowercase()}", "$e ON vault", "'v:1'")
         }
 
         fun open(context: Context, name: String? = "mynotes.db"): AppDatabase {

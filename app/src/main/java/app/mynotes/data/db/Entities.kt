@@ -14,7 +14,7 @@ data class FolderEntity(
     /** Index into the folder colour palette, not an ARGB value, so it can differ in dark mode. */
     val color: Int = 0,
     val pinned: Boolean = false,
-    /** Hidden from Claude, together with everything inside. */
+    /** Hidden from ChatGPT and Claude, together with everything inside. */
     val aiHidden: Boolean = false,
     /** Filters of a Smart Folder as JSON; null for an ordinary folder. */
     val rule: String? = null,
@@ -107,20 +107,6 @@ class AttachmentEntity(
 @Entity(tableName = "import_records")
 data class ImportRecord(@PrimaryKey val hash: String, val noteId: String, val importedAt: Long)
 
-@Entity(tableName = "ai_log", indices = [Index("at")])
-data class AiLogEntry(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val at: Long,
-    val client: String,
-    val tool: String,
-    val summary: String,
-    val ok: Boolean,
-    val noteId: String? = null,
-    /** What is needed to reverse the action. Null when there is nothing to undo. */
-    val undo: String? = null,
-    val undone: Boolean = false,
-)
-
 /** The locked box that holds the encryption key of private notes. At most one row. */
 @Entity(tableName = "vault")
 data class VaultRow(@PrimaryKey val id: Int = 1, val json: String)
@@ -157,4 +143,4 @@ data class SyncDirty(@PrimaryKey val key: String, val n: Long = 0)
 
 /** What the cloud last knew about an item: its version there and its content, the base for merging. */
 @Entity(tableName = "sync_state")
-class SyncState(@PrimaryKey val key: String, val version: Long, val base: String?)
+data class SyncState(@PrimaryKey val key: String, val version: Long, val base: String?, /** Its file was not fetched yet. */ val pending: Boolean = false, /** On its way, in case the answer of the cloud gets lost. */ val sent: String? = null)

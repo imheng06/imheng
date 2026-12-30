@@ -65,10 +65,10 @@ import app.mynotes.ui.ink.InkScreen
 import app.mynotes.ui.ink.InkViewModel
 import app.mynotes.ui.search.SearchScreen
 import app.mynotes.ui.search.SearchViewModel
-import app.mynotes.ui.settings.ActivityLogScreen
+import app.mynotes.ui.settings.AiScreen
 import app.mynotes.ui.settings.BackupScreen
 import app.mynotes.ui.settings.BackupViewModel
-import app.mynotes.ui.settings.ClaudeScreen
+import app.mynotes.ui.settings.CloudScreen
 import app.mynotes.ui.settings.PrivacyScreen
 import app.mynotes.ui.settings.PrivateScreen
 import app.mynotes.ui.settings.SettingsScreen
@@ -103,8 +103,6 @@ private fun Navigation(target: String?, consumed: () -> Unit) {
     val nav = rememberNavController()
     val c = LocalContext.current.container
     LaunchedEffect(target) { if (target != null) { nav.navigate(target) { launchSingleTop = true }; consumed() } }
-    // A connection the user left switched on is resumed when the app is opened.
-    LaunchedEffect(Unit) { c.resumeClaude() }
 
     val back: () -> Unit = { nav.navigateUp() }
     fun go(route: String) = nav.navigate(route) { launchSingleTop = true }
@@ -149,8 +147,8 @@ private fun Navigation(target: String?, consumed: () -> Unit) {
         composable("private") { PrivateScreen(back) }
         composable("backup") { BackupScreen(viewModel { BackupViewModel(c) }, back) }
         composable("import") { ImportScreen(viewModel { ImportViewModel(c) }, false, back) { id -> back(); note(id) } }
-        composable("claude") { ClaudeScreen(back) { go("log") } }
-        composable("log") { ActivityLogScreen(back, note) }
+        composable("cloud") { CloudScreen(back) }
+        composable("ai") { AiScreen(back) { go("cloud") } }
         composable("privacy") { PrivacyScreen(back) }
     } }
     if (bar) NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {

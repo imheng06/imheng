@@ -8,10 +8,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.mynotes.data.AiGrant
 import app.mynotes.data.ThemeMode
 import app.mynotes.data.ViewMode
-import app.mynotes.data.db.AiLogEntry
 import app.mynotes.domain.Markdown
 import app.mynotes.ui.editor.EditorFields
 import kotlinx.coroutines.flow.first
@@ -70,9 +68,6 @@ class ScreensTest {
         val t = c.notes.create("Old shopping list", Markdown.parse("Milk, eggs")); c.notes.trash(listOf(t.id))
         c.vault.load(); c.vault.create("password"); c.notes.create("Diary", Markdown.parse("private"), isPrivate = true); c.vault.lock()
         c.settings.addRecentSearch("កាហ្វេ"); c.settings.addRecentSearch("exam")
-        c.settings.setRelay("https://mynotes-relay.example.workers.dev", "k".repeat(43)); c.settings.addGrant(AiGrant("g", "Claude", System.currentTimeMillis()))
-        c.db.misc().addLog(AiLogEntry(at = System.currentTimeMillis(), client = "Claude", tool = "create_note", summary = "Marketing lecture 4", ok = true, undo = """{"createdNote":"x"}"""))
-        c.db.misc().addLog(AiLogEntry(at = System.currentTimeMillis(), client = "Claude", tool = "trash_notes", summary = "The user has not allowed changing notes.", ok = false))
     }
 
     private fun start() { s = ActivityScenario.launch(MainActivity::class.java); ui.waitForIdle() }
@@ -82,10 +77,9 @@ class ScreensTest {
         tap("ផែនការបើកហាងកាហ្វេ"); see("ការវិភាគ"); Thread.sleep(400); shot("${p}_editor"); icon(R.string.more); shot("${p}_menu"); s.onActivity { it.onBackPressedDispatcher.onBackPressed() }; ui.waitForIdle()
         tap(str(R.string.search_hint)); shot("${p}_search0"); ui.onAllNodes(hasSetTextAction()).onFirst().performTextInput("កាហ្វេ"); see("ផែនការ"); Thread.sleep(500); shot("${p}_search"); icon(R.string.back)
         tab(R.string.folders); see("Study"); shot("${p}_folders"); tab(R.string.todo); see("Positioning map"); shot("${p}_todo"); tab(R.string.settings); shot("${p}_settings"); tapScroll(str(R.string.version)); shot("${p}_settings2")
-        for ((name, label) in listOf("private" to R.string.private_notes, "backup" to R.string.backup, "import" to R.string.import_title, "storage" to R.string.storage, "claude" to R.string.claude_title, "privacy" to R.string.privacy, "trash" to R.string.trash)) {
+        for ((name, label) in listOf("private" to R.string.private_notes, "backup" to R.string.backup, "import" to R.string.import_title, "storage" to R.string.storage, "cloud" to R.string.cloud_title, "ai" to R.string.ai_title, "privacy" to R.string.privacy, "trash" to R.string.trash)) {
             tapScroll(str(label)); shot("${p}_$name")
             if (name == "storage") see(str(R.string.storage_never)).also { shot("${p}_storage") }
-            if (name == "claude") { ui.onAllNodesWithText(str(R.string.activity_body), substring = true).onFirst().performScrollTo().performClick(); see("Marketing lecture 4"); shot("${p}_log"); icon(R.string.back) }
             icon(R.string.back)
         }
         tab(R.string.notes_tab); see("ផែនការ")
@@ -95,6 +89,19 @@ class ScreensTest {
     @Test fun khmerDark() { seed(); runBlocking { c.settings.setTheme(ThemeMode.DARK); c.settings.setView(ViewMode.GRID) }; RuntimeEnvironment.setQualifiers("+km"); start(); tour("km_dark") }
     @Test fun largeFontNarrow() { seed(); runBlocking { c.settings.setFontScale(1.6f) }; RuntimeEnvironment.setQualifiers("+w320dp-h640dp"); start(); tour("big") }
     @Test fun landscape() { seed(); RuntimeEnvironment.setQualifiers("+w914dp-h411dp-land"); start(); see("ផែនការ"); shot("land_home"); tap("ផែនការបើកហាងកាហ្វេ"); shot("land_editor") }
+
+    /** The real server of cloud/ answers here; skipped without -Pcloud.url. */
+    @Test fun cloudAndAi() {
+        val url = System.getProperty("cloud.url"); org.junit.Assume.assumeNotNull(url); val pw = "correct horse battery"
+        runBlocking { if (c.cloud.hasAccount(url!!)) { c.cloud.signIn(url, pw, null); c.cloud.erase(pw) } }; seed(); start()
+        tab(R.string.settings); tapScroll(str(R.string.cloud_title)); shot("cloud_1off")
+        ui.onAllNodes(hasSetTextAction()).onFirst().performTextInput(url!!); tapScroll(str(R.string.cloud_next)); see(str(R.string.cloud_setup)); shot("cloud_2new")
+        val f = ui.onAllNodes(hasSetTextAction()); f[1].performTextInput("test-setup-code-1234"); f[2].performTextInput("correct horse battery"); f[3].performTextInput("correct horse battery"); tapScroll(str(R.string.cloud_create))
+        see(str(R.string.cloud_devices)); runBlocking { c.cloud.sync() }; Thread.sleep(500); ui.waitForIdle(); shot("cloud_3on"); assert(c.cloud.state.value.dirty == 0)
+        icon(R.string.back); tapScroll(str(R.string.ai_title)); see(str(R.string.ai_off_body)); shot("ai_1off"); tap(str(R.string.ai_on)); see(str(R.string.ai_code)); tapScroll(str(R.string.ai_code)); see("Works once"); shot("ai_2code")
+        // Last, because the running countdown keeps the test clock busy.
+        ui.mainClock.autoAdvance = false; runBlocking { c.cloud.erase(pw) }
+    }
 
     @Test fun emptyApp() { start(); shot("empty_home"); ui.onAllNodesWithText("Study").assertCountEquals(0) }
 

@@ -81,6 +81,9 @@ class Vault(private val dao: MiscDao) {
         _state.value = VaultState.LOCKED
     }
 
+    /** The same key under a new password that was set on another phone. */
+    suspend fun replaceSealedKey(sealed: SealedKey) { val f = checkNotNull(file); check(f.key.vaultId == sealed.vaultId); store(f.copy(key = sealed)) }
+
     suspend fun unlock(password: String): Boolean = withContext(Dispatchers.Default) {
         val f = file ?: return@withContext false
         val key = open(f.key, password) ?: return@withContext false

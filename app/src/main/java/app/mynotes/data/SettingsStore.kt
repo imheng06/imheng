@@ -57,20 +57,8 @@ data class AppSettings(
     val todoNote: String = "",
 )
 
-/** One Claude account that was allowed to connect. */
-@Serializable
-data class AiGrant(val id: String, val client: String, val createdAt: Long)
-
-data class AiSettings(
-    val enabled: Boolean = false,
-    val canRead: Boolean = true,
-    val canWrite: Boolean = false,
-    val relayUrl: String = "",
-    val relayKey: String = "",
-    val grants: List<AiGrant> = emptyList(),
-) {
-    val configured get() = relayUrl.isNotEmpty() && relayKey.isNotEmpty()
-}
+/** The user's own cloud server and the sign-in of this phone. */
+data class CloudAccount(val url: String, val token: String, /** Large files are only carried over Wi-Fi. */ val wifiOnly: Boolean = true, val lastSync: Long = 0)
 
 class SettingsStore(private val store: DataStore<Preferences>, private val box: SecretBox) {
     private object K {
@@ -82,8 +70,7 @@ class SettingsStore(private val store: DataStore<Preferences>, private val box: 
         val group = booleanPreferencesKey("group_date"); val sortChecked = booleanPreferencesKey("sort_checked"); val shrink = booleanPreferencesKey("shrink_photos")
         val savePhotos = booleanPreferencesKey("save_photos"); val paper = intPreferencesKey("paper"); val speech = stringPreferencesKey("speech"); val openEditing = booleanPreferencesKey("open_editing")
         val simple = booleanPreferencesKey("simple_list"); val phoneFont = booleanPreferencesKey("phone_font"); val black = booleanPreferencesKey("black"); val accent = intPreferencesKey("accent"); val openFolders = stringPreferencesKey("open_folders"); val todoNote = stringPreferencesKey("todo_note")
-        val ai = booleanPreferencesKey("ai_on"); val aiRead = booleanPreferencesKey("ai_read"); val aiWrite = booleanPreferencesKey("ai_write")
-        val aiUrl = stringPreferencesKey("ai_url"); val aiKey = stringPreferencesKey("ai_key"); val aiGrants = stringPreferencesKey("ai_grants")
+        val cloudUrl = stringPreferencesKey("cloud_url"); val cloudToken = stringPreferencesKey("cloud_token"); val cloudWifi = booleanPreferencesKey("cloud_wifi"); val cloudLast = longPreferencesKey("cloud_last")
     }
 
     private inline fun <reified T : Enum<T>> pick(v: String?, d: T) = enumValues<T>().firstOrNull { it.name == v } ?: d
@@ -97,15 +84,16 @@ class SettingsStore(private val store: DataStore<Preferences>, private val box: 
         )
     }.distinctUntilChanged()
 
-    val ai: Flow<AiSettings> = store.data.map { p ->
-        AiSettings(p[K.ai] ?: false, p[K.aiRead] ?: true, p[K.aiWrite] ?: false, p[K.aiUrl].orEmpty(), p[K.aiKey]?.let(box::open).orEmpty(), grants(p[K.aiGrants]))
+    /** Null while no cloud is set up, which is how the app starts. */
+    val cloud: Flow<CloudAccount?> = store.data.map { p ->
+        val token = p[K.cloudToken]?.let(box::open)
+        if (p[K.cloudUrl] == null || token.isNullOrEmpty()) null else CloudAccount(p[K.cloudUrl]!!, token, p[K.cloudWifi] ?: true, p[K.cloudLast] ?: 0)
     }.distinctUntilChanged()
 
     suspend fun now() = settings.first()
-    suspend fun aiNow() = ai.first()
+    suspend fun cloudNow() = cloud.first()
 
     private fun strings(s: String?) = s?.let { runCatching { Json.decodeFromString(ListSerializer(String.serializer()), it) }.getOrNull() }.orEmpty()
-    private fun grants(s: String?) = s?.let { runCatching { Json.decodeFromString(ListSerializer(AiGrant.serializer()), it) }.getOrNull() }.orEmpty()
 
     suspend fun setTheme(v: ThemeMode) { store.edit { it[K.theme] = v.name } }
     suspend fun setFontScale(v: Float) { store.edit { it[K.font] = v } }
@@ -137,14 +125,10 @@ class SettingsStore(private val store: DataStore<Preferences>, private val box: 
     suspend fun clearRecentSearches() { store.edit { it.remove(K.recent) } }
     private fun enc(l: List<String>) = Json.encodeToString(ListSerializer(String.serializer()), l)
 
-    suspend fun setAi(on: Boolean) { store.edit { it[K.ai] = on } }
-    suspend fun setAiRead(v: Boolean) { store.edit { it[K.aiRead] = v } }
-    suspend fun setAiWrite(v: Boolean) { store.edit { it[K.aiWrite] = v } }
-    suspend fun setRelay(url: String, key: String) { store.edit { it[K.aiUrl] = url; it[K.aiKey] = box.seal(key); it.remove(K.aiGrants) } }
-    suspend fun clearRelay() { store.edit { it.remove(K.aiUrl); it.remove(K.aiKey); it.remove(K.aiGrants); it[K.ai] = false } }
-    suspend fun addGrant(g: AiGrant) { store.edit { it[K.aiGrants] = Json.encodeToString(ListSerializer(AiGrant.serializer()), grants(it[K.aiGrants]).filter { o -> o.id != g.id } + g) } }
-    suspend fun removeGrant(id: String) { store.edit { it[K.aiGrants] = Json.encodeToString(ListSerializer(AiGrant.serializer()), grants(it[K.aiGrants]).filter { o -> o.id != id }) } }
-    suspend fun clearGrants() { store.edit { it.remove(K.aiGrants) } }
+    suspend fun setCloud(url: String, token: String) { store.edit { it[K.cloudUrl] = url; it[K.cloudToken] = box.seal(token); it.remove(K.cloudLast) } }
+    suspend fun clearCloud() { store.edit { it.remove(K.cloudUrl); it.remove(K.cloudToken); it.remove(K.cloudLast) } }
+    suspend fun setCloudWifi(v: Boolean) { store.edit { it[K.cloudWifi] = v } }
+    suspend fun setLastSync(at: Long) { store.edit { it[K.cloudLast] = at } }
 
     companion object { const val MIN_FONT = 0.8f; const val MAX_FONT = 1.6f }
 }

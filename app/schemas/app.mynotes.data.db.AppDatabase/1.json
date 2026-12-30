@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "c52301354e6d58b8ed5a41d030f70ce2",
+    "identityHash": "a0081dfdac84d32d6d6fb3ab839b9321",
     "entities": [
       {
         "tableName": "folders",
@@ -460,81 +460,6 @@
         }
       },
       {
-        "tableName": "ai_log",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `at` INTEGER NOT NULL, `client` TEXT NOT NULL, `tool` TEXT NOT NULL, `summary` TEXT NOT NULL, `ok` INTEGER NOT NULL, `noteId` TEXT, `undo` TEXT, `undone` INTEGER NOT NULL)",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "at",
-            "columnName": "at",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "client",
-            "columnName": "client",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "tool",
-            "columnName": "tool",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "summary",
-            "columnName": "summary",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "ok",
-            "columnName": "ok",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "noteId",
-            "columnName": "noteId",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "undo",
-            "columnName": "undo",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "undone",
-            "columnName": "undone",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": true,
-          "columnNames": [
-            "id"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_ai_log_at",
-            "unique": false,
-            "columnNames": [
-              "at"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_ai_log_at` ON `${TABLE_NAME}` (`at`)"
-          }
-        ]
-      },
-      {
         "tableName": "vault",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `json` TEXT NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
@@ -584,7 +509,7 @@
       },
       {
         "tableName": "sync_state",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`key` TEXT NOT NULL, `version` INTEGER NOT NULL, `base` TEXT, PRIMARY KEY(`key`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`key` TEXT NOT NULL, `version` INTEGER NOT NULL, `base` TEXT, `pending` INTEGER NOT NULL, `sent` TEXT, PRIMARY KEY(`key`))",
         "fields": [
           {
             "fieldPath": "key",
@@ -602,6 +527,17 @@
             "fieldPath": "base",
             "columnName": "base",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "pending",
+            "columnName": "pending",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sent",
+            "columnName": "sent",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -614,7 +550,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c52301354e6d58b8ed5a41d030f70ce2')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a0081dfdac84d32d6d6fb3ab839b9321')"
     ]
   }
 }

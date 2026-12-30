@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Used only by Claude Integration, which is off by default. -->
+    <!-- Used only by the cloud copy, which is off by default, and to download the Khmer speech model on request. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Keeps a recording running, with a visible notification, while the user does something else. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -62,13 +61,9 @@
         </activity>
 
         <service
-            android:name=".ai.ClaudeLinkService"
+            android:name=".cloud.SyncJob"
             android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Keeps the connection open that the user switched on so that Claude can reach their notes" />
-        </service>
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <service
             android:name=".media.RecorderService"

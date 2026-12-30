@@ -34,9 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mynotes.BuildConfig
 import app.mynotes.R
-import app.mynotes.ai.label
 import app.mynotes.container
-import app.mynotes.data.AiSettings
 import app.mynotes.data.AppSettings
 import app.mynotes.data.SettingsStore
 import app.mynotes.data.SortOrder
@@ -61,9 +59,9 @@ fun SettingsScreen(back: (() -> Unit)?, go: (String) -> Unit) {
     val context = LocalContext.current
     val c = context.container
     val s by c.settings.settings.collectAsStateWithLifecycle(AppSettings())
-    val ai by c.settings.ai.collectAsStateWithLifecycle(AiSettings())
+    val account by c.settings.cloud.collectAsStateWithLifecycle(null)
     val vault by c.vault.state.collectAsStateWithLifecycle()
-    val link by c.relay.state.collectAsStateWithLifecycle()
+    val cloud by c.cloud.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbar.current
     val res = LocalResources.current
@@ -126,8 +124,11 @@ fun SettingsScreen(back: (() -> Unit)?, go: (String) -> Unit) {
             SettingRow(stringResource(R.string.storage), R.drawable.ic_storage) { go("storage") }
             SettingRow(stringResource(R.string.trash), R.drawable.ic_trash) { go("trash") }
         }
-        SectionTitle("Claude")
-        Group { SettingRow(stringResource(R.string.claude_title), R.drawable.ic_spark, stringResource(if (!ai.enabled) R.string.link_off else link.label())) { go("claude") } }
+        SectionTitle(stringResource(R.string.online_section))
+        Group {
+            SettingRow(stringResource(R.string.cloud_title), R.drawable.ic_cloud, cloudLine(account, cloud)) { go("cloud") }
+            SettingRow(stringResource(R.string.ai_title), R.drawable.ic_spark, stringResource(R.string.ai_short)) { go("ai") }
+        }
         SectionTitle(stringResource(R.string.about))
         Group {
             SettingRow(stringResource(R.string.privacy), R.drawable.ic_shield) { go("privacy") }

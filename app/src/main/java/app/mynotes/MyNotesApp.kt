@@ -2,14 +2,15 @@ package app.mynotes
 
 import android.app.Application
 import android.content.Context
-import android.net.ConnectivityManager
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
-import app.mynotes.ai.AiTools
-import app.mynotes.ai.ClaudeLinkService
-import app.mynotes.ai.RelayClient
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import app.mynotes.cloud.Cloud
+import app.mynotes.cloud.SyncEngine
 import app.mynotes.backup.BackupManager
 import android.media.AudioManager
 import app.mynotes.media.AudioPlayer
@@ -57,8 +58,8 @@ class AppContainer(val app: Context, val db: AppDatabase = AppDatabase.open(app)
     val folders = FolderRepository(db)
     val backup = BackupManager(db, notes, files, vault, BuildConfig.VERSION_NAME)
     val importer = ImportManager(app.contentResolver, notes, files)
-    val aiTools = AiTools(notes, folders, settings, db.misc())
-    val relay = RelayClient(settings, aiTools, app.getSystemService(ConnectivityManager::class.java))
+    val sync = SyncEngine(db, files, vault)
+    val cloud = Cloud(app, settings, db, sync, scope)
     val lock = LockController(settings, vault, scope)
     val player = AudioPlayer(notes, app.getSystemService(AudioManager::class.java), scope)
     val speech = Speech(app, notes, scope)
@@ -69,19 +70,18 @@ class AppContainer(val app: Context, val db: AppDatabase = AppDatabase.open(app)
 
     fun start() {
         lock.attach()
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) = cloud.setVisible(true)
+            override fun onStop(owner: LifecycleOwner) = cloud.setVisible(false)
+        })
         scope.launch(Dispatchers.IO) {
             vault.load()
+            cloud.start()
             notes.purgeExpired()
             notes.sweepFiles()
             recorder.recover()
             exports.clear()
         }
-    }
-
-    /** Called when the app is visible, the only time Android lets it start the connection service. */
-    suspend fun resumeClaude() {
-        val ai = settings.aiNow()
-        if (ai.enabled && ai.configured) ClaudeLinkService.start(app)
     }
 }
 
