@@ -46,6 +46,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    // The user wants everything in English. The Khmer texts stay in the project in case that changes.
+    androidResources { localeFilters += "en" }
     lint { abortOnError = true }
 }
 

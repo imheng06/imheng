@@ -1,14 +1,12 @@
 # Screen Coach
 
-An Android app that puts a green eye on top of your games and apps. Tap the eye, and your own Claude app opens with a picture of your screen and a ready question. You tap Send and read the advice, in Khmer or English.
+An Android app that puts a green eye on top of your games and apps. Tap the eye, and your own Claude app opens with a picture of your screen and a ready question. You tap Send and read the advice.
 
 It costs $0. There is no key, no paid service and no advertising. The app has no internet permission, so it cannot use or pay for any service, not even by mistake.
 
 [ភាសាខ្មែរ](#ភាសាខ្មែរ)
 
-## English
-
-### Install
+## Install
 
 1. Install the [Claude app](https://play.google.com/store/apps/details?id=com.anthropic.claude) and sign in once.
 2. Download the Screen Coach APK on your phone and tap it. Allow installing from this source if your phone asks. A warning about an unknown app is normal, because Screen Coach is not in the Play Store.
@@ -16,7 +14,7 @@ It costs $0. There is no key, no paid service and no advertising. The app has no
 
 In 2027 Google plans to [restrict apps installed from a file](https://developer.android.com/developer-verification) worldwide. Installing or updating Screen Coach will then need a one-time setting on your phone, with a wait of one day. It stays free.
 
-### Use
+## Use
 
 1. Open Screen Coach and tap **Start**. Android asks to share your screen every time. Allow it.
 2. Open your game or app. Tap the green eye when you want help. You can drag the eye to another place.
@@ -25,7 +23,7 @@ In 2027 Google plans to [restrict apps installed from a file](https://developer.
 
 To finish, tap **Stop** in the app, in the notification or in the controls of the eye.
 
-### Controls of the eye
+## Controls of the eye
 
 Hold the eye to open them. The size and place are remembered.
 
@@ -41,17 +39,17 @@ Hold the eye to open them. The size and place are remembered.
 
 You leave the game for a few seconds. The best moments are while waiting to respawn, in a menu, or after a match.
 
-### What it costs
+## What it costs
 
 Nothing. Every question counts toward the normal limit of your Claude app. When the limit is used up, Claude tells you when you can go on. If you have a paid Claude plan, leave [usage credits](https://support.claude.com/en/articles/12429409-extra-usage-for-paid-claude-plans) off in Claude's settings, so that nothing is charged beyond your plan.
 
-### Privacy
+## Privacy
 
 - A picture is taken only when you tap. Between taps the app does nothing.
 - The picture shows your whole screen, including open messages and codes. Do not tap the eye while private things are open, and look at the picture again before you tap Send.
 - The picture goes only to your Claude app. A copy stays in the private folder of Screen Coach until the next Start, then it is deleted. In the Claude app it stays in your chat until you delete that chat.
 
-### If something does not work
+## If something does not work
 
 | You see | Do this |
 |---|---|
@@ -64,7 +62,7 @@ Nothing. Every question counts toward the normal limit of your Claude app. When 
 | "The screen is black" | That app blocks pictures of the screen (banking, some video). |
 | "App not installed" | Delete the old Screen Coach first, then try again. |
 
-### What it cannot do
+## What it cannot do
 
 - Claude cannot watch by itself all the time. That is only possible through Anthropic's paid service, so this app does not offer it.
 - An answer takes a few seconds, and Claude can be wrong.

@@ -12,7 +12,7 @@ class Settings(context: Context) {
         set(v) = prefs.edit().putString(GOAL, v).apply()
 
     var inKhmer: Boolean
-        get() = prefs.getBoolean(KHMER, true)
+        get() = prefs.getBoolean(KHMER, false)
         set(v) = prefs.edit().putBoolean(KHMER, v).apply()
 
     /** Android's battery question is asked only once. */
@@ -39,7 +39,7 @@ class Settings(context: Context) {
 
     private companion object {
         const val GOAL = "goal"
-        const val KHMER = "khmer"
+        const val KHMER = "answer_in_khmer"
         const val ASKED_BATTERY = "asked_battery"
         const val EYE_SIZE = "eye_size"
         const val EYE_X = "eye_x"

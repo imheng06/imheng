@@ -74,7 +74,7 @@ class EyeFlowTest {
         find("eye").click()
         val portrait = arrivedInClaudeApp("portrait")
         shot("4_claude_app")
-        assertTrue(portrait.question, portrait.question.contains("testing") && portrait.question.contains("ភាសាខ្មែរ"))
+        assertTrue(portrait.question, portrait.question.startsWith("I am doing: testing"))
         assertTrue("the eye is in the picture", !portrait.showsEye)
         assertTrue("the screen must not be copied after the picture", !isCopyingScreen())
 
