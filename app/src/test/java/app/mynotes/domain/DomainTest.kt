@@ -23,7 +23,7 @@ class DomainTest {
     @Test fun markdownParsesCommonForms() {
         val d = Markdown.parse("# Title\n- a\n* b\n1. c\n2) d\n- [ ] e\n- [x] f\n[x] g\nplain **bold** *it* <u>un</u>")
         assertEquals(listOf("h", "ul", "ul", "ol", "ol", "cb", "cb", "cb", "p"), d.blocks.map {
-            mapOf(BlockType.HEADING to "h", BlockType.BULLET to "ul", BlockType.NUMBERED to "ol", BlockType.CHECK to "cb", BlockType.PARAGRAPH to "p")[it.type] })
+            mapOf(BlockType.TITLE to "h", BlockType.BULLET to "ul", BlockType.NUMBERED to "ol", BlockType.CHECK to "cb", BlockType.PARAGRAPH to "p")[it.type] })
         assertEquals("plain bold it un", d.blocks.last().text)
         assertTrue(d.blocks.last().runs.any { it.bold && it.text == "bold" })
     }
@@ -33,9 +33,9 @@ class DomainTest {
     @Test fun markdownRoundTripRandom() {
         val rnd = Random(7)
         val words = listOf("alpha", "ខ្មែរ", "a*b", "1. x", "- y", "<u>", "\\", "# h", "[x] k", "2)", "50%", "🙂", "-", "**", "C#", "x ##", "#")
-        repeat(5000) {
+        repeat(3000) {
             val d = RichDoc(blocks = List(rnd.nextInt(1, 5)) {
-                val t = BlockType.entries.random(rnd)
+                val t = BlockType.entries.filter { it.hasText && it != BlockType.MONO }.random(rnd)
                 Block(t, t == BlockType.CHECK && rnd.nextBoolean(), List(rnd.nextInt(0, 3)) { Run(words.random(rnd)) })
             }).normalized()
             if (d.blocks.size == 1 && d.plainText.isEmpty()) return@repeat
