@@ -1,0 +1,40 @@
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1115);--ink:light-dark(#14161c,#f1f2f5);--soft:light-dark(#5a5f6b,#a6acb9);--line:light-dark(#d9dbe0,#2e323b);--tile:light-dark(#f1f1f3,#1c1f26);--red:#b3202f;--blue:#1a4fb8;--badText:light-dark(#a31a29,#ff8d97);--goodText:light-dark(#164aae,#92b6ff);--star:#ffcb2e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Kantumruy Pro","Noto Sans Khmer","Khmer OS",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--bg);border-radius:8px;min-height:44px;padding:6px 14px}
+:focus-visible{outline:3px solid var(--star);outline-offset:2px}
+header,#tools,main,footer{max-width:1240px;margin:auto;padding:12px max(16px,3vw)}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:clamp(24px,4vw,36px);line-height:1.3;margin:0}h2{font-size:21px;line-height:1.4;margin:0 0 10px}
+#lang{flex:none}
+#board{display:grid;grid-template-columns:1fr 1fr}
+.side{color:#fff;padding:16px max(12px,3vw) 20px;background:var(--red)}.side.ally{background:var(--blue)}
+.side h2{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline;font-size:19px}.side h2 small{font-size:13px;font-weight:400}
+.slots{display:grid;gap:6px}
+.slot{width:100%;text-align:start;background:#ffffff14;border:1px dashed #ffffff80;color:#fff;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.slot.full{background:#fff;color:#14161c;border:1px solid #fff}.slot.on{border:2px solid var(--star)}
+.slot.full::after{content:"×";float:inline-end;font-weight:400}
+#tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#hint{flex:1 1 200px;color:var(--soft);font-size:14px}
+button:disabled{opacity:.45;cursor:default}
+main{display:grid;gap:28px}
+#q{width:100%;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.chips button{padding:4px 12px;font-size:15px}
+.chips [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:6px;height:300px;overflow-y:auto;align-content:start;padding:3px}
+.hero{display:flex;background:var(--tile);border-radius:8px}
+.hero .pick{flex:1;border:0;background:none;text-align:start;padding:6px 0 6px 10px;font-weight:600;line-height:1.2;font-size:15px}
+.star{border:0;background:none;padding:0;width:44px;flex:none}
+.star svg{width:20px;height:20px;display:block;margin:auto;fill:none;stroke:var(--soft);stroke-width:1.6}.star[aria-pressed=true] svg{fill:var(--star);stroke:#a87c00}
+.card{border-top:1px solid var(--line);padding:12px 0}
+.card.sel{background:var(--tile);padding-inline:12px;border-radius:8px;border-color:transparent}
+.top{display:flex;align-items:center;gap:8px}.top button.name{flex:1;border:0;background:none;padding:0;text-align:start;font-size:19px;font-weight:700}
+.top small{color:var(--soft);font-size:14px;font-weight:400;margin-inline-start:6px}
+.bar{height:6px;background:var(--line);border-radius:3px;margin:2px 0 8px}.bar i{display:block;height:100%;border-radius:3px;background:var(--blue)}
+.card ul,#build ul{margin:0;padding:0;list-style:none;font-size:15px}
+.card li{padding-inline-start:20px;text-indent:-20px}.card li::before{display:inline-block;width:20px;text-indent:0;font-weight:700}
+.g::before{content:"+";color:var(--goodText)}.b::before{content:"−";color:var(--badText)}.b{color:var(--badText)}
+#build{margin-top:22px;border-top:2px solid var(--ink);padding-top:14px}#build li{padding:7px 0;border-bottom:1px solid var(--line)}#build small{color:var(--soft);font-size:14px;display:block}
+footer{color:var(--soft);font-size:14px;padding-block:24px 40px}
+@media(min-width:860px){main{grid-template-columns:1fr 1fr}#grid{height:620px}.slots{grid-template-columns:repeat(5,1fr)}.slot{min-height:64px}}
