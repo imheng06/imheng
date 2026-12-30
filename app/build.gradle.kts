@@ -58,7 +58,7 @@ android {
                 it.maxParallelForks = 3
                 it.systemProperty("robolectric.graphicsMode", "NATIVE")
                 providers.gradleProperty("shots.dir").orNull?.let { d -> it.systemProperty("shots.dir", d) }
-                providers.gradleProperty("relay.url").orNull?.let { d -> it.systemProperty("relay.url", d) }
+                for (k in listOf("relay.url", "relay.key", "relay.claude")) providers.gradleProperty(k).orNull?.let { d -> it.systemProperty(k, d) }
             }
         }
     }
