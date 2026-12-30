@@ -23,10 +23,7 @@ android {
         versionCode = 7
         versionName = "3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // The address of the user's own relay, from gradle.properties. Empty: the app works without it.
-        buildConfigField("String", "RELAY", "\"${providers.gradleProperty("relay").getOrElse("")}\"")
     }
-    buildFeatures { buildConfig = true }
     signingConfigs {
         create("release") {
             if (signing.isNotEmpty()) {

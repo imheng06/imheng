@@ -246,8 +246,12 @@ class EyeService : Service(), Overlay.Actions, PhoneTools.Phone {
     /** Does nothing until the user has set up the connection in the app. */
     fun connect() {
         val settings = Settings(this)
-        if (link != null || !Relay.exists || !settings.connected) return
-        link = Link(scope, { change(state.value.copy(linked = it)) }, tools::answer).apply { open(Relay.forPhone(settings.key)) }
+        val relay = settings.relay ?: return
+        if (link != null) return
+        link = Link(scope, { change(state.value.copy(linked = it)) }) { tool, args ->
+            settings.claudeWasHere = true
+            tools.answer(tool, args)
+        }.apply { open(relay.forPhone(settings.key)) }
         scope.launch { rememberLastSeconds() }
     }
 

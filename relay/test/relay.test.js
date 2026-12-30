@@ -45,6 +45,14 @@ async function claude(key = KEY) {
   return client;
 }
 
+test('the page hands the address to the phone until a phone owns the relay', async () => {
+  const get = () => fetch(`http://${BASE}/`).then((r) => r.text());
+  assert.match(await get(), new RegExp(`intent://relay/${BASE.replaceAll('.', '\\.')}#Intent;scheme=screencoach`));
+  (await phone(KEY)).socket.close();
+  assert.match(await get(), /already belongs to a phone/);
+  assert.doesNotMatch(await get(), /intent:/);
+});
+
 test('Claude sees the pictures of the phone and can act on it', async () => {
   const mine = await phone(KEY, (tool, args) => (tool === 'look_at_screen'
     ? { text: `YouTube, ${args.seconds_back} s`, images: [{ data: PICTURE }, { data: PICTURE }] }

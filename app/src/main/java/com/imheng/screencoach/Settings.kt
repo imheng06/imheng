@@ -30,10 +30,15 @@ class Settings(context: Context) {
         get() = prefs.getFloat(EYE_X, 0.02f) to prefs.getFloat(EYE_Y, 0.2f)
         set(v) = prefs.edit().putFloat(EYE_X, v.first).putFloat(EYE_Y, v.second).apply()
 
-    /** The user has started to connect Claude. From then on the phone keeps in touch with the relay while it is running. */
-    var connected: Boolean
-        get() = prefs.getBoolean(CONNECTED, false)
-        set(v) = prefs.edit().putBoolean(CONNECTED, v).apply()
+    /** Null until the user has created the relay and tapped "Connect this phone" on its page. */
+    var relay: Relay?
+        get() = prefs.getString(RELAY, null)?.let(::Relay)
+        set(v) = prefs.edit().putString(RELAY, v?.address).apply()
+
+    /** Claude has used this phone at least once, so the user has finished the setup. */
+    var claudeWasHere: Boolean
+        get() = prefs.getBoolean(CLAUDE_WAS_HERE, false)
+        set(v) = prefs.edit().putBoolean(CLAUDE_WAS_HERE, v).apply()
 
     /** Claude may open apps, tap and type. Off until the user switches it on. */
     var control: Boolean
@@ -47,7 +52,7 @@ class Settings(context: Context) {
 
     /** Earlier versions could store a paid Claude key. This one never uses one, so it must not stay on the phone. */
     fun forgetPaidKey() {
-        val old = prefs.all.keys - setOf(GOAL, KHMER, ASKED_BATTERY, EYE_SIZE, EYE_X, EYE_Y, CONNECTED, CONTROL, KEY)
+        val old = prefs.all.keys - setOf(GOAL, KHMER, ASKED_BATTERY, EYE_SIZE, EYE_X, EYE_Y, RELAY, CLAUDE_WAS_HERE, CONTROL, KEY)
         if (old.isEmpty()) return
         prefs.edit().apply { old.forEach(::remove) }.apply()
         runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry("api_key") }
@@ -60,7 +65,8 @@ class Settings(context: Context) {
         const val EYE_SIZE = "eye_size"
         const val EYE_X = "eye_x"
         const val EYE_Y = "eye_y"
-        const val CONNECTED = "connected"
+        const val RELAY = "relay"
+        const val CLAUDE_WAS_HERE = "claude_was_here"
         const val CONTROL = "control"
         const val KEY = "relay_key"
     }

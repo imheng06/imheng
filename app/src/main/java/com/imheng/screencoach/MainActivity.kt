@@ -70,9 +70,9 @@ class MainActivity : AppCompatActivity() {
         find<View>(R.id.start).setOnClickListener { if (EyeService.state.value.running) EyeService.stop(this) else begin() }
         find<View>(R.id.app_pause).setOnClickListener { EyeService.current?.onPauseClicked() }
         find<View>(R.id.app_eye).setOnClickListener { EyeService.current?.showOrHideEye() }
-        find<View>(R.id.link_group).isVisible = Relay.exists
+        find<View>(R.id.create_relay).setOnClickListener { openInBrowser(Relay.CREATE) }
         find<View>(R.id.copy_link).setOnClickListener { copyLink() }
-        find<View>(R.id.open_connectors).setOnClickListener { openWeb(CONNECTORS_PAGE) }
+        find<View>(R.id.open_connectors).setOnClickListener { openInBrowser(CONNECTORS_PAGE) }
         find<CompoundButton>(R.id.control).run {
             isChecked = settings.control
             setOnCheckedChangeListener { _, on -> setControl(on) }
@@ -91,6 +91,7 @@ class MainActivity : AppCompatActivity() {
     /** Not in [onResume]: after the user declined something, the app must not ask again at once. */
     private fun startIfAsked(intent: Intent) {
         if (intent.getBooleanExtra(START, false) && !EyeService.state.value.running) window.decorView.post { begin() }
+        Relay.addressIn(intent.dataString)?.let(::connectRelay)
     }
 
     private fun showState(state: EyeState) {
@@ -99,26 +100,45 @@ class MainActivity : AppCompatActivity() {
         find<TextView>(R.id.app_pause).setText(if (state.paused) R.string.resume else R.string.pause)
         find<TextView>(R.id.app_eye).setText(if (state.eyeShown) R.string.hide_eye else R.string.show_eye)
         find<View>(R.id.app_eye).isVisible = canDrawOverlays(this)
+        val hasRelay = settings.relay != null
+        find<View>(R.id.create_relay).isVisible = !hasRelay
+        find<View>(R.id.link_buttons).isVisible = hasRelay
+        find<View>(R.id.control_group).isVisible = hasRelay
         find<TextView>(R.id.link_status).setText(
             when {
+                !hasRelay -> R.string.link_create
+                !settings.claudeWasHere -> R.string.link_setup
                 state.linked -> R.string.link_on
-                settings.connected && state.running -> R.string.link_waiting
-                settings.connected -> R.string.link_off
-                else -> R.string.link_setup
+                state.running -> R.string.link_waiting
+                else -> R.string.link_off
             },
         )
     }
 
     // Claude's own app uses this phone, through the user's relay.
 
+    /** Any web page could send an address here, so the user decides. */
+    private fun connectRelay(address: String) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.relay_title)
+            .setMessage(getString(R.string.relay_question, address))
+            .setPositiveButton(R.string.connect) { _, _ ->
+                EyeService.stop(this)
+                settings.relay = Relay(address)
+                settings.claudeWasHere = false
+                showState(EyeService.state.value)
+                toast(R.string.relay_connected)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
     /** The link is the key to this phone, so it goes only into the clipboard, marked as private. */
     private fun copyLink() {
-        val clip = ClipData.newPlainText(getString(R.string.app_name), Relay.forClaude(settings.key))
+        val relay = settings.relay ?: return
+        val clip = ClipData.newPlainText(getString(R.string.app_name), relay.forClaude(settings.key))
         clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
         getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
-        settings.connected = true
-        EyeService.current?.connect()
-        showState(EyeService.state.value)
         toast(R.string.link_copied)
     }
 
@@ -134,10 +154,16 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun openWeb(address: String) = try {
-        startActivity(Intent(Intent.ACTION_VIEW, address.toUri()))
+    private fun openWeb(address: String, app: String? = null) = try {
+        startActivity(Intent(Intent.ACTION_VIEW, address.toUri()).setPackage(app))
     } catch (e: ActivityNotFoundException) {
         Toast.makeText(this, address, Toast.LENGTH_LONG).show()
+    }
+
+    /** The Claude app would open its own website's addresses itself, but only the website can add a connector. */
+    private fun openInBrowser(address: String) {
+        val anyPage = Intent(Intent.ACTION_VIEW, "https://example.com".toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
+        openWeb(address, anyPage.resolveActivity(packageManager)?.packageName?.takeIf { it != "android" })
     }
 
     override fun onResume() {
@@ -237,7 +263,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val START = "start"
-        private const val CONNECTORS_PAGE = "https://claude.ai/settings/connectors"
+        private const val CONNECTORS_PAGE = "https://claude.ai/customize/connectors"
 
         /** Opens the app and starts at once. */
         fun startIntent(context: Context): Intent = Intent(context, MainActivity::class.java).putExtra(START, true)

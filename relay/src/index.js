@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
+import { page } from './page.js';
 import { registerTools, INSTRUCTIONS } from './tools.js';
 
 /**
@@ -20,7 +21,7 @@ export default {
       }, { responseMode: 'json' });
       return serve.fetch(request);
     }
-    if (route === '') return new Response('Screen Coach connection is running.\n');
+    if (route === '') return page(new URL(request.url).host, await phone.isTaken());
     return new Response('Not found\n', { status: 404 });
   },
 };
@@ -51,6 +52,10 @@ export class Phone extends DurableObject {
     for (const old of this.ctx.getWebSockets()) old.close(1000, 'replaced by a newer connection');
     this.ctx.acceptWebSocket(server);
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async isTaken() {
+    return Boolean(await this.ctx.storage.get('owner'));
   }
 
   async isOwner(key) {

@@ -47,7 +47,7 @@
     <string name="talk_help">Tap the sound-wave icon in Claude, then go back to your game and speak.</string>
     <string name="linked">Claude is connected and looks when you ask it.</string>
     <string name="link_title">Talk with Claude while you play</string>
-    <string name="link_setup">Set this up once:\n1. Tap Copy my link.\n2. Tap Open Claude and choose Add custom connector.\n3. Name it Screen Coach, paste the link and tap Add.</string>
+    <string name="link_setup">Last step, also once:\n1. Tap Copy my link.\n2. Tap Open Claude, then Add custom connector.\n3. Name it Screen Coach, paste the link and tap Add.\n4. Tap Start here, then ask Claude: What do you see on my screen?</string>
     <string name="link_off">Tap Start, then talk to Claude in its app with the sound-wave icon.</string>
     <string name="link_waiting">Connecting…</string>
     <string name="link_on">Claude is connected. In the Claude app, tap the sound-wave icon and ask, for example: What should I do now?</string>
@@ -63,4 +63,10 @@
     <string name="hands_title">Switch on Claude\'s hands</string>
     <string name="hands_help">1. Tap Open settings. Under Downloaded apps, choose Screen Coach and turn it on.\n\n2. If the switch is grey: come back here, turn this on again, tap App info, tap ⋮ at the top right, then Allow restricted settings. Then do step 1 again.\n\nThis permission is powerful: the app can read the screen and tap. It does so only when you ask Claude.</string>
     <string name="hands_description">Lets Claude tap, type and scroll for you when you ask for it. Screen Coach never touches bank and password apps, settings or games, and asks you before anything is sent, bought or deleted.</string>
+    <string name="link_create">Set this up once. It is free.\n1. Tap Create my connection. Sign up at Cloudflare for free, then tap Create and deploy.\n2. When it is done, open the address it shows and tap Connect this phone.</string>
+    <string name="create_relay">Create my connection</string>
+    <string name="relay_title">Connect this phone?</string>
+    <string name="relay_question">Screen Coach will connect to %1$s, and Claude can then see your screen through it.\n\nContinue only if you have just created this connection yourself.</string>
+    <string name="connect">Connect</string>
+    <string name="relay_connected">Connected. Now paste your link into Claude.</string>
 </resources>

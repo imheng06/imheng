@@ -38,8 +38,7 @@ class ClaudeUsesThePhoneTest : PhoneTest() {
             }))
         }
         relay.start()
-        Relay.address = "127.0.0.1:${relay.port}"
-        Settings(app).connected = true
+        Settings(app).relay = Relay("127.0.0.1:${relay.port}")
         openApp()
         start()
         socket = requireNotNull(connections.poll(20 * slow, TimeUnit.SECONDS)) { "the phone did not connect" }
