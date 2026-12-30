@@ -98,7 +98,7 @@ class ModelTest {
     /** Everything Claude can see must come back unchanged when Claude writes it again. */
     @Test fun fullMarkdownRoundTrip() {
         val r = Random(11); val words = listOf("alpha", "ខ្មែរ", "a*b", "1. x", "==", "~~", "a=b", "x~y", "[k](z)", "&emsp;", "|", "---", "> q", "```", "{2}", "<center>", "tag #a", "–", "\\", "![a](b)", "2+2=")
-        fun run() = Run(words.random(r), r.nextInt(4) == 0, r.nextInt(4) == 0, r.nextInt(5) == 0, r.nextInt(5) == 0, if (r.nextInt(3) == 0) r.nextInt(1, 6) else 0, if (r.nextInt(6) == 0) "https://a.b/c?d=1&e=2" else null)
+        fun run() = Run(words.random(r), r.nextInt(4) == 0, r.nextInt(4) == 0, r.nextInt(5) == 0, r.nextInt(5) == 0, if (r.nextInt(3) == 0) r.nextInt(1, 6) else 0, if (r.nextInt(6) == 0) "https://a.b/c?d=1&e=2" else null, if (r.nextInt(5) == 0) r.nextInt(1, 7) else 0)
         repeat(8000) {
             val d = RichDoc(blocks = List(r.nextInt(1, 6)) {
                 when (val t = BlockType.entries.random(r)) {

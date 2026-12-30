@@ -4,7 +4,7 @@ package app.mynotes.domain
  * Converts between [RichDoc] and a small, predictable subset of Markdown. It is what Claude reads and
  * writes, and what a shared note looks like as text.
  *
- * What Markdown has no form for is written as `<u>…</u>`, `==highlight==` and `<center>…</center>`. Attachments appear
+ * What Markdown has no form for is written as `<u>…</u>`, `<c1>coloured</c1>` (1 to 6), `==highlight==` and `<center>…</center>`. Attachments appear
  * as `![name](mynotes:file:id)`, so that they survive when Claude rewrites a note.
  */
 object Markdown {
@@ -91,6 +91,7 @@ object Markdown {
         sb.append(lead)
         if (core.isNotEmpty()) {
             val m = (if (r.strike) "~~" else "") + (if (r.highlight > 0) "==" else "") + (if (r.bold) "**" else "") + (if (r.italic) "*" else "")
+            if (r.color > 0) sb.append("<c${r.color}>")
             if (r.underline) sb.append("<u>")
             sb.append(m)
             // The colour of a highlight is written only if it is not the first one.
@@ -103,6 +104,7 @@ object Markdown {
             if (r.link != null) sb.append("](").append(r.link.replace(" ", "%20").replace(")", "%29")).append(')')
             sb.append(m.reversed())
             if (r.underline) sb.append("</u>")
+            if (r.color > 0) sb.append("</c${r.color}>")
         }
         sb.append(tail)
     }
@@ -202,6 +204,8 @@ object Markdown {
                     }
                 }
                 c == '{' && r.highlight > 1 && buf.isEmpty() && s.startsWith("{${r.highlight}}", p) && s.substring(0, p).trimEnd('*').endsWith("==") -> p += 3
+                c == '<' && r.color == 0 && p + 3 < s.length && s[p + 1] == 'c' && s[p + 2] in '1'..'6' && s[p + 3] == '>' && s.indexOf("</c${s[p + 2]}>", p) > 0 -> { flush(); r = r.copy(color = s[p + 2] - '0'); p += 4 }
+                r.color > 0 && s.startsWith("</c${r.color}>", p) -> { flush(); r = r.copy(color = 0); p += 5 }
                 s.startsWith("<u>", p, true) && s.indexOf("</u>", p, true) > 0 -> { flush(); r = r.copy(underline = true); p += 3 }
                 r.underline && s.startsWith("</u>", p, true) -> { flush(); r = r.copy(underline = false); p += 4 }
                 c == '[' && r.link == null && link.matchAt(s, p) != null -> { flush(); val m = link.matchAt(s, p)!!; out.addAll(inline(m.groupValues[1], r.copy(link = m.groupValues[2]))); p = m.range.last + 1 }

@@ -9,8 +9,12 @@ import app.mynotes.data.db.NoteEntity
 import app.mynotes.data.db.NoteRow
 import app.mynotes.data.files.AttachmentStore
 import app.mynotes.data.files.StagedFile
+import app.mynotes.domain.Block
+import app.mynotes.domain.Embed
+import app.mynotes.domain.FileKind
 import app.mynotes.domain.RichDoc
 import app.mynotes.domain.SearchText
+import app.mynotes.domain.Tags
 import app.mynotes.security.DamagedDataException
 import app.mynotes.security.Vault
 import app.mynotes.security.VaultLockedException
@@ -18,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.util.UUID
@@ -43,6 +48,7 @@ class NoteRepository(
         return NoteItem(
             r.id, r.folderId, head?.title ?: r.title, head?.preview ?: r.preview, r.checkTotal, r.checkDone, r.pinned,
             r.isPrivate, r.isPrivate && head == null, r.createdAt, r.updatedAt, r.deletedAt, r.attachmentCount, r.firstImageId,
+            Tags.split(r.tags), r.archived, r.viewedAt, r.position, r.hasTable, r.mimes?.split(',')?.mapTo(HashSet()) { FileKind.of(it) }.orEmpty(),
         )
     }
 
@@ -58,7 +64,7 @@ class NoteRepository(
     private fun content(n: NoteEntity): NoteContent {
         val body = if (n.isPrivate) json.decodeFromString(PrivateBody.serializer(), vault.decrypt(n.cipher!!).decodeToString())
         else PrivateBody(n.title, RichDoc.fromJson(n.doc))
-        return NoteContent(n.id, n.folderId, body.title, body.doc, n.pinned, n.isPrivate, n.createdAt, n.updatedAt, n.deletedAt, n.rev)
+        return NoteContent(n.id, n.folderId, body.title, body.doc, n.pinned, n.isPrivate, n.createdAt, n.updatedAt, n.deletedAt, n.rev, n.archived, n.viewedAt, n.position, n.paper)
     }
 
     private fun entity(c: NoteContent): NoteEntity {
@@ -71,10 +77,11 @@ class NoteRepository(
             c.id, c.folderId, "", "", "", "", "", "", 0, 0, c.pinned, true,
             vault.encrypt(json.encodeToString(PrivateHead.serializer(), PrivateHead(title, preview)).encodeToByteArray()),
             vault.encrypt(json.encodeToString(PrivateBody.serializer(), PrivateBody(title, doc)).encodeToByteArray()),
-            c.createdAt, c.updatedAt, c.deletedAt, c.rev,
+            c.createdAt, c.updatedAt, c.deletedAt, "", c.archived, c.viewedAt, c.position, false, c.paper, c.rev,
         ) else NoteEntity(
             c.id, c.folderId, title, doc.toJson(), text, SearchText.normalize(title), SearchText.normalize(text), preview,
-            doc.checkTotal, doc.checkDone, c.pinned, false, null, null, c.createdAt, c.updatedAt, c.deletedAt, c.rev,
+            doc.checkTotal, doc.checkDone, c.pinned, false, null, null, c.createdAt, c.updatedAt, c.deletedAt,
+            Tags.join(Tags.of(title, doc)), c.archived, c.viewedAt, c.position, doc.blocks.any { it.embed?.table != null }, c.paper, c.rev,
         )
     }
 
@@ -101,6 +108,7 @@ class NoteRepository(
             if (e.rev != baseRev) {
                 copy = UUID.randomUUID().toString()
                 dao.insert(entity(old.copy(id = copy, title = (old.title + " (2)").trim(), pinned = false, rev = 1)))
+                att.forNote(id).forEach { att.insert(it.copyFor(UUID.randomUUID().toString(), copy)) }
             }
             val new = old.copy(title = clean, doc = doc, updatedAt = now(), rev = e.rev + 1)
             dao.update(entity(new))
@@ -118,7 +126,43 @@ class NoteRepository(
         }
     }
 
+    /** A second, independent copy of a note with all its files. */
+    suspend fun duplicate(id: String, suffix: String = " (2)"): String? = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            val c = dao.get(id)?.let(::content) ?: return@withTransaction null
+            val copy = UUID.randomUUID().toString()
+            dao.insert(entity(c.copy(id = copy, title = (c.title + suffix).trim(), pinned = false, archived = false, createdAt = now(), updatedAt = now(), rev = 1)))
+            att.forNote(id).forEach { att.insert(it.copyFor(UUID.randomUUID().toString(), copy)) }
+            copy
+        }
+    }
+
     // --- Organising --------------------------------------------------------------------------------------
+
+    suspend fun archive(ids: Collection<String>, on: Boolean) = each(ids) { dao.setArchived(it, on) }
+    suspend fun viewed(id: String) = dao.setViewed(id, now())
+    suspend fun setPaper(id: String, paper: Int) = dao.setPaper(id, paper)
+
+    /** Puts a note between two others in the hand-made order; only this one note changes. */
+    suspend fun place(id: String, before: NoteItem?, after: NoteItem?) = dao.setPosition(id, between(before?.position, after?.position))
+
+    /** Adds and removes tags. Added tags are written at the end of the note, as if typed there. */
+    suspend fun changeTags(ids: Collection<String>, add: List<String> = emptyList(), remove: List<String> = emptyList()) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            for (id in ids) {
+                if (dao.get(id)?.isPrivate != false) continue
+                edit(id) { c -> withTags(c, add, remove) }
+            }
+        }
+    }
+
+    /** Renames a tag in every note, or removes it if [to] is null. */
+    suspend fun renameTag(from: String, to: String?) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            for (id in dao.taggedIds()) if (Tags.split(dao.get(id)!!.tags).any { Tags.key(it) == Tags.key(from) })
+                edit(id) { it.copy(title = Tags.rename(it.title, from, to), doc = Tags.rename(it.doc, from, to)) }
+        }
+    }
 
     suspend fun setPinned(ids: Collection<String>, pinned: Boolean) = each(ids) { dao.setPinned(it, pinned) }
     suspend fun move(ids: Collection<String>, folderId: String?) = each(ids) { dao.setFolder(it, folderId) }
@@ -136,7 +180,7 @@ class NoteRepository(
                 db.misc().forgetImports(part)
                 dao.delete(part)
             }
-            files.delete(names)
+            removeFiles(names)
         }
     }
 
@@ -170,28 +214,28 @@ class NoteRepository(
             files.delete(ready.map { it.second })
             throw t
         }
-        files.delete(ready.map { it.first.fileName })
+        removeFiles(ready.map { it.first.fileName })
         if (private) db.flushLog()
     }
 
     private fun convert(a: AttachmentEntity, fileName: String, private: Boolean): AttachmentEntity {
         val m = meta(a)
-        return attachment(a.id, a.noteId, fileName, m.name, m.sha256, a.mime, a.size, a.width, a.height, private, a.createdAt)
+        return attachment(a.id, a.noteId, fileName, m.name, m.sha256, a.mime, a.size, a.width, a.height, private, a.createdAt, a.parentId, m.text, m.extra, a.ref)
     }
 
     private fun meta(a: AttachmentEntity): PrivateFileMeta =
         if (a.isPrivate) json.decodeFromString(PrivateFileMeta.serializer(), vault.decrypt(a.meta!!).decodeToString())
-        else PrivateFileMeta(a.name, a.sha256)
+        else PrivateFileMeta(a.name, a.sha256, a.text, a.extra)
 
     // --- Attachments -------------------------------------------------------------------------------------
 
     fun attachment(
         id: String, noteId: String, fileName: String, name: String, sha: String, mime: String, size: Long,
-        w: Int, h: Int, private: Boolean, createdAt: Long,
+        w: Int, h: Int, private: Boolean, createdAt: Long, parentId: String? = null, text: String = "", extra: String = "", ref: String = id,
     ) = if (private) AttachmentEntity(
         id, noteId, fileName, "", "", mime, size, "", w, h, true,
-        vault.encrypt(json.encodeToString(PrivateFileMeta.serializer(), PrivateFileMeta(name, sha)).encodeToByteArray()), createdAt,
-    ) else AttachmentEntity(id, noteId, fileName, name, SearchText.normalize(name), mime, size, sha, w, h, false, null, createdAt)
+        vault.encrypt(json.encodeToString(PrivateFileMeta.serializer(), PrivateFileMeta(name, sha, text, extra)).encodeToByteArray()), createdAt, ref, parentId,
+    ) else AttachmentEntity(id, noteId, fileName, name, SearchText.normalize(name), mime, size, sha, w, h, false, null, createdAt, ref, parentId, text, SearchText.normalize(text), extra)
 
     fun attachments(noteId: String): Flow<List<AttachmentItem>> =
         combine(att.observe(noteId), vault.state) { l, _ -> l.map(::toItem) }.flowOn(Dispatchers.IO)
@@ -199,22 +243,62 @@ class NoteRepository(
     suspend fun attachmentsNow(noteId: String): List<AttachmentItem> = withContext(Dispatchers.IO) { att.forNote(noteId).map(::toItem) }
 
     private fun toItem(a: AttachmentEntity): AttachmentItem {
-        val name = try { meta(a).name } catch (e: VaultLockedException) { "" } catch (e: DamagedDataException) { "" }
-        return AttachmentItem(a.id, a.noteId, name, a.mime, a.size, a.width, a.height, a.isPrivate)
+        val m = try { meta(a) } catch (e: VaultLockedException) { PrivateFileMeta("", "") } catch (e: DamagedDataException) { PrivateFileMeta("", "") }
+        return AttachmentItem(a.id, a.noteId, m.name, a.mime, a.size, a.width, a.height, a.isPrivate, a.parentId, m.text, m.extra, a.createdAt, a.ref)
     }
 
     suspend fun attachmentEntity(id: String): AttachmentEntity? = att.get(id)
 
     /** Attaches a completely copied file. The note must exist; a private note needs a file staged encrypted. */
-    suspend fun attach(noteId: String, staged: StagedFile, name: String, mime: String, w: Int = 0, h: Int = 0): AttachmentItem = withContext(Dispatchers.IO) {
+    suspend fun attach(
+        noteId: String, staged: StagedFile, name: String, mime: String, w: Int = 0, h: Int = 0,
+        id: String = UUID.randomUUID().toString(), parentId: String? = null, text: String = "", extra: String = "",
+    ): AttachmentItem = withContext(Dispatchers.IO) {
         val private = dao.get(noteId)?.isPrivate ?: throw IllegalStateException("Note does not exist")
-        val fileName = files.commit(staged)
+        val fileName = store(staged, private)
         try {
-            val a = attachment(UUID.randomUUID().toString(), noteId, fileName, name, staged.sha256, mime, staged.size, w, h, private, now())
+            val a = attachment(id, noteId, fileName, name, staged.sha256, mime, staged.size, w, h, private, now(), parentId, text, extra)
             db.withTransaction { att.insert(a); touch(noteId) }
             toItem(a)
-        } catch (t: Throwable) { files.delete(listOf(fileName)); throw t }
+        } catch (t: Throwable) { removeFiles(listOf(fileName)); throw t }
     }
+
+    /** Keeps one copy when the same file is attached again. Private files are never shared between notes. */
+    private suspend fun store(s: StagedFile, private: Boolean): String {
+        val same = if (private) null else att.sameContent(s.sha256, s.size)?.takeIf { files.file(it).length() == s.size }
+        return if (same != null) { s.file.delete(); same } else files.commit(s)
+    }
+
+    /** Deletes files that no attachment uses any more. */
+    private suspend fun removeFiles(names: List<String>) {
+        val used = names.chunked(500).flatMap { att.stillUsed(it) }.toSet()
+        files.delete(names.filter { it !in used })
+    }
+
+    /** Replaces what a file contains, for example after drawing on it. */
+    suspend fun replaceFile(id: String, staged: StagedFile, w: Int = 0, h: Int = 0, text: String? = null, extra: String? = null) = withContext(Dispatchers.IO) {
+        val old = att.get(id) ?: run { staged.file.delete(); return@withContext }
+        val fileName = store(staged, old.isPrivate)
+        try {
+            val m = meta(old)
+            db.withTransaction {
+                att.update(attachment(id, old.noteId, fileName, m.name, staged.sha256, old.mime, staged.size, if (w > 0) w else old.width, if (h > 0) h else old.height, old.isPrivate, old.createdAt, old.parentId, text ?: m.text, extra ?: m.extra, old.ref))
+                touch(old.noteId)
+            }
+        } catch (t: Throwable) { removeFiles(listOf(fileName)); throw t }
+        if (fileName != old.fileName) removeFiles(listOf(old.fileName))
+    }
+
+    /** Changes name, recognised text or extra facts of a file. */
+    suspend fun describe(id: String, name: String? = null, text: String? = null, extra: String? = null) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            val a = att.get(id) ?: return@withTransaction
+            val m = meta(a)
+            att.update(attachment(a.id, a.noteId, a.fileName, name?.trim()?.take(200)?.ifEmpty { null } ?: m.name, m.sha256, a.mime, a.size, a.width, a.height, a.isPrivate, a.createdAt, a.parentId, text ?: m.text, extra ?: m.extra, a.ref))
+        }
+    }
+
+    val allFiles: Flow<List<AttachmentItem>> = att.observeAll().map { l -> l.map(::toItem) }.flowOn(Dispatchers.IO)
 
     /** A file ready to be stored together with a new note. */
     class NewFile(val staged: StagedFile, val name: String, val mime: String, val width: Int = 0, val height: Int = 0)
@@ -223,17 +307,19 @@ class NoteRepository(
     suspend fun createWithFiles(title: String, doc: RichDoc, folderId: String?, list: List<NewFile>, importHash: String? = null): String = withContext(Dispatchers.IO) {
         val names = ArrayList<String>()
         try {
-            list.forEach { names.add(files.commit(it.staged)) }
+            list.forEach { names.add(store(it.staged, false)) }
             db.withTransaction {
-                val id = create(title, doc, folderId).id
+                val ids = list.map { UUID.randomUUID().toString() }
+                // Every file gets its own line in the note, in the order in which they were shared.
+                val placed = list.mapIndexed { i, f -> Block.of(Embed(file = ids[i], name = f.name, small = !(f.mime.startsWith("image/") || f.mime.startsWith("video/")))) }
+                val id = create(title, if (placed.isEmpty()) doc else doc.copy(blocks = (if (doc.isBlank) emptyList() else doc.blocks) + placed + Block()), folderId).id
                 list.forEachIndexed { i, f ->
-                    // The index keeps the order in which the files were shared.
-                    att.insert(attachment(UUID.randomUUID().toString(), id, names[i], f.name, f.staged.sha256, f.mime, f.staged.size, f.width, f.height, false, now() + i))
+                    att.insert(attachment(ids[i], id, names[i], f.name, f.staged.sha256, f.mime, f.staged.size, f.width, f.height, false, now() + i))
                 }
                 if (importHash != null) db.misc().putImport(ImportRecord(importHash, id, now()))
                 id
             }
-        } catch (t: Throwable) { files.delete(names); throw t }
+        } catch (t: Throwable) { removeFiles(names); throw t }
     }
 
     /** The note that an identical earlier import created, if it still exists. */
@@ -241,8 +327,9 @@ class NoteRepository(
 
     suspend fun removeAttachment(id: String) = withContext(Dispatchers.IO) {
         val a = att.get(id) ?: return@withContext
-        db.withTransaction { att.delete(id); touch(a.noteId) }
-        files.delete(listOf(a.fileName))
+        val layers = att.children(a.noteId, a.ref)
+        db.withTransaction { layers.forEach { att.delete(it.id) }; att.delete(id); touch(a.noteId) }
+        removeFiles((layers + a).map { it.fileName })
     }
 
     private suspend fun touch(noteId: String) = dao.touch(noteId, now())
@@ -268,10 +355,10 @@ class NoteRepository(
         val score = terms.joinToString("+") { args.add(SearchText.likePattern(it)); "(searchTitle LIKE ? ESCAPE '\\')" }
         val where = terms.joinToString(" AND ") { t ->
             val p = SearchText.likePattern(t)
-            repeat(3) { args.add(p) }
+            repeat(5) { args.add(p) }
             val inFolders = folderNames.filterValues { t in it }.keys.take(200)
             val f = if (inFolders.isEmpty()) "" else " OR folderId IN (${inFolders.joinToString(",") { "?" }})".also { args.addAll(inFolders) }
-            "(searchTitle LIKE ? ESCAPE '\\' OR searchText LIKE ? ESCAPE '\\' OR id IN (SELECT noteId FROM attachments WHERE searchName LIKE ? ESCAPE '\\')$f)"
+            "(searchTitle LIKE ? ESCAPE '\\' OR searchText LIKE ? ESCAPE '\\' OR tags LIKE ? ESCAPE '\\' OR id IN (SELECT noteId FROM attachments WHERE searchName LIKE ? ESCAPE '\\' OR searchText LIKE ? ESCAPE '\\')$f)"
         }
         args.add(limit)
         val hits = dao.searchIds(SimpleSQLiteQuery("SELECT id, ($score) AS score FROM notes WHERE deletedAt IS NULL AND isPrivate = 0 AND $where ORDER BY score DESC, updatedAt DESC LIMIT ?", args.toTypedArray()))
@@ -283,13 +370,38 @@ class NoteRepository(
             val c = try { load(id) } catch (e: VaultLockedException) { null } catch (e: DamagedDataException) { null } ?: return@mapNotNull null
             val text = c.doc.plainText
             val hay = listOf(SearchText.normalize(c.title), SearchText.normalize(text), folderNames[c.folderId].orEmpty()) +
-                att.forNote(id).map { SearchText.normalize(toItem(it).name) }
+                att.forNote(id).map { a -> toItem(a).let { SearchText.normalize(it.name + " " + it.text) } }
             if (terms.all { t -> hay.any { t in it } }) dao.rows(listOf(id)).firstOrNull()?.let { SearchResult(toItem(it), SearchText.snippet(text, terms)) } else null
         }
         (secret + open).take(limit)
     }
 
+    /** Shows where the words are: in the note itself or, if not there, in one of its files. */
+    private suspend fun found(id: String, terms: List<String>): String {
+        val text = dao.plainText(id).orEmpty()
+        if (terms.any { SearchText.find(text, it) != null }) return SearchText.snippet(text, terms)
+        val f = att.forNote(id).firstOrNull { a -> terms.any { it in a.searchText || it in a.searchName } } ?: return SearchText.snippet(text, terms)
+        return if (terms.any { it in f.searchText }) f.name + ": " + SearchText.snippet(f.text, terms) else f.name
+    }
+
     companion object {
+        fun between(a: Double?, b: Double?): Double = when { a != null && b != null -> (a + b) / 2; a != null -> a + 1; b != null -> b - 1; else -> 0.0 }
+
+        fun withTags(c: NoteContent, add: List<String>, remove: List<String>): NoteContent {
+            var title = c.title; var doc = c.doc
+            for (t in remove) { title = Tags.rename(title, t, null).trim(); doc = Tags.rename(doc, t, null) }
+            val have = Tags.of(title, doc).map { Tags.key(it) }.toSet()
+            val new = add.mapNotNull { Tags.clean(it) }.distinctBy { Tags.key(it) }.filter { Tags.key(it) !in have }
+            if (new.isNotEmpty()) {
+                val line = new.joinToString(" ") { "#$it" }
+                val last = doc.blocks.lastOrNull()
+                val onlyTags = last != null && last.type.hasText && last.text.isNotBlank() && last.text.trim().split(' ').all { it.startsWith("#") }
+                doc = if (onlyTags) doc.copy(blocks = doc.blocks.dropLast(1) + last!!.copy(runs = last.runs + app.mynotes.domain.Run(" $line")))
+                else doc.copy(blocks = (if (doc.isBlank) emptyList() else doc.blocks) + Block.line(line))
+            }
+            return c.copy(title = title, doc = doc)
+        }
+
         private fun cleanTitle(s: String) = s.replace('\n', ' ').trim().take(MAX_TITLE)
 
         fun preview(doc: RichDoc): String {

@@ -34,9 +34,9 @@ object SearchText {
         "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
     /** Where [term] occurs in the original text, allowing for characters that [normalize] removes. */
-    fun find(text: String, term: String): IntRange? {
+    fun find(text: String, term: String, from: Int = 0): IntRange? {
         if (term.isEmpty()) return null
-        var start = 0
+        var start = from
         while (start < text.length) {
             if (fold(text[start]) == term[0]) {
                 var i = start; var j = 0

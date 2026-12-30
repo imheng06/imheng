@@ -1,6 +1,7 @@
 package app.mynotes.backup
 
 import androidx.room.withTransaction
+import app.mynotes.data.FolderTree
 import app.mynotes.data.NoteRepository
 import app.mynotes.data.db.AppDatabase
 import app.mynotes.data.db.AttachmentEntity
@@ -10,6 +11,7 @@ import app.mynotes.data.files.AttachmentStore
 import app.mynotes.data.files.StagedFile
 import app.mynotes.domain.RichDoc
 import app.mynotes.domain.SearchText
+import app.mynotes.domain.Tags
 import app.mynotes.security.ChunkedCipher
 import app.mynotes.security.DamagedDataException
 import app.mynotes.security.SealedKey
@@ -67,8 +69,11 @@ class BackupManager(
 
     // --- Export ------------------------------------------------------------------------------------------
 
-    /** Writes everything to [out]. Private notes stay encrypted, so the vault may be locked. */
-    suspend fun export(out: OutputStream, password: String?, progress: (Float) -> Unit = {}): ExportReport = withContext(Dispatchers.IO) {
+    /**
+     * Writes everything, or only the notes in the folders [only] (with "" for notes without a folder), to
+     * [out]. Private notes stay encrypted, so the vault may be locked.
+     */
+    suspend fun export(out: OutputStream, password: String?, only: Set<String>? = null, progress: (Float) -> Unit = {}): ExportReport = withContext(Dispatchers.IO) {
         val target = if (password.isNullOrEmpty()) out else {
             val key = Vault.randomBytes(32)
             val header = json.encodeToString(SealedKey.serializer(), Vault.seal("backup", key, password)).encodeToByteArray()
@@ -76,8 +81,9 @@ class BackupManager(
             ChunkedCipher.encrypting(key, out)
         }
         // One consistent picture of the database; the notes themselves are read one at a time.
-        val folders = db.folders().all()
-        val ids = db.notes().allIds()
+        val all = db.folders().all()
+        val folders = if (only == null) all else FolderTree(all).let { t -> all.filter { f -> f.id in only || only.any { it.isNotEmpty() && t.path(it).any { p -> p.id == f.id } } } }
+        val ids = if (only == null) db.notes().allIds() else db.notes().allIds().filter { (db.notes().get(it)?.folderId ?: "") in only }
         val attachments = ids.chunked(500).flatMap { db.attachments().forNotes(it) }
         val (present, missing) = attachments.partition { files.file(it.fileName).isFile }
         val bytes = present.sumOf { files.file(it.fileName).length() }
@@ -96,11 +102,11 @@ class BackupManager(
                 zip.closeEntry()
                 sums[name] = hex(md.digest())
             }
-            val privateCount = db.notes().privateCount()
-            val m = Manifest(BackupFormat.NAME, BackupFormat.VERSION, now(), appVersion, ids.size, folders.size, present.size, bytes, privateCount, vault.sealedKey?.takeIf { privateCount > 0 })
+            val privateCount = if (only == null) db.notes().privateCount() else ids.count { db.notes().get(it)?.isPrivate == true }
+            val m = Manifest(BackupFormat.NAME, BackupFormat.VERSION, now(), appVersion, ids.size, folders.size, present.size, bytes, privateCount, vault = vault.sealedKey?.takeIf { privateCount > 0 }, partial = only != null)
             entry(BackupFormat.MANIFEST) { it.write(json.encodeToString(Manifest.serializer(), m).encodeToByteArray()) }
             entry(BackupFormat.FOLDERS) { o ->
-                o.write(json.encodeToString(ListSerializer(BackupFolder.serializer()), folders.map { BackupFolder(it.id, it.parentId, it.name, it.color, it.pinned, it.aiHidden, it.createdAt, it.updatedAt) }).encodeToByteArray())
+                o.write(json.encodeToString(ListSerializer(BackupFolder.serializer()), folders.map { BackupFolder(it.id, it.parentId, it.name, it.color, it.pinned, it.aiHidden, it.rule, it.position, it.createdAt, it.updatedAt) }).encodeToByteArray())
             }
             var done = 0L
             for (a in present) {
@@ -134,7 +140,8 @@ class BackupManager(
 
     private fun toBackup(n: NoteEntity, a: List<AttachmentEntity>) = BackupNote(
         n.id, n.folderId, n.title, n.doc, n.pinned, n.isPrivate, n.cipherHead?.let(Vault::b64), n.cipher?.let(Vault::b64), n.createdAt, n.updatedAt, n.deletedAt,
-        a.map { BackupFile(it.id, it.name, it.mime, it.size, it.sha256, it.width, it.height, it.isPrivate, it.meta?.let(Vault::b64), it.createdAt) },
+        a.map { BackupFile(it.id, it.name, it.mime, it.size, it.sha256, it.width, it.height, it.isPrivate, it.meta?.let(Vault::b64), it.createdAt, it.ref, it.parentId, it.text, it.extra) },
+        n.archived, n.position, n.paper,
     )
 
     // --- Reading -----------------------------------------------------------------------------------------
@@ -343,10 +350,10 @@ class BackupManager(
     private suspend fun keepInTrash(id: String) {
         val e = db.notes().get(id) ?: return
         val copy = UUID.randomUUID().toString()
-        db.notes().insert(NoteEntity(copy, e.folderId, e.title, e.doc, e.plainText, e.searchTitle, e.searchText, e.preview, e.checkTotal, e.checkDone, false, e.isPrivate, e.cipherHead, e.cipher, e.createdAt, e.updatedAt, now(), 1))
+        db.notes().insert(NoteEntity(copy, e.folderId, e.title, e.doc, e.plainText, e.searchTitle, e.searchText, e.preview, e.checkTotal, e.checkDone, false, e.isPrivate, e.cipherHead, e.cipher, e.createdAt, e.updatedAt, now(), e.tags, e.archived, e.viewedAt, e.position, e.hasTable, e.paper, 1))
         for (a in db.attachments().forNote(id)) {
             db.attachments().delete(a.id)
-            db.attachments().insert(AttachmentEntity(UUID.randomUUID().toString(), copy, a.fileName, a.name, a.searchName, a.mime, a.size, a.sha256, a.width, a.height, a.isPrivate, a.meta, a.createdAt))
+            db.attachments().insert(a.copyFor(UUID.randomUUID().toString(), copy))
         }
         db.notes().delete(listOf(id))
     }
@@ -362,7 +369,7 @@ class BackupManager(
             busy.add(f.id)
             val parent = f.parentId?.let { byId[it] }?.takeIf { it.id in map || it.id !in busy }?.let { place(it) }
             val hit = existing.firstOrNull { it.id == f.id } ?: existing.firstOrNull { it.parentId == parent && it.name == f.name }
-            val id = hit?.id ?: FolderEntity(f.id, parent, f.name, f.color, f.pinned, f.aiHidden, f.createdAt, f.updatedAt).also { db.folders().insert(it); existing.add(it) }.id
+            val id = hit?.id ?: FolderEntity(f.id, parent, f.name, f.color, f.pinned, f.aiHidden, f.rule, f.position, f.createdAt, f.updatedAt).also { db.folders().insert(it); existing.add(it) }.id
             map[f.id] = id
             return id
         }
@@ -380,7 +387,8 @@ class BackupManager(
         val text = doc.plainText
         db.notes().insert(NoteEntity(
             id, folder, n.title, if (n.private) "" else doc.toJson(), text, SearchText.normalize(n.title), SearchText.normalize(text),
-            if (n.private) "" else NoteRepository.preview(doc), doc.checkTotal, doc.checkDone, n.pinned, n.private, head, cipher, n.createdAt, n.updatedAt, n.deletedAt, 1,
+            if (n.private) "" else NoteRepository.preview(doc), doc.checkTotal, doc.checkDone, n.pinned, n.private, head, cipher, n.createdAt, n.updatedAt, n.deletedAt,
+            if (n.private) "" else Tags.join(Tags.of(n.title, doc)), n.archived, 0, n.position, doc.blocks.any { it.embed?.table != null }, n.paper, 1,
         ))
         for (f in n.files) {
             var s = staged[f.id] ?: throw BackupException(BackupProblem.DAMAGED)
@@ -391,7 +399,7 @@ class BackupManager(
             }
             val name = files.commit(s).also { committed.add(it) }
             val aid = if (id == n.id && db.attachments().get(f.id) == null) f.id else UUID.randomUUID().toString()
-            db.attachments().insert(AttachmentEntity(aid, id, name, f.name, SearchText.normalize(f.name), f.mime, f.size, f.sha256, f.width, f.height, f.private, meta, f.createdAt))
+            db.attachments().insert(AttachmentEntity(aid, id, name, f.name, SearchText.normalize(f.name), f.mime, f.size, f.sha256, f.width, f.height, f.private, meta, f.createdAt, f.ref ?: f.id, f.parentId, f.text, SearchText.normalize(f.text), f.extra))
         }
     }
 

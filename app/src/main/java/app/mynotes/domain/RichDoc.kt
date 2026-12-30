@@ -42,7 +42,10 @@ data class Run(
     @SerialName("g") val highlight: Int = 0,
     /** A web address, or `note:<id>` for a link to another note. */
     @SerialName("l") val link: String? = null,
+    /** Text colour, 1 to 6; 0 is the normal colour. */
+    @SerialName("y") val color: Int = 0,
 ) {
+    val isPlain get() = !bold && !italic && !underline && !strike && highlight == 0 && link == null && color == 0
     fun sameStyle(o: Run) = copy(text = "") == o.copy(text = "")
 }
 

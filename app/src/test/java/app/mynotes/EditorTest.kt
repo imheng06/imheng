@@ -25,13 +25,13 @@ class EditorTest {
     @Test fun roundTripRandom() {
         val r = Random(1)
         repeat(500) {
-            val d = RichDoc(blocks = List(r.nextInt(1, 7)) { Block(BlockType.entries.random(r), false, List(r.nextInt(0, 4)) { Run(listOf("a", "ខ្មែរ ", "🙂", " x ").random(r), r.nextBoolean(), r.nextBoolean(), r.nextBoolean()) }) }).normalized()
+            val d = RichDoc(blocks = List(r.nextInt(1, 7)) { Block(BlockType.entries.filter { it.hasText }.random(r), false, List(r.nextInt(0, 4)) { Run(listOf("a", "ខ្មែរ ", "🙂", " x ").random(r), r.nextBoolean(), r.nextBoolean(), r.nextBoolean()) }) }).normalized()
             e.setDoc(d); assertEquals(if (d.blocks == listOf(Block())) RichDoc.EMPTY else d, e.toDoc())
         }
     }
 
     @Test fun listsContinueAndEnd() {
-        type("- one\ntwo\n"); assertEquals(listOf(BULLET, BULLET, BULLET), types())
+        type("* one\ntwo\n"); assertEquals(listOf(BULLET, BULLET, BULLET), types())
         type("\n"); assertEquals(listOf(BULLET, BULLET, PARAGRAPH), types()); type("after"); assertEquals(listOf("one", "two", "after"), lines())
         load(b(PARAGRAPH, "")); type("[] milk\n"); assertEquals(listOf(CHECK, CHECK), types())
         load(b(PARAGRAPH, "")); type("1. a\nb"); assertEquals(listOf(NUMBERED, NUMBERED), types()); assertEquals(listOf("a", "b"), lines())
@@ -77,8 +77,62 @@ class EditorTest {
     }
 
     @Test fun insertMarkdownPaste() {
-        load(b(PARAGRAPH, "")); e.insert(Markdown.parse("# T\n- a\n- b")); assertEquals(listOf(HEADING, BULLET, BULLET), types())
+        load(b(PARAGRAPH, "")); e.insert(Markdown.parse("# T\n- a\n- b")); assertEquals(listOf(TITLE, BULLET, BULLET), types())
         load(b(PARAGRAPH, "xy")); e.setSelection(1); e.insert(Markdown.parse("1\n- 2")); assertEquals(listOf("x1", "2y"), lines())
+    }
+
+    private val table = Embed(table = Table.empty())
+    private fun objs(vararg l: Any) = e.setDoc(RichDoc(blocks = l.map { if (it is Embed) Block.of(it) else b(PARAGRAPH, it as String) }))
+
+    @Test fun everyStyleSurvives() {
+        val d = RichDoc(blocks = listOf(Block(QUOTE, runs = listOf(Run("a", strike = true, highlight = 3), Run("b", link = "https://x.y", color = 2)), indent = 2, align = Align.CENTER), Block(DIVIDER), Block.of(table), Block(MONO, runs = listOf(Run("x = 1")))))
+        e.setDoc(d); assertEquals(d, e.toDoc()); assertEquals(1, e.objects().size)
+    }
+
+    @Test fun textNextToAnObjectGetsItsOwnLine() {
+        objs("ab", table, "cd"); e.setSelection(4); type("x"); assertEquals(listOf(PARAGRAPH, OBJECT, PARAGRAPH, PARAGRAPH), types()); assertEquals("x", lines()[2])
+        objs("ab", table, "cd"); e.setSelection(3); type("yz"); assertEquals(listOf("ab", "yz", table.text, "cd"), lines())
+        objs("ab", table, "cd"); e.text.delete(2, 3); assertEquals("joining lines keeps the table", listOf(PARAGRAPH, OBJECT, PARAGRAPH), types())
+        objs(table, table); e.text.delete(1, 2); assertEquals(listOf(OBJECT, OBJECT), types())
+        objs("ab", table, "cd"); e.text.delete(1, 6); assertEquals(listOf("ad"), lines()); assertEquals(0, e.objects().size)
+        objs(table); e.setSelection(1); type("\nq"); assertEquals(listOf(OBJECT, PARAGRAPH), types())
+    }
+
+    @Test fun backspaceBehindObjectRemovesItAndUndoBringsItBack() {
+        objs("a", table, "b"); e.setSelection(4); ic.deleteSurroundingText(1, 0); assertEquals(listOf("a", "b"), lines()); e.undo(); assertEquals(1, e.objects().size)
+    }
+
+    @Test fun insertObjects() {
+        objs(""); e.insertObject(table); assertEquals(listOf(OBJECT, PARAGRAPH), types()); type("z"); assertEquals("z", lines()[1])
+        objs("one two"); e.setSelection(3); e.insertObject(table); assertEquals(listOf("one", table.text, " two"), lines())
+        load(b(PARAGRAPH, "")); type("---\nx"); assertEquals(listOf(DIVIDER, PARAGRAPH), types()); assertEquals("x", lines()[1])
+        val o = run { objs(table); e.objects()[0] }; e.updateObject(o, Embed(table = Table(listOf(listOf("q"))))); assertEquals("q", e.toDoc().plainText)
+    }
+
+    @Test fun sectionsFold() {
+        load(b(TITLE, "T"), b(PARAGRAPH, "one"), b(HEADING, "H"), b(PARAGRAPH, "two")); val d = e.toDoc(); e.toggleFoldAt(0); assertTrue(e.toDoc().blocks[0].folded); assertEquals(d.plainText, e.toDoc().plainText)
+        e.layoutParams = android.view.ViewGroup.LayoutParams(600, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        e.measure(android.view.View.MeasureSpec.makeMeasureSpec(600, android.view.View.MeasureSpec.EXACTLY), 0); e.layout(0, 0, 600, e.measuredHeight)
+        val l = e.layout; assertEquals(0, l.getLineBottom(3) - l.getLineTop(1)); e.setSelection(3); assertFalse(e.selectionStart in 2..12)
+        e.setSelection(1); type("!"); assertEquals("T!", lines()[0]); e.toggleFoldAt(0); assertEquals(listOf("T!", "one", "H", "two"), lines()); assertTrue(e.layout.height > 100)
+        e.toggleFoldAt(0); assertEquals(1, e.find("two")); e.findStep(1); assertFalse("found text is opened", e.toDoc().blocks[0].folded)
+    }
+
+    @Test fun coloursLinksAndFind() {
+        load(b(PARAGRAPH, "Hello big World")); e.setSelection(6, 9); e.highlight(2); e.colour(3); e.link("https://a.b"); assertEquals(Run("big", highlight = 2, color = 3, link = "https://a.b"), e.toDoc().blocks[0].runs[1])
+        type("ger"); assertEquals("typing behind a link leaves the link", "big", e.toDoc().blocks[0].runs.first { it.link != null }.text)
+        load(b(PARAGRAPH, "ខ្\u200Bមែរ a Khmer ខ្មែរ")); assertEquals(2, e.find("ខ្មែរ")); assertEquals(2, e.replaceAll("ខ្មែរ", "X")); assertEquals("X a Khmer X", lines()[0]); e.undo(); assertEquals(2, e.find("ខ្មែរ"))
+        e.setSelection(0); e.findStep(1); e.replaceFound("ខ្មែរ", "Y"); assertEquals(1, e.find("Y"))
+    }
+
+    @Test fun checklistOrder() {
+        load(b(CHECK, "a"), b(CHECK, "a1").copy(indent = 1), b(CHECK, "b"), b(CHECK, "c", true), b(PARAGRAPH, "end")); e.sortChecked = true
+        e.toggleCheckAt(0); assertEquals(listOf("b", "a", "a1", "c", "end"), lines()); assertEquals(listOf(false, true, true, true, false), e.toDoc().blocks.map { it.checked })
+        e.undo(); assertEquals("a", lines()[0]); e.setSelection(0); e.moveLine(1); assertEquals(listOf("b", "a", "a1", "c", "end"), lines()); e.moveLine(-1); assertEquals(listOf("a", "a1", "b", "c", "end"), lines())
+    }
+
+    @Test fun indentAndLeaveList() {
+        load(b(BULLET, "a")); e.setSelection(1); type("\n"); e.indent(1); type("b\n"); assertEquals(listOf(0, 1, 1), e.toDoc().blocks.map { it.indent }); type("\n"); assertEquals(0, e.toDoc().blocks[2].indent); type("\n"); assertEquals(PARAGRAPH, types()[2])
     }
 
     @Test fun lengthLimit() { var hit = 0; e.onLimit = { hit++ }; load(b(PARAGRAPH, "x".repeat(RichDoc.MAX_CHARS))); e.setSelection(5); type("abc"); assertEquals(RichDoc.MAX_CHARS, e.length()); assertTrue(hit > 0) }
@@ -87,16 +141,20 @@ class EditorTest {
     @Test fun randomEditing() {
         val r = Random(5)
         repeat(60) {
-            load(b(PARAGRAPH, "")); val model = StringBuilder()
+            load(b(PARAGRAPH, "")); val model = StringBuilder(); val withObjects = it % 3 == 0
             repeat(80) {
                 val a = r.nextInt(e.length() + 1)
                 when (r.nextInt(6)) {
                     0, 1, 2 -> { val s = listOf("a", "\n", "ខ្", "x\ny", "🙂").random(r); val t = e.text; val lone = s == "\n"; e.setSelection(a); if (!lone) { t.insert(a, s); model.insert(a, s) } else { t.insert(a, s); model.clear(); model.append(t) } }
                     3 -> { val z = r.nextInt(a, e.length() + 1); e.text.delete(a, z); model.delete(a, z) }
-                    4 -> { e.setSelection(a); e.toggleLine(BlockType.entries.random(r)) }
-                    else -> { e.setSelection(a, r.nextInt(a, e.length() + 1)); e.toggleInline(Inline.entries.random(r)) }
+                    4 -> { e.setSelection(a); e.toggleLine(BlockType.entries.filter { it.hasText }.random(r)) }
+                    else -> if (withObjects && r.nextInt(3) == 0) { e.setSelection(a); e.insertObject(table); model.clear(); model.append(e.text) } else { e.setSelection(a, r.nextInt(a, e.length() + 1)); e.toggleInline(Inline.entries.random(r)) }
                 }
-                assertEquals(model.toString(), e.text.toString()); val d = e.toDoc(); assertEquals(model.toString(), if (e.length() == 0) "" else d.plainText)
+                val d = e.toDoc()
+                if (withObjects) {
+                    val letters = { x: CharSequence -> x.filter { it != '\n' && it != '\uFFFC' }.toString() }; assertEquals(letters(model), letters(e.text)); model.clear(); model.append(e.text)
+                    assertEquals(e.text.count { it == '\uFFFC' }, e.objects().size); assertEquals(e.objects().size, d.blocks.count { it.type == OBJECT }); assertTrue(e.text.split("\n").all { '\uFFFC' !in it || it.length == 1 })
+                } else { assertEquals(model.toString(), e.text.toString()); assertEquals(model.toString(), if (e.length() == 0) "" else d.plainText) }
             }
             val d = e.toDoc(); e.setDoc(d); assertEquals(d, e.toDoc())
         }

@@ -104,6 +104,7 @@ class NotesViewModel(private val c: AppContainer, private val folderId: String?)
         val order: Comparator<NoteItem> = when (sort) {
             SortOrder.EDITED -> compareByDescending { it.updatedAt }
             SortOrder.CREATED -> compareByDescending { it.createdAt }
+            SortOrder.MANUAL -> compareBy<NoteItem> { it.position }.thenByDescending { it.createdAt }
             // Collator knows the Khmer alphabet; untitled notes come last.
             SortOrder.TITLE -> Collator.getInstance(Locale.getDefault()).let { c -> compareBy<NoteItem> { it.title.isBlank() }.thenComparing({ it.title }, c) }
         }

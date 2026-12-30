@@ -1,26 +1,34 @@
 package app.mynotes.data
 
 import app.mynotes.data.db.FolderEntity
+import app.mynotes.domain.FileKind
+import app.mynotes.domain.NoteFacts
 import app.mynotes.domain.RichDoc
 import kotlinx.serialization.Serializable
 
 /** A note as lists show it. [locked] means its title and preview are encrypted and cannot be read now. */
 data class NoteItem(
     val id: String,
-    val folderId: String?,
-    val title: String,
+    override val folderId: String?,
+    override val title: String,
     val preview: String,
-    val checkTotal: Int,
-    val checkDone: Int,
-    val pinned: Boolean,
-    val isPrivate: Boolean,
+    override val checkTotal: Int,
+    override val checkDone: Int,
+    override val pinned: Boolean,
+    override val isPrivate: Boolean,
     val locked: Boolean,
-    val createdAt: Long,
-    val updatedAt: Long,
+    override val createdAt: Long,
+    override val updatedAt: Long,
     val deletedAt: Long?,
     val attachmentCount: Int,
     val firstImageId: String?,
-)
+    override val tags: List<String> = emptyList(),
+    val archived: Boolean = false,
+    val viewedAt: Long = 0,
+    val position: Double = 0.0,
+    override val hasTable: Boolean = false,
+    override val kinds: Set<FileKind> = emptySet(),
+) : NoteFacts
 
 data class NoteContent(
     val id: String,
@@ -33,12 +41,18 @@ data class NoteContent(
     val updatedAt: Long,
     val deletedAt: Long?,
     val rev: Int,
+    val archived: Boolean = false,
+    val viewedAt: Long = 0,
+    val position: Double = 0.0,
+    val paper: Int = 0,
 )
 
 data class AttachmentItem(
     val id: String, val noteId: String, val name: String, val mime: String, val size: Long,
     val width: Int, val height: Int, val isPrivate: Boolean,
+    val parentId: String? = null, val text: String = "", val extra: String = "", val createdAt: Long = 0, val ref: String = id,
 ) {
+    val kind get() = FileKind.of(mime)
     val isImage get() = mime.startsWith("image/")
     val isPdf get() = mime == "application/pdf"
 }
@@ -48,9 +62,9 @@ data class SaveResult(val rev: Int, val updatedAt: Long, val conflictCopyId: Str
 
 @Serializable internal data class PrivateHead(val title: String, val preview: String)
 @Serializable internal data class PrivateBody(val title: String, val doc: RichDoc)
-@Serializable internal data class PrivateFileMeta(val name: String, val sha256: String)
+@Serializable internal data class PrivateFileMeta(val name: String, val sha256: String, val text: String = "", val extra: String = "")
 
-enum class SortOrder { EDITED, CREATED, TITLE }
+enum class SortOrder { EDITED, CREATED, TITLE, MANUAL }
 enum class ViewMode { LIST, GRID }
 
 /** Read-only view of the folder hierarchy. Tolerates damaged data such as loops or missing parents. */

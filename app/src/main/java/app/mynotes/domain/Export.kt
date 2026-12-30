@@ -18,9 +18,12 @@ object Export {
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
     val highlights = listOf("", "#FFE48A", "#FFC4D6", "#BFE3FF", "#C6EFC2", "#DDD0FF")
 
+    val colors = listOf("", "#C5322B", "#B85C00", "#1F7A3D", "#1F62C2", "#7A3FB8", "#6B7671")
+
     fun runs(b: Block): String = b.runs.joinToString("") { r ->
         var t = esc(r.text)
         if (r.bold) t = "<b>$t</b>"; if (r.italic) t = "<i>$t</i>"; if (r.underline) t = "<u>$t</u>"; if (r.strike) t = "<s>$t</s>"
+        if (r.color > 0) t = "<span style=\"color:${colors[r.color.coerceIn(0, 6)]}\">$t</span>"
         if (r.highlight > 0) t = "<span style=\"background-color:${highlights[r.highlight.coerceIn(0, 5)]}\">$t</span>"
         if (r.link != null && !r.link.startsWith("note:")) t = "<a href=\"${esc(r.link)}\">$t</a>"
         t

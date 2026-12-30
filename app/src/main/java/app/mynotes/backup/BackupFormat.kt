@@ -23,24 +23,28 @@ data class Manifest(
     val format: String, val version: Int, val createdAt: Long, val appVersion: String,
     val notes: Int, val folders: Int, val files: Int, val fileBytes: Long,
     val privateNotes: Int = 0,
+    /** Only some folders were chosen for this backup. */
+    val partial: Boolean = false,
     /** Present when there are private notes. Opened with the vault password, not the backup password. */
     val vault: SealedKey? = null,
 )
 
 @Serializable
-data class BackupFolder(val id: String, val parentId: String? = null, val name: String, val color: Int = 0, val pinned: Boolean = false, val aiHidden: Boolean = false, val createdAt: Long, val updatedAt: Long)
+data class BackupFolder(val id: String, val parentId: String? = null, val name: String, val color: Int = 0, val pinned: Boolean = false, val aiHidden: Boolean = false, val rule: String? = null, val position: Double = 0.0, val createdAt: Long, val updatedAt: Long)
 
 @Serializable
 data class BackupNote(
     val id: String, val folderId: String? = null, val title: String = "", val doc: String = "", val pinned: Boolean = false,
     val private: Boolean = false, val head: String? = null, val cipher: String? = null,
     val createdAt: Long, val updatedAt: Long, val deletedAt: Long? = null, val files: List<BackupFile> = emptyList(),
+    val archived: Boolean = false, val position: Double = 0.0, val paper: Int = 0,
 )
 
 @Serializable
 data class BackupFile(
     val id: String, val name: String = "", val mime: String, val size: Long, val sha256: String = "",
     val width: Int = 0, val height: Int = 0, val private: Boolean = false, val meta: String? = null, val createdAt: Long,
+    val ref: String? = null, val parentId: String? = null, val text: String = "", val extra: String = "",
 )
 
 enum class BackupProblem { NOT_A_BACKUP, NEWER_VERSION, NEEDS_PASSWORD, WRONG_PASSWORD, DAMAGED }
