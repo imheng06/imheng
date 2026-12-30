@@ -1,15 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
-    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Without this permission the app cannot reach, use or pay for any service, not even by mistake. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
-    <!-- Needed on Android 11+ to find the phone's text-to-speech engine. -->
     <queries>
-        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+        <!-- To find out whether the Claude app is installed and accepts pictures. -->
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="image/*" />
+        </intent>
     </queries>
 
     <application
@@ -20,8 +26,10 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.ScreenCoach">
 
+        <!-- Not among the recent apps, because "clear all" there makes some phones end the background work too. -->
         <activity
             android:name=".MainActivity"
+            android:excludeFromRecents="true"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
@@ -31,9 +39,28 @@
             </intent-filter>
         </activity>
 
+        <!-- Invisible, in a task of its own, so that it never brings the main screen to the front. -->
+        <activity
+            android:name=".SendToClaudeActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service
-            android:name=".WatchService"
+            android:name=".EyeService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
+
+        <!-- Lets the Claude app read the one picture that is handed to it. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 </manifest>

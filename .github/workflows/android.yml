@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew testDebugUnitTest lintDebug
+      - run: ./gradlew testReleaseUnitTest lintRelease
   device-test:
     runs-on: ubuntu-latest
     steps:
@@ -32,7 +32,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: ./gradlew connectedDebugAndroidTest; code=$?; adb pull /sdcard/Download/shots shots || true; adb logcat -d > logcat.txt; exit $code
+          script: ./gradlew connectedReleaseAndroidTest; code=$?; adb pull /sdcard/Download/shots shots || true; adb logcat -d > logcat.txt; exit $code
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,25 +1,44 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
 
+// Not in the repository: whoever has this key can publish updates of the app. Without it, builds are signed for testing only.
+val signing = Properties().apply {
+    rootProject.file("signing.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
+}
+
 android {
     namespace = "com.imheng.screencoach"
     compileSdk = 35
+    // The one build that is tested is also the one that is installed.
+    testBuildType = "release"
 
     defaultConfig {
         applicationId = "com.imheng.screencoach"
         minSdk = 29
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 5
+        versionName = "2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    signingConfigs {
+        create("release") {
+            if (signing.isNotEmpty()) {
+                storeFile = file(signing.getProperty("storeFile"))
+                storePassword = signing.getProperty("storePassword")
+                keyAlias = signing.getProperty("keyAlias")
+                keyPassword = signing.getProperty("keyPassword")
+            }
+        }
+    }
     buildTypes {
-        // The one build that is tested is also the one that is installed.
-        debug {
+        release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName(if (signing.isEmpty) "debug" else "release")
         }
     }
     compileOptions {
@@ -27,12 +46,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    packaging {
-        resources.excludes += setOf(
-            "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*",
-            "META-INF/INDEX.LIST", "META-INF/AL2.0", "META-INF/LGPL2.1",
-        )
-    }
     lint { abortOnError = true }
 }
 
@@ -41,14 +54,10 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-    implementation("com.anthropic:anthropic-java:3.27.0")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20240303")
-    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
-    androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }

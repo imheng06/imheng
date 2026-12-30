@@ -1,3 +1,9 @@
 <resources>
-    <color name="brand">#1F6F5C</color>
+    <color name="black">#000000</color>
+    <color name="raised">#141414</color>
+    <color name="line">#5C5C5C</color>
+    <color name="quiet">#B5B5B5</color>
+    <color name="green">#1E7F68</color>
+    <color name="mint">#5FD3B3</color>
+    <color name="white">#FFFFFF</color>
 </resources>

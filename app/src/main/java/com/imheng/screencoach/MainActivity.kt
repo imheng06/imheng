@@ -1,92 +1,94 @@
 package com.imheng.screencoach
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
 import android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION
+import android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
 import android.provider.Settings.canDrawOverlays
 import android.view.View
 import android.widget.CompoundButton
 import android.widget.EditText
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.net.toUri
-import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.textfield.TextInputLayout
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
-/** Connect Claude once, then one Start button. */
+/** Open, Start, use. After Start this screen is not needed: the green eye stays on top of other apps. */
 class MainActivity : AppCompatActivity() {
     private lateinit var settings: Settings
-    private var overlayHelp: AlertDialog? = null
+    private var eyeHelp: AlertDialog? = null
 
-    private val askNotifications = registerForActivityResult(RequestPermission()) {
-        // The app works without it; Android then only hides the notification.
-        askForScreen()
+    private val askNotifications = registerForActivityResult(RequestPermission()) { allowed ->
+        // The user needs at least one place to tap: the eye or the notification.
+        if (allowed || canDrawOverlays(this)) askForBackground() else toast(R.string.need_one)
     }
+
+    // Whatever the answer is, the app can still be used.
+    private val askBattery = registerForActivityResult(StartActivityForResult()) { askForScreen() }
 
     private val askScreen = registerForActivityResult(StartActivityForResult()) { result ->
         val data = result.data
         if (result.resultCode == RESULT_OK && data != null) {
-            WatchService.start(this, data)
+            EyeService.start(this, data)
             // Out of the way: the user wants their game, not this screen.
             moveTaskToBack(true)
         } else {
-            Toast.makeText(this, R.string.consent_denied, Toast.LENGTH_LONG).show()
+            toast(R.string.consent_denied)
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        settings = Settings(this)
-
-        find<View>(R.id.connect).setOnClickListener { connect() }
-        find<View>(R.id.get_key).setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, KEYS_PAGE.toUri())) }
-        find<View>(R.id.disconnect).setOnClickListener {
-            WatchService.stop(this)
-            settings.apiKey = null
-            showConnected()
-        }
-
+        settings = Settings(this).apply { forgetPaidKey() }
         find<EditText>(R.id.goal).setText(settings.goal)
-        find<CompoundButton>(R.id.automatic).isChecked = settings.automatic
         find<CompoundButton>(R.id.khmer).isChecked = settings.inKhmer
-        find<CompoundButton>(R.id.speak).isChecked = settings.speak
-        showConnected()
 
-        val start = find<MaterialButton>(R.id.start)
-        start.setOnClickListener { if (WatchService.running.value) WatchService.stop(this) else begin() }
+        find<View>(R.id.start).setOnClickListener { if (EyeService.running.value) EyeService.stop(this) else begin() }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                WatchService.running.collect { start.setText(if (it) R.string.stop else R.string.start) }
+                EyeService.running.collect { find<TextView>(R.id.start).setText(if (it) R.string.stop else R.string.start) }
             }
         }
+        if (savedInstanceState == null) startIfAsked(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        startIfAsked(intent)
+    }
+
+    /** Not in [onResume]: after the user declined something, the app must not ask again at once. */
+    private fun startIfAsked(intent: Intent) {
+        if (intent.getBooleanExtra(START, false) && !EyeService.running.value) window.decorView.post { begin() }
     }
 
     override fun onResume() {
         super.onResume()
-        if (overlayHelp?.isShowing != true) return
+        if (eyeHelp?.isShowing != true) return
         lifecycleScope.launch {
             // Android can take a moment to report the permission the user just gave.
             repeat(5) {
                 if (canDrawOverlays(this@MainActivity)) {
-                    overlayHelp?.dismiss()
+                    eyeHelp?.dismiss()
                     return@launch begin()
                 }
                 delay(400)
@@ -99,68 +101,49 @@ class MainActivity : AppCompatActivity() {
         saveChoices()
     }
 
-    private fun showConnected() {
-        val connected = settings.apiKey != null
-        find<View>(R.id.connect_group).isVisible = !connected
-        find<View>(R.id.ready_group).isVisible = connected
-    }
-
-    /** Tries the key with a tiny question, so that a problem shows here and not in the middle of a game. */
-    private fun connect() {
-        val field = find<EditText>(R.id.key)
-        val layout = find<TextInputLayout>(R.id.key_layout)
-        val button = find<MaterialButton>(R.id.connect)
-        val key = field.text.toString().trim()
-        if (!Coach.looksLikeKey(key)) {
-            layout.error = getString(R.string.key_bad)
-            return
-        }
-
-        layout.error = null
-        button.isEnabled = false
-        button.setText(R.string.checking)
-        lifecycleScope.launch {
-            val failure = withContext(Dispatchers.IO) { Coach(key).check() }
-            button.isEnabled = true
-            button.setText(R.string.connect)
-            // When Claude is only busy, the key itself was accepted.
-            if (failure == null || failure.reason == Failure.LIMIT || failure.reason == Failure.BUSY) {
-                settings.apiKey = key
-                field.text.clear()
-                showConnected()
-            } else {
-                layout.error = failure.message(this@MainActivity)
-            }
-        }
-    }
-
     private fun saveChoices() {
         settings.goal = find<EditText>(R.id.goal).text.toString()
-        settings.automatic = find<CompoundButton>(R.id.automatic).isChecked
         settings.inKhmer = find<CompoundButton>(R.id.khmer).isChecked
-        settings.speak = find<CompoundButton>(R.id.speak).isChecked
     }
 
-    private fun begin() {
+    private fun begin(withEye: Boolean = true) {
         saveChoices()
         when {
-            !canDrawOverlays(this) -> askForOverlay()
+            !ClaudeApp.acceptsPictures(this) -> askForClaudeApp()
+            withEye && !canDrawOverlays(this) -> askForEye()
             Build.VERSION.SDK_INT >= 33 -> askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-            else -> askForScreen()
+            else -> askForBackground()
         }
+    }
+
+    private fun askForClaudeApp() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.claude_app_title)
+            .setMessage(R.string.claude_app_text)
+            .setPositiveButton(R.string.open_play_store) { _, _ ->
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, ClaudeApp.PLAY_STORE.toUri()))
+                } catch (e: ActivityNotFoundException) {
+                    Toast.makeText(this, ClaudeApp.PLAY_STORE, Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     /** Stays open while the user visits Android's settings; [onResume] continues once the permission is given. */
-    private fun askForOverlay() {
+    private fun askForEye() {
         // Android 15 refuses this permission to apps installed from a file until the user allows it in App info.
         val restricted = Build.VERSION.SDK_INT >= 35
+        val help = getString(if (restricted) R.string.eye_help_restricted else R.string.eye_help)
         val builder = MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.overlay_title)
-            .setMessage(if (restricted) R.string.overlay_help_restricted else R.string.overlay_help)
+            .setTitle(R.string.eye_title)
+            .setMessage(help + "\n\n" + getString(R.string.eye_skip_help))
             .setPositiveButton(R.string.open_settings, null)
-            .setNegativeButton(R.string.cancel, null)
+            .setNegativeButton(R.string.skip) { _, _ -> begin(withEye = false) }
         if (restricted) builder.setNeutralButton(R.string.open_app_info, null)
-        overlayHelp = builder.show().apply {
+        eyeHelp?.dismiss()
+        eyeHelp = builder.show().apply {
             // Set here, not in the builder, because builder listeners close the dialog.
             getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { openSettings(ACTION_MANAGE_OVERLAY_PERMISSION) }
             getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { openSettings(ACTION_APPLICATION_DETAILS_SETTINGS) }
@@ -169,10 +152,24 @@ class MainActivity : AppCompatActivity() {
 
     private fun openSettings(action: String) = startActivity(Intent(action, "package:$packageName".toUri()))
 
+    /** Otherwise the battery saver of some phones ends the app while a game is running. */
+    @SuppressLint("BatteryLife") // Google Play restricts this question, but the app is not in the Play Store.
+    private fun askForBackground() {
+        val allowed = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        if (allowed || settings.askedAboutBattery) return askForScreen()
+        settings.askedAboutBattery = true
+        try {
+            askBattery.launch(Intent(ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:$packageName".toUri()))
+        } catch (e: ActivityNotFoundException) {
+            askForScreen()
+        }
+    }
+
+    /** Android asks this every time. No app can skip it. */
     private fun askForScreen() {
         val manager = getSystemService(MediaProjectionManager::class.java)
         askScreen.launch(
-            // Android 14+ can offer "one app only"; Claude needs the whole screen.
+            // Android 14+ can offer "one app only"; Claude needs to see whichever app the user is in.
             if (Build.VERSION.SDK_INT >= 34) {
                 manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
             } else {
@@ -181,9 +178,14 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    private fun toast(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
     private fun <T : View> find(id: Int): T = findViewById(id)
 
-    private companion object {
-        const val KEYS_PAGE = "https://platform.claude.com/keys/api-keys"
+    companion object {
+        private const val START = "start"
+
+        /** Opens the app and starts at once. */
+        fun startIntent(context: Context): Intent = Intent(context, MainActivity::class.java).putExtra(START, true)
     }
 }

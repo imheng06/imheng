@@ -1,53 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
 
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical" android:padding="24dp">
-
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/intro"
-            android:textAppearance="?attr/textAppearanceBodyLarge" />
-
-        <!-- Shown once, until Claude is connected. -->
-        <LinearLayout android:id="@+id/connect_group" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="24dp" android:orientation="vertical">
-            <com.google.android.material.textfield.TextInputLayout android:id="@+id/key_layout"
-                android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/key_hint"
-                app:helperText="@string/key_help">
-                <com.google.android.material.textfield.TextInputEditText android:id="@+id/key"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:importantForAutofill="no" android:inputType="textPassword" android:maxLines="1" />
-            </com.google.android.material.textfield.TextInputLayout>
-            <com.google.android.material.button.MaterialButton android:id="@+id/connect"
-                android:layout_width="match_parent" android:layout_height="64dp" android:layout_marginTop="16dp"
-                android:text="@string/connect" android:textSize="18sp" />
-            <com.google.android.material.button.MaterialButton android:id="@+id/get_key"
-                style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:text="@string/get_key" />
-        </LinearLayout>
-
-        <LinearLayout android:id="@+id/ready_group" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="16dp" android:orientation="vertical"
-            android:visibility="gone">
-            <EditText android:id="@+id/goal" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:hint="@string/goal_hint" android:importantForAutofill="no"
-                android:inputType="textCapSentences|textMultiLine" android:maxLength="500" android:maxLines="4" />
-            <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/automatic"
-                android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="8dp"
-                android:text="@string/automatic" />
-            <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/khmer"
-                android:layout_width="match_parent" android:layout_height="56dp" android:text="@string/khmer" />
-            <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/speak"
-                android:layout_width="match_parent" android:layout_height="56dp" android:text="@string/speak" />
-            <com.google.android.material.button.MaterialButton android:id="@+id/start" android:layout_width="match_parent"
-                android:layout_height="72dp" android:layout_marginTop="16dp" android:text="@string/start"
-                android:textSize="22sp" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="16dp" android:text="@string/privacy"
-                android:textAppearance="?attr/textAppearanceBodyMedium" />
-            <com.google.android.material.button.MaterialButton android:id="@+id/disconnect"
-                style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/disconnect" />
-        </LinearLayout>
+        <com.google.android.material.button.MaterialButton android:id="@+id/start" style="@style/BigButton"
+            android:text="@string/start" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="24dp" android:layout_marginBottom="32dp" android:lineSpacingMultiplier="1.15"
+            android:text="@string/how" android:textAppearance="?attr/textAppearanceBodyLarge" />
+        <EditText android:id="@+id/goal" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:hint="@string/goal_hint" android:importantForAutofill="no"
+            android:inputType="textCapSentences|textMultiLine" android:maxLength="500" android:maxLines="4" />
+        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/khmer"
+            android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="8dp"
+            android:text="@string/khmer" />
     </LinearLayout>
 </ScrollView>

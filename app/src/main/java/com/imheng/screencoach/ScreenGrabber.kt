@@ -11,21 +11,17 @@ import android.media.projection.MediaProjection
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Process
-import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-class Frame(val jpeg: ByteArray, val luma: IntArray)
-
 /**
- * Takes single pictures of the screen. Between pictures nothing is copied, so games stay smooth.
- *
- * Throws from the constructor if Android refuses the capture.
+ * Takes single pictures of the screen. Between pictures nothing is copied and no picture memory is held, so games stay
+ * smooth. Throws from the constructor if Android refuses the capture.
  */
-class ScreenGrabber(context: Context, private val projection: MediaProjection, onStopped: () -> Unit) {
+class ScreenGrabber(context: Context, internal val projection: MediaProjection, onStopped: () -> Unit) {
     private val thread = HandlerThread("screen-grabber", Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
     private val handler = Handler(thread.looper)
     private val dispatcher = handler.asCoroutineDispatcher()
@@ -38,63 +34,79 @@ class ScreenGrabber(context: Context, private val projection: MediaProjection, o
         }
     }
     private val display: VirtualDisplay
+    private var size = 16 to 16
+
+    /** Set on [thread], also read elsewhere when a cancelled [grab] ends after the thread has. */
+    @Volatile private var released = false
 
     init {
         // Android 14+ requires the callback first, and allows only one display for each permission.
         projection.registerCallback(callback, handler)
         display = projection.createVirtualDisplay(
-            "ScreenCoach", 16, 16, density, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+            "ScreenCoach", size.first, size.second, density, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
             /* surface = */ null, null, handler,
         )
     }
 
     /** One picture of the screen, which now has this size (it changes when the phone is turned). Null if none came. */
-    suspend fun grab(screenWidth: Int, screenHeight: Int): Frame? = withContext(dispatcher) {
-        val (width, height) = FrameMath.captureSize(screenWidth, screenHeight)
-        val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
+    suspend fun grab(screenWidth: Int, screenHeight: Int): Bitmap? = withContext(dispatcher) {
+        if (released) return@withContext null
+        val wanted = FrameMath.captureSize(screenWidth, screenHeight)
+        val reader = ImageReader.newInstance(wanted.first, wanted.second, PixelFormat.RGBA_8888, 2)
         try {
             val arrived = CompletableDeferred<Unit>()
             reader.setOnImageAvailableListener({ arrived.complete(Unit) }, handler)
-            display.resize(width, height, density)
+            if (wanted != size) {
+                display.resize(wanted.first, wanted.second, density)
+                size = wanted
+            }
             display.surface = reader.surface
             withTimeoutOrNull(5_000) { arrived.await() }
-            var frame = reader.acquireLatestImage()?.use(::toFrame)
-            // On some phones the first picture after a pause can still be empty.
-            repeat(3) {
-                if (frame?.let { FrameMath.isBlack(it.luma) } != true) return@repeat
+            var picture: Bitmap? = null
+            for (attempt in 1..4) {
+                reader.acquireLatestImage()?.use {
+                    picture?.recycle()
+                    picture = toBitmap(it)
+                }
+                // On some phones the first picture can still be empty.
+                if (picture?.let(::isBlack) != true) break
                 delay(150)
-                reader.acquireLatestImage()?.use(::toFrame)?.let { frame = it }
             }
-            frame
+            picture
         } finally {
-            display.surface = null
+            // The user may have tapped Stop meanwhile; a released display must not be touched any more.
+            if (!released) display.surface = null
             // Android may still be drawing into it for a moment.
-            handler.postDelayed(reader::close, 1000)
+            if (!handler.postDelayed(reader::close, 1000)) reader.close()
         }
     }
 
-    private fun toFrame(image: Image): Frame {
+    private fun toBitmap(image: Image): Bitmap {
         val plane = image.planes[0]
         // Rows can be padded, so copy the padded width and crop.
         val padded = Bitmap.createBitmap(plane.rowStride / plane.pixelStride, image.height, Bitmap.Config.ARGB_8888)
         padded.copyPixelsFromBuffer(plane.buffer)
-        val picture = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
-        val tiny = Bitmap.createScaledBitmap(picture, TINY, TINY, true)
-        val pixels = IntArray(TINY * TINY).also { tiny.getPixels(it, 0, TINY, 0, 0, TINY, TINY) }
-        val out = ByteArrayOutputStream()
-        picture.compress(Bitmap.CompressFormat.JPEG, 80, out)
-        setOf(padded, picture, tiny).forEach { it.recycle() }
-        return Frame(out.toByteArray(), FrameMath.luma(pixels))
+        if (padded.width == image.width) return padded
+        return Bitmap.createBitmap(padded, 0, 0, image.width, image.height).also { padded.recycle() }
     }
 
     fun stop() {
         projection.unregisterCallback(callback)
-        display.release()
         projection.stop()
-        thread.quitSafely()
+        handler.post {
+            released = true
+            display.release()
+            thread.quitSafely()
+        }
     }
+}
 
-    private companion object {
-        const val TINY = 32
-    }
+/** Protected apps (banking, some video) give a black picture. */
+fun isBlack(picture: Bitmap): Boolean {
+    val side = 32
+    val tiny = Bitmap.createScaledBitmap(picture, side, side, true)
+    val pixels = IntArray(side * side)
+    tiny.getPixels(pixels, 0, side, 0, 0, side, side)
+    tiny.recycle()
+    return FrameMath.isBlack(pixels)
 }

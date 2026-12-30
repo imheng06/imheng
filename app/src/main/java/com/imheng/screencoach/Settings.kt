@@ -1,71 +1,36 @@
 package com.imheng.screencoach
 
 import android.content.Context
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
-import android.util.Base64
 import java.security.KeyStore
-import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
 
-/** User choices. The Claude key is encrypted with a key that never leaves the phone's Keystore. */
+/** The user's choices. They stay on the phone. */
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     var goal: String
-        get() = prefs.getString("goal", "").orEmpty()
-        set(v) = prefs.edit().putString("goal", v).apply()
-
-    var automatic: Boolean
-        get() = prefs.getBoolean("automatic", true)
-        set(v) = prefs.edit().putBoolean("automatic", v).apply()
+        get() = prefs.getString(GOAL, "").orEmpty()
+        set(v) = prefs.edit().putString(GOAL, v).apply()
 
     var inKhmer: Boolean
-        get() = prefs.getBoolean("khmer", true)
-        set(v) = prefs.edit().putBoolean("khmer", v).apply()
+        get() = prefs.getBoolean(KHMER, true)
+        set(v) = prefs.edit().putBoolean(KHMER, v).apply()
 
-    var speak: Boolean
-        get() = prefs.getBoolean("speak", false)
-        set(v) = prefs.edit().putBoolean("speak", v).apply()
+    /** Android's battery question is asked only once. */
+    var askedAboutBattery: Boolean
+        get() = prefs.getBoolean(ASKED_BATTERY, false)
+        set(v) = prefs.edit().putBoolean(ASKED_BATTERY, v).apply()
 
-    /** Null when Claude is not connected. */
-    var apiKey: String?
-        get() = prefs.getString("key_CLAUDE", null)?.let { stored ->
-            // If the Keystore entry was lost (e.g. phone reset), the user has to connect again.
-            runCatching { decrypt(stored) }.getOrNull()
-        }
-        set(v) = prefs.edit().putString("key_CLAUDE", v?.let(::encrypt)).apply()
-
-    private fun secretKey(): SecretKey {
-        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
-        val spec = KeyGenParameterSpec.Builder(
-            ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
-        ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-            .build()
-        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-            .apply { init(spec) }.generateKey()
-    }
-
-    private fun encrypt(text: String): String {
-        val cipher = Cipher.getInstance(TRANSFORM).apply { init(Cipher.ENCRYPT_MODE, secretKey()) }
-        return Base64.encodeToString(cipher.iv + cipher.doFinal(text.toByteArray()), Base64.NO_WRAP)
-    }
-
-    private fun decrypt(stored: String): String {
-        val bytes = Base64.decode(stored, Base64.NO_WRAP)
-        val cipher = Cipher.getInstance(TRANSFORM).apply {
-            init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, bytes, 0, IV_SIZE))
-        }
-        return String(cipher.doFinal(bytes, IV_SIZE, bytes.size - IV_SIZE))
+    /** Earlier versions could store a paid Claude key. This one never uses one, so it must not stay on the phone. */
+    fun forgetPaidKey() {
+        val old = prefs.all.keys - setOf(GOAL, KHMER, ASKED_BATTERY)
+        if (old.isEmpty()) return
+        prefs.edit().apply { old.forEach(::remove) }.apply()
+        runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry("api_key") }
     }
 
     private companion object {
-        const val ALIAS = "api_key"
-        const val TRANSFORM = "AES/GCM/NoPadding"
-        const val IV_SIZE = 12
+        const val GOAL = "goal"
+        const val KHMER = "khmer"
+        const val ASKED_BATTERY = "asked_battery"
     }
 }
