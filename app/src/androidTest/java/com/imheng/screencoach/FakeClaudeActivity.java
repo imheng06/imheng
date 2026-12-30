@@ -26,7 +26,9 @@ public class FakeClaudeActivity extends Activity {
         TextView words = new TextView(this);
         column.addView(words);
         if (Intent.ACTION_VIEW.equals(getIntent().getAction())) {
-            words.setText("Fake Claude was called with: " + getIntent().getData().getQueryParameter("q"));
+            Uri link = getIntent().getData();
+            words.setText("Fake Claude was called with: " + link.getQueryParameter("q")
+                    + "\nModel: " + link.getQueryParameter("model"));
             setContentView(column);
             return;
         }

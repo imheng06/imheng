@@ -19,6 +19,8 @@ import org.junit.runner.RunWith
 class ClaudeTalksTest : LinkedPhoneTest() {
     /** The setup, with the button that the user presses once. */
     override fun beforeStart() {
+        // This stand-in for Claude waits longer than the real one, because emulators are slow.
+        Conversation.waitMs = 95_000
         Voice.ears = ComponentName(instrumentation.context.packageName, FakeEars::class.java.name)
         Voice.mouth = instrumentation.context.packageName
         device.executeShellCommand("pm grant ${instrumentation.context.packageName} android.permission.RECORD_AUDIO")
@@ -33,7 +35,8 @@ class ClaudeTalksTest : LinkedPhoneTest() {
     }
 
     @After fun normalTimes() {
-        Conversation.waitMs = 95_000
+        Conversation.waitMs = 47_000
+        Conversation.sentenceMs = 8_000
         Conversation.glanceMs = 45_000
         Conversation.comesBackMs = 90_000
     }
@@ -41,6 +44,7 @@ class ClaudeTalksTest : LinkedPhoneTest() {
     @Test fun aCallLikeWithAFriend() {
         // Start opens Claude with the message for the call. The user only sends it and goes back to the game.
         waitForText("Be my Screen Coach now")
+        waitForText("Model: ${BuildConfig.MODEL.ifEmpty { "null" }}")
         shot("talk_2_claude_opens")
         device.pressHome()
 
@@ -69,6 +73,16 @@ class ClaudeTalksTest : LinkedPhoneTest() {
         assertTrue(second.text(), second.text().contains("Is that safe") && second.text().contains("seconds ago, then right now"))
         assertEquals(2, second.pictures().size)
         assertTrue("too big for Claude: ${second.toString().length}", second.toString().length < 150_000)
+
+        // Claude does not wait for ever. What the user says at the end comes with its next call.
+        Conversation.waitMs = 0
+        Conversation.sentenceMs = 0
+        hears("Wait for me")
+        val early = ask("talk", "say" to "Go on").text()
+        assertTrue(early, early.contains("still speaking"))
+        Conversation.waitMs = 95_000
+        val rest = ask("talk").text()
+        assertTrue(rest, rest.contains("Wait for me"))
 
         // A tap interrupts a long speech, and another one says "I have finished".
         hears("nothing")

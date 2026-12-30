@@ -38,7 +38,8 @@ object ClaudeApp {
      * app, and talks to them through [Link].
      */
     fun call(context: Context, message: String) {
-        val session = "code/new?q=${Uri.encode(message)}"
+        val model = BuildConfig.MODEL.let { if (it.isEmpty()) "" else "&model=$it" }
+        val session = "code/new?q=${Uri.encode(message)}$model"
         val links = listOf("https://claude.ai/$session", "claude://$session").map { Intent(Intent.ACTION_VIEW, it.toUri()) }
         val inApp = links.map { Intent(it).setPackage(packageName) }.firstOrNull { it.resolveActivity(context.packageManager) != null }
         // An older Claude app may not know these links. The website does the same.

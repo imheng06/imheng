@@ -58,6 +58,9 @@ class Conversation(private val scope: CoroutineScope, private val voice: Voice, 
     private var conversing = false
     private var lastNews = 0L
 
+    /** When Claude last saw the screen or spoke. It looks by itself only some time after that. */
+    private var lastGlance = 0L
+
     private fun update() = host.onCall(
         when {
             listening -> Call.LISTENING
@@ -77,6 +80,7 @@ class Conversation(private val scope: CoroutineScope, private val voice: Voice, 
         leaving?.cancel()
         if (!isHere) {
             lastNews = now()
+            lastGlance = now()
             conversing = true
         }
         isHere = true
@@ -86,6 +90,7 @@ class Conversation(private val scope: CoroutineScope, private val voice: Voice, 
             val end = now() + waitMs
             if (say.isNotBlank() && !host.paused) {
                 speak(say.take(LONGEST_SPEECH))
+                lastGlance = now()
                 if (conversing && !hangUp && said.value.isEmpty()) hear()
             }
             if (!hangUp) return waitForUser(end)
@@ -109,16 +114,13 @@ class Conversation(private val scope: CoroutineScope, private val voice: Voice, 
     }
 
     private suspend fun waitForUser(end: Long): Answer {
-        var nextGlance = now() + glanceMs
         while (true) {
-            val until = if (host.liveTips && !host.paused) minOf(end, nextGlance) else end
+            val nextGlance = if (host.liveTips) lastGlance + glanceMs else Long.MAX_VALUE
+            val until = if (host.paused) end else minOf(end, nextGlance)
             withTimeoutOrNull(maxOf(1, until - now())) { said.first { it.isNotEmpty() } }
-            val words = said.value
-            if (words.isNotEmpty()) {
-                said.value = ""
-                return answerTo(words)
-            }
-            if (listening && now() < end + SENTENCE_MS) {
+            if (said.value.isNotEmpty()) return answerTo(said.value)
+            if (listening) {
+                if (now() >= end + sentenceMs) return Answer("The user is still speaking. Call talk again without say to get the words.")
                 delay(100)
                 continue
             }
@@ -127,18 +129,23 @@ class Conversation(private val scope: CoroutineScope, private val voice: Voice, 
                 leave()
                 return Answer("Nothing has happened for a long time, so the call has ended. Do not call talk again. The user calls you when they need you.")
             }
-            if (host.paused) return Answer("The user has paused Screen Coach: you see and hear nothing for now. Call talk again without say.")
-            if (now() >= end) return Answer("The user said nothing. Call talk again without say.")
-            nextGlance = now() + glanceMs
-            val glance = host.glance(live = true)
-            if (glance.changed) {
-                lastNews = now()
-                return Answer(
-                    "The user said nothing. ${glance.text} Speak only if something important is happening right now. " +
-                        "Otherwise call talk again without say.",
-                    glance.pictures,
-                )
+            if (!host.paused && now() >= nextGlance) {
+                lastGlance = now()
+                val glance = host.glance(live = true)
+                if (glance.changed) {
+                    lastNews = now()
+                    return Answer(
+                        "The user said nothing. ${glance.text} Speak only if something important is happening right now. " +
+                            "Otherwise call talk again without say.",
+                        glance.pictures,
+                    )
+                }
             }
+            if (now() < end) continue
+            return Answer(
+                if (host.paused) "The user has paused Screen Coach: you see and hear nothing for now. Call talk again without say."
+                else "The user said nothing. Call talk again without say.",
+            )
         }
     }
 
@@ -148,6 +155,9 @@ class Conversation(private val scope: CoroutineScope, private val voice: Voice, 
         lastNews = now()
         update()
         val glance = host.glance(live = false)
+        lastGlance = now()
+        // Not before now: if Claude stops waiting at this moment, its next call still gets the words.
+        said.value = said.value.removePrefix(words).trim()
         val language = if (host.language.language == "km") " Answer in Khmer." else ""
         return Answer("The user says: \"$words\"\n${glance.text}$language", glance.pictures)
     }
@@ -214,14 +224,18 @@ class Conversation(private val scope: CoroutineScope, private val voice: Voice, 
     private fun now() = SystemClock.elapsedRealtime()
 
     internal companion object {
-        private const val SENTENCE_MS = 15_000L
         private const val QUIET_MS = 15 * 60_000L
-        private const val LONGEST_SPEECH = 1_000
 
-        // Shorter only in the on-device test.
+        /** About 40 seconds. */
+        private const val LONGEST_SPEECH = 500
 
-        /** Claude's side takes a call of more than two minutes out of the conversation. */
-        var waitMs = 95_000L
+        // Different only in the on-device test.
+
+        /** Claude waits at most 60 seconds for an answer. Then it only calls again. */
+        var waitMs = 47_000L
+
+        /** So much longer if the user is speaking just then. */
+        var sentenceMs = 8_000L
 
         /** How often Claude looks by itself. */
         var glanceMs = 45_000L

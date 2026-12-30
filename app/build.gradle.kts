@@ -20,11 +20,13 @@ android {
         applicationId = "com.imheng.screencoach"
         minSdk = 29
         targetSdk = 34
-        versionCode = 7
-        versionName = "3.0"
+        versionCode = 8
+        versionName = "3.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The address of the user's own relay (see the folder "relay"), so that they need not enter it. Without the secret key.
         buildConfigField("String", "RELAY", "\"${signing.getProperty("relay", "")}\"")
+        // A quick Claude model for calls, which makes the user wait less and uses less of their limit. Empty: their usual one.
+        buildConfigField("String", "MODEL", "\"${signing.getProperty("model", "")}\"")
     }
     signingConfigs {
         create("release") {

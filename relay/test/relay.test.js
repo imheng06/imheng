@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { mkdirSync, rmSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 
@@ -11,6 +12,8 @@ const PICTURE = Buffer.from('not really a jpeg').toString('base64');
 let relay;
 
 before(async () => {
+  rmSync('test/store', { recursive: true, force: true });
+  mkdirSync('test/store');
   relay = spawn('npx', ['workerd', 'serve', 'test/relay.capnp'], { detached: true, stdio: 'inherit' });
   for (let i = 0; i < 120; i++) {
     if (await fetch(`http://${BASE}/`).then((r) => r.ok, () => false)) return;
@@ -136,4 +139,14 @@ test('Claude is told when the phone is away or loses its connection', async () =
   assert.equal((await late).content[0].text, 'here again');
   back.socket.close();
   await client.close();
+});
+
+test('the relay still knows its phone after it has slept', async () => {
+  const mine = await phone(KEY, () => ({ text: 'still here' }));
+  await sleep(15_000);
+  const client = await claude();
+  const { content } = await client.callTool({ name: 'read_screen', arguments: {} });
+  assert.match(content[0].text, /still here/);
+  await client.close();
+  mine.socket.close();
 });

@@ -84,8 +84,8 @@ const failure = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, mes
 
 // The phone's side.
 
-/** The phone lets the user talk for up to 100 seconds, and asks for up to 20 seconds before a serious tap. */
-const PATIENCE_MS = { talk: 125_000, other: 45_000 };
+/** Claude waits 60 seconds for an answer. The phone lets the user talk for up to 55, and asks for up to 20 before a serious tap. */
+const PATIENCE_MS = { talk: 57_000, other: 45_000 };
 
 /** A phone that changes from Wi-Fi to mobile data is away for a moment. */
 const COMING_BACK_MS = 8_000;
@@ -121,6 +121,7 @@ export class Phone extends DurableObject {
 
   /** Asks the phone. Resolves to { text?, images?, error? } and never rejects. */
   async ask(id, tool, args) {
+    const end = Date.now() + (PATIENCE_MS[tool] ?? PATIENCE_MS.other);
     if (!this.connected()) await this.arrival();
     const socket = this.connected();
     if (!socket) return { error: 'The phone is not connected. The user has to open Screen Coach and tap Start.' };
@@ -130,14 +131,15 @@ export class Phone extends DurableObject {
         this.waiting.delete(id);
         resolve(answer);
       };
-      const timer = setTimeout(() => done({ error: 'The phone did not answer in time.' }), PATIENCE_MS[tool] ?? PATIENCE_MS.other);
+      const timer = setTimeout(() => this.cancel(id, 'The phone did not answer in time. Try once more.'), end - Date.now());
       this.waiting.set(id, done);
       socket.send(JSON.stringify({ id, tool, args }));
     });
   }
 
-  cancel(id) {
-    this.waiting.get(id)?.({ error: 'Cancelled.' });
+  /** The phone keeps what the user has said in the meantime for Claude's next call. */
+  cancel(id, error = 'Cancelled.') {
+    this.waiting.get(id)?.({ error });
     this.connected()?.send(JSON.stringify({ cancel: id }));
   }
 
