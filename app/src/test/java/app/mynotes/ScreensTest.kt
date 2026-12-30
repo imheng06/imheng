@@ -107,9 +107,12 @@ class ScreensTest {
     @Test fun shortcutLeavesTheOpenNoteAlone() {
         val id = runBlocking { c.notes.create("Open note", Markdown.parse("stay as you are")).id }
         fun intent(k: String, v: String) = android.content.Intent(app, MainActivity::class.java).putExtra(k, v)
-        s = ActivityScenario.launch(intent(MainActivity.EXTRA_NOTE, id)); see("stay as you are")
-        s.onActivity { androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, intent(MainActivity.EXTRA_OPEN, "checklist")) }; ui.waitForIdle(); Thread.sleep(300); ui.waitForIdle()
-        ui.onAllNodesWithText("Open note").assertCountEquals(0); icon(R.string.back); ui.waitForIdle()
+        // The text fields are Android views, which the Compose tests cannot see.
+        fun fields(): List<String> { val out = ArrayList<String>(); s.onActivity { a -> fun walk(v: android.view.View) { if (v is android.widget.EditText) out.add(v.text.toString()); if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i)) }; walk(a.window.decorView) }; return out }
+        s = ActivityScenario.launch(intent(MainActivity.EXTRA_NOTE, id)); ui.waitUntil(10_000) { fields().any { "stay as you are" in it } }
+        s.onActivity { androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, intent(MainActivity.EXTRA_OPEN, "checklist")) }
+        ui.waitUntil(10_000) { fields().let { f -> f.isNotEmpty() && f.none { "stay" in it } } }
+        icon(R.string.back)
         runBlocking { assert(c.notes.load(id)!!.doc.checkTotal == 0) }
     }
 
