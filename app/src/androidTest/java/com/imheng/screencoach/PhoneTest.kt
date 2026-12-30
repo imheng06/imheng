@@ -1,24 +1,20 @@
 package com.imheng.screencoach
 
-import android.app.ActivityManager
 import android.app.NotificationManager
-import android.content.pm.PackageManager
 import android.graphics.Rect
-import android.os.Debug
-import android.os.Process
 import android.util.Log
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import java.io.ByteArrayOutputStream
 import java.util.regex.Pattern
 import kotlin.math.abs
-import kotlinx.coroutines.runBlocking
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 
@@ -40,6 +36,8 @@ abstract class PhoneTest {
         device.executeShellCommand("pm grant ${app.packageName} android.permission.POST_NOTIFICATIONS")
         device.executeShellCommand("dumpsys deviceidle whitelist +${app.packageName}")
         app.getSharedPreferences("settings", 0).edit().clear().commit()
+        // Never the user's own relay, whose address can be built into the app: it belongs to the first phone it sees.
+        Settings(app).relay = null
         device.executeShellCommand("cmd statusbar collapse")
         device.pressHome()
     }
@@ -76,20 +74,43 @@ abstract class PhoneTest {
             Thread.sleep(250)
         }
         shot("missing_$what")
-        throw AssertionError("not on screen: $what")
+        throw AssertionError("not on screen: $what, but ${wordsOnScreen()}")
+    }
+
+    private fun wordsOnScreen(): String {
+        val screen = ByteArrayOutputStream().also(device::dumpWindowHierarchy).toString()
+        return Regex(" text=\"([^\"]+)\"").findAll(screen).joinToString(" | ") { it.groupValues[1] }.take(700)
     }
 
     protected fun find(id: String) = waitFor(id, 10, By.res(app.packageName, id))
 
     protected fun openControls() {
-        if (!isOnScreen("card")) find("eye").longClick()
+        if (!isOnScreen("controls")) find("eye").longClick()
         waitUntil("the controls cover the eye") { !Rect.intersects(find("card").visibleBounds, find("eye").visibleBounds) }
     }
 
     /** Presses one of the eye's controls. They close by themselves, so on a slow phone they may have to be opened again. */
-    protected fun control(id: String) {
-        if (!isOnScreen("card")) find("eye").longClick()
-        find(id).click()
+    protected fun control(id: String) = press(id) { if (!isOnScreen("controls")) find("eye").longClick() }
+
+    /** Finds and presses it, once more if the screen changed in between. */
+    protected fun press(id: String, before: () -> Unit = {}) {
+        repeat(5) {
+            before()
+            try {
+                return find(id).click()
+            } catch (e: StaleObjectException) {
+                Log.i("Evidence", "$id moved while it was pressed")
+            }
+        }
+        throw AssertionError("cannot press $id")
+    }
+
+    /** On the main screen, which is longer than some phones. */
+    protected fun scrollTo(id: String, direction: Direction) {
+        val wanted = By.res(app.packageName, id)
+        waitFor("the main screen", 10, By.scrollable(true)).takeUnless { device.hasObject(wanted) }
+            ?.scrollUntil(direction, Until.findObject(wanted))
+        find(id)
     }
 
     protected fun waitForText(text: String) =
@@ -99,17 +120,24 @@ abstract class PhoneTest {
     protected fun openApp() = app.startActivity(app.packageManager.getLaunchIntentForPackage(app.packageName)!!)
 
     protected fun start() {
-        find("start").click()
+        press("start")
         answerSharingQuestion()
     }
 
-    /** Android asks this itself, every time. No app can skip it. */
+    /** The microphone, only once, and then Android's question about sharing the screen, which no app can skip. */
     protected fun answerSharingQuestion() {
-        val allow = Pattern.compile("(start now|start recording|start|share screen|next)", Pattern.CASE_INSENSITIVE)
-        val button = device.wait(Until.findObject(By.pkg("com.android.systemui").clickable(true).text(allow)), 10_000 * slow)
-        shot("consent")
-        button?.click()
-        waitUntil("it did not start") { EyeService.state.value.running }
+        val yes = Pattern.compile("(while using the app|start now|start recording|start|share screen|next)", Pattern.CASE_INSENSITIVE)
+        val dialogs = Pattern.compile(".*(systemui|permissioncontroller)")
+        var questions = 0
+        waitUntil("it did not start") {
+            lookAgain()
+            device.findObject(By.pkg(dialogs).clickable(true).text(yes))?.let {
+                shot("consent_${++questions}")
+                it.click()
+                Thread.sleep(1_000 * slow)
+            }
+            EyeService.state.value.running
+        }
         waitUntil("still in the way") { !isOnScreen("goal") }
     }
 

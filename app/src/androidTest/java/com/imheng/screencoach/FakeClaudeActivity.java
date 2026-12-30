@@ -13,8 +13,8 @@ import android.widget.TextView;
 import java.io.InputStream;
 
 /**
- * Stands in for the Claude app: another app, in its own process, that receives a shared picture and text and shows
- * both. In Java, because the test app has no Kotlin library of its own.
+ * Stands in for the Claude app: another app, in its own process, that receives a shared picture and text, or the message
+ * for a call, and shows it. In Java, because the test app has no Kotlin library of its own.
  */
 public class FakeClaudeActivity extends Activity {
     @Override
@@ -25,6 +25,11 @@ public class FakeClaudeActivity extends Activity {
         column.setPadding(24, 120, 24, 24);
         TextView words = new TextView(this);
         column.addView(words);
+        if (Intent.ACTION_VIEW.equals(getIntent().getAction())) {
+            words.setText("Fake Claude was called with: " + getIntent().getData().getQueryParameter("q"));
+            setContentView(column);
+            return;
+        }
         try {
             Uri uri = getIntent().getParcelableExtra(Intent.EXTRA_STREAM);
             Bitmap picture;

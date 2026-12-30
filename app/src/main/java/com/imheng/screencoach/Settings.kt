@@ -30,15 +30,27 @@ class Settings(context: Context) {
         get() = prefs.getFloat(EYE_X, 0.02f) to prefs.getFloat(EYE_Y, 0.2f)
         set(v) = prefs.edit().putFloat(EYE_X, v.first).putFloat(EYE_Y, v.second).apply()
 
-    /** Null until the user has created the relay and tapped "Connect this phone" on its page. */
+    /** Null until the user has tapped "Connect this phone" on the relay's page, if the app was built without an address. */
     var relay: Relay?
-        get() = prefs.getString(RELAY, null)?.let(::Relay)
-        set(v) = prefs.edit().putString(RELAY, v?.address).apply()
+        get() = prefs.getString(RELAY, BuildConfig.RELAY)?.ifEmpty { null }?.let(::Relay)
+        set(v) = prefs.edit().putString(RELAY, v?.address.orEmpty()).apply()
+
+    /** The user has copied the link for Claude, so a tap on the eye now means a call and not a picture. */
+    var linkCopied: Boolean
+        get() = prefs.getBoolean(LINK_COPIED, false)
+        set(v) = prefs.edit().putBoolean(LINK_COPIED, v).apply()
+
+    val canCall get() = relay != null && linkCopied
 
     /** Claude has used this phone at least once, so the user has finished the setup. */
     var claudeWasHere: Boolean
         get() = prefs.getBoolean(CLAUDE_WAS_HERE, false)
         set(v) = prefs.edit().putBoolean(CLAUDE_WAS_HERE, v).apply()
+
+    /** During a call, Claude also looks by itself now and then. */
+    var liveTips: Boolean
+        get() = prefs.getBoolean(LIVE_TIPS, true)
+        set(v) = prefs.edit().putBoolean(LIVE_TIPS, v).apply()
 
     /** Claude may open apps, tap and type. Off until the user switches it on. */
     var control: Boolean
@@ -52,7 +64,7 @@ class Settings(context: Context) {
 
     /** Earlier versions could store a paid Claude key. This one never uses one, so it must not stay on the phone. */
     fun forgetPaidKey() {
-        val old = prefs.all.keys - setOf(GOAL, KHMER, ASKED_BATTERY, EYE_SIZE, EYE_X, EYE_Y, RELAY, CLAUDE_WAS_HERE, CONTROL, KEY)
+        val old = prefs.all.keys - setOf(GOAL, KHMER, ASKED_BATTERY, EYE_SIZE, EYE_X, EYE_Y, RELAY, LINK_COPIED, CLAUDE_WAS_HERE, LIVE_TIPS, CONTROL, KEY)
         if (old.isEmpty()) return
         prefs.edit().apply { old.forEach(::remove) }.apply()
         runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry("api_key") }
@@ -66,7 +78,9 @@ class Settings(context: Context) {
         const val EYE_X = "eye_x"
         const val EYE_Y = "eye_y"
         const val RELAY = "relay"
+        const val LINK_COPIED = "link_copied"
         const val CLAUDE_WAS_HERE = "claude_was_here"
+        const val LIVE_TIPS = "live_tips"
         const val CONTROL = "control"
         const val KEY = "relay_key"
     }

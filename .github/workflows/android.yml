@@ -26,7 +26,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api-level: [35, 36]
+        # Each on a fresh phone with Android 16, all at the same time.
+        part: [EyeFlowTest, ClaudeUsesThePhoneTest, ClaudeTalksTest]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -39,16 +40,16 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.api-level }}
+          api-level: 36
           target: default
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: ./gradlew connectedReleaseAndroidTest; code=$?; adb pull /sdcard/Download/shots shots || true; adb logcat -d > logcat.txt; grep -E "Evidence|TestRunner|FATAL EXCEPTION" logcat.txt; exit $code
+          script: ./gradlew connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.imheng.screencoach.${{ matrix.part }}; code=$?; adb pull /sdcard/Download/shots shots || true; adb logcat -d > logcat.txt; grep -E "Evidence|TestRunner|FATAL EXCEPTION" logcat.txt; exit $code
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: device-test-${{ matrix.api-level }}
+          name: device-test-${{ matrix.part }}
           path: |
             shots
             logcat.txt

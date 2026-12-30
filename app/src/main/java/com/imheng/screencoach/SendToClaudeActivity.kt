@@ -21,6 +21,7 @@ class SendToClaudeActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         timesOpened++
         lifecycleScope.launch {
+            if (intent.getBooleanExtra(CALL, false)) return@launch call()
             val picture = IntentCompat.getParcelableExtra(intent, PICTURE, Uri::class.java) ?: takePictureNow()
             if (picture != null) sendTo(picture)
             finish()
@@ -35,11 +36,17 @@ class SendToClaudeActivity : ComponentActivity() {
         return service?.pictureForClaude()
     }
 
-    private fun sendTo(picture: Uri) {
-        val settings = Settings(this)
-        EyeService.current?.pictureWasSent()
+    private fun sendTo(picture: Uri) = openClaude { ClaudeApp.open(this, picture, Question.text(it.goal, it.inKhmer)) }
+
+    private fun call() {
+        openClaude { ClaudeApp.call(this, Question.call(it.goal, it.inKhmer)) }
+        finish()
+    }
+
+    private fun openClaude(open: (Settings) -> Unit) {
+        EyeService.current?.claudeWasOpened()
         try {
-            ClaudeApp.open(this, picture, Question.text(settings.goal, settings.inKhmer))
+            open(Settings(this))
         } catch (e: ActivityNotFoundException) {
             Toast.makeText(this, R.string.claude_app_text, Toast.LENGTH_LONG).show()
         }
@@ -47,6 +54,7 @@ class SendToClaudeActivity : ComponentActivity() {
 
     companion object {
         private const val PICTURE = "picture"
+        private const val CALL = "call"
 
         /** Main thread only. */
         var timesOpened = 0
@@ -56,5 +64,8 @@ class SendToClaudeActivity : ComponentActivity() {
         fun intent(context: Context, picture: Uri?): Intent =
             Intent(context, SendToClaudeActivity::class.java).putExtra(PICTURE, picture)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        /** Opens Claude with the message that starts a spoken call. */
+        fun callIntent(context: Context): Intent = intent(context, picture = null).putExtra(CALL, true)
     }
 }

@@ -17,4 +17,11 @@ class FrameMathTest {
         assertTrue(FrameMath.isBlack(screen(litSpots = 50)))
         assertFalse(FrameMath.isBlack(screen(litSpots = 200)))
     }
+
+    @Test fun `a new time in the status bar is not a change`() {
+        fun screen(changedSpots: Int) = IntArray(1024) { if (it < changedSpots) 0xFFFFFFFF.toInt() else 0xFF406080.toInt() }
+        assertFalse(FrameMath.hasChanged(screen(0), screen(5)))
+        assertTrue(FrameMath.hasChanged(screen(0), screen(100)))
+        assertTrue("the first look is always new", FrameMath.hasChanged(IntArray(0), screen(0)))
+    }
 }

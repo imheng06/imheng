@@ -11,12 +11,10 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.core.content.FileProvider
 import androidx.core.graphics.createBitmap
+import androidx.core.net.toUri
 import java.io.File
 
-/**
- * Hands a picture to the official Claude app, which answers with the user's own Claude plan, also the free one. That is
- * the only way out of this app: it has no internet permission, so it cannot reach or pay for any service.
- */
+/** The official Claude app, which answers with the user's own Claude plan. This app never uses a paid service. */
 object ClaudeApp {
     const val PLAY_STORE = "https://play.google.com/store/apps/details?id=com.anthropic.claude"
 
@@ -35,11 +33,17 @@ object ClaudeApp {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
     )
 
-    /** Opens the Claude app, in its voice mode where the app offers that. Null if it is not installed. */
-    fun voice(context: Context): Intent? =
-        Intent("android.intent.action.VOICE_ASSIST").setPackage(packageName)
-            .takeIf { it.resolveActivity(context.packageManager) != null }
-            ?: context.packageManager.getLaunchIntentForPackage(packageName)
+    /**
+     * A new session in the Claude app with this message ready to send. Claude goes on there while the user is in another
+     * app, and talks to them through [Link].
+     */
+    fun call(context: Context, message: String) {
+        val session = "code/new?q=${Uri.encode(message)}"
+        val links = listOf("https://claude.ai/$session", "claude://$session").map { Intent(Intent.ACTION_VIEW, it.toUri()) }
+        val inApp = links.map { Intent(it).setPackage(packageName) }.firstOrNull { it.resolveActivity(context.packageManager) != null }
+        // An older Claude app may not know these links. The website does the same.
+        context.startActivity((inApp ?: links.first()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
 
     private fun sendIntent() = Intent(Intent.ACTION_SEND).setType("image/jpeg").setPackage(packageName)
 

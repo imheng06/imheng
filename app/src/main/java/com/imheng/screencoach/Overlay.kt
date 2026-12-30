@@ -18,6 +18,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.view.isVisible
 import kotlin.math.abs
@@ -25,7 +26,7 @@ import kotlin.math.abs
 /**
  * The green eye that floats over other apps, and the card with messages and controls next to it. Main thread only.
  *
- * A tap asks Claude, holding opens the controls, dragging moves the eye. Size and place are remembered.
+ * A tap speaks with Claude, holding opens the controls, dragging moves the eye. Size and place are remembered.
  */
 class Overlay(private val context: Context, private val actions: Actions) {
     interface Actions {
@@ -45,21 +46,29 @@ class Overlay(private val context: Context, private val actions: Actions) {
     private val inflater = LayoutInflater.from(ContextThemeWrapper(context, R.style.Theme_ScreenCoach))
 
     // Floating windows have no parent.
-    @SuppressLint("InflateParams") private val eye: View = inflater.inflate(R.layout.eye, null)
+    @SuppressLint("InflateParams") private val eye: ImageView = inflater.inflate(R.layout.eye, null) as ImageView
     @SuppressLint("InflateParams") private val card: View = inflater.inflate(R.layout.card, null)
     private val message: TextView = card.findViewById(R.id.message)
+    private val controls: View = card.findViewById(R.id.controls)
+    private val talk: TextView = card.findViewById(R.id.talk)
     private val pause: TextView = card.findViewById(R.id.pause)
-    private val closeCard = Runnable { card.isVisible = false }
+    private val closeCard = Runnable {
+        card.isVisible = false
+        controls.isVisible = false
+    }
 
     private var place = settings.eyePlace
     private val eyeParams = floating()
     private val cardParams = floating().apply { width = (CARD_DP * density).toInt() }
 
     init {
-        card.isVisible = false
+        closeCard.run()
         card.findViewById<View>(R.id.close).setOnClickListener { closeCard.run() }
         card.findViewById<View>(R.id.stop).setOnClickListener { actions.onStopClicked() }
-        card.findViewById<View>(R.id.talk).setOnClickListener { actions.onTalkClicked() }
+        talk.setOnClickListener {
+            closeCard.run()
+            actions.onTalkClicked()
+        }
         card.findViewById<View>(R.id.hide).setOnClickListener { actions.onHideClicked() }
         card.findViewById<View>(R.id.smaller).setOnClickListener { resize(-1) }
         card.findViewById<View>(R.id.bigger).setOnClickListener { resize(+1) }
@@ -100,23 +109,51 @@ class Overlay(private val context: Context, private val actions: Actions) {
 
     fun remove() {
         handler.removeCallbacks(closeCard)
-        card.isVisible = false
+        closeCard.run()
         listOf(eye, card).filter { it.isAttachedToWindow }.forEach(windows::removeViewImmediate)
     }
 
-    /** The card closes by itself when there was time to read it, or to use the controls. */
-    fun showText(text: String, stayMs: Long = 6_000 + text.length * 70L) {
+    /** Closes by itself when there was time to read it, or to use the controls if they are open. */
+    fun showText(text: String) {
         message.text = text
         card.isVisible = true
         place()
         handler.removeCallbacks(closeCard)
-        handler.postDelayed(closeCard, stayMs)
+        handler.postDelayed(closeCard, if (controls.isVisible) CONTROLS_MS else 4_000 + text.length * 70L)
     }
 
-    /** A grey eye means that no pictures are taken. */
-    fun setPaused(paused: Boolean) {
-        eye.setBackgroundResource(if (paused) R.drawable.bubble_paused else R.drawable.bubble_bg)
-        pause.setText(if (paused) R.string.resume else R.string.pause)
+    fun showControls(text: String) {
+        controls.isVisible = true
+        showText(text)
+    }
+
+    /** Grey: nothing is seen or heard. Red: the microphone is on. Otherwise green. */
+    fun showState(state: EyeState) {
+        val listening = state.call == Call.LISTENING
+        eye.setBackgroundResource(
+            when {
+                state.paused -> R.drawable.bubble_paused
+                listening -> R.drawable.bubble_listening
+                else -> R.drawable.bubble_bg
+            },
+        )
+        val (icon, words) = when (state.call.takeUnless { state.paused }) {
+            Call.READY, Call.LISTENING -> R.drawable.ic_mic to R.string.speak
+            Call.THINKING -> R.drawable.ic_dots to R.string.thinking
+            Call.SPEAKING -> R.drawable.ic_sound to R.string.interrupt
+            else -> R.drawable.ic_eye to R.string.eye
+        }
+        eye.setImageResource(icon)
+        eye.contentDescription = context.getString(if (listening) R.string.listening else words)
+        talk.setText(
+            when {
+                !settings.canCall -> R.string.set_up_talking
+                state.call == Call.AWAY -> R.string.call_claude
+                listening -> R.string.finished
+                else -> R.string.speak
+            },
+        )
+        pause.setText(if (state.paused) R.string.resume else R.string.pause)
     }
 
     /** For the moment of a picture, which must show only the user's app. */
@@ -127,7 +164,7 @@ class Overlay(private val context: Context, private val actions: Actions) {
 
     private fun resize(steps: Int) {
         settings.eyeSizeDp = EyePlace.resize(settings.eyeSizeDp, steps)
-        showText(message.text.toString(), CONTROLS_MS)
+        showText(message.text.toString())
     }
 
     @SuppressLint("ClickableViewAccessibility") // performClick and performLongClick are called below.
@@ -215,7 +252,7 @@ class Overlay(private val context: Context, private val actions: Actions) {
     }
 
     companion object {
-        const val CONTROLS_MS = 20_000L
+        private const val CONTROLS_MS = 20_000L
         private const val CARD_DP = 288
     }
 }

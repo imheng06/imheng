@@ -23,6 +23,8 @@ android {
         versionCode = 7
         versionName = "3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // The address of the user's own relay (see the folder "relay"), so that they need not enter it. Without the secret key.
+        buildConfigField("String", "RELAY", "\"${signing.getProperty("relay", "")}\"")
     }
     signingConfigs {
         create("release") {
@@ -46,7 +48,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    // The user wants everything in English. The Khmer texts stay in the project in case that changes.
+    buildFeatures { buildConfig = true }
+    // The app is in English. This also leaves out the translations of the libraries.
     androidResources { localeFilters += "en" }
     lint { abortOnError = true }
 }

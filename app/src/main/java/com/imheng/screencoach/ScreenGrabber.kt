@@ -102,11 +102,14 @@ class ScreenGrabber(context: Context, internal val projection: MediaProjection, 
 }
 
 /** Protected apps (banking, some video) give a black picture. */
-fun isBlack(picture: Bitmap): Boolean {
+fun isBlack(picture: Bitmap) = FrameMath.isBlack(tiny(picture))
+
+/** The picture as 32 x 32 pixels, enough to tell whether it is black or has changed. */
+fun tiny(picture: Bitmap): IntArray {
     val side = 32
-    val tiny = Bitmap.createScaledBitmap(picture, side, side, true)
-    val pixels = IntArray(side * side)
-    tiny.getPixels(pixels, 0, side, 0, 0, side, side)
-    tiny.recycle()
-    return FrameMath.isBlack(pixels)
+    val small = Bitmap.createScaledBitmap(picture, side, side, true)
+    return IntArray(side * side).also {
+        small.getPixels(it, 0, side, 0, 0, side, side)
+        small.recycle()
+    }
 }

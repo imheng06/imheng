@@ -1,7 +1,15 @@
 package com.imheng.screencoach
 
-/** The ready question for Claude. The user sees it in the Claude app before sending it, so it is in their language. */
+/** The ready messages for Claude. The user sees them in the Claude app before sending them. */
 object Question {
+    /** Starts a spoken call. Claude knows the rest from the instructions of the connector (see the folder "relay"). */
+    fun call(goal: String, inKhmer: Boolean): String =
+        "Be my Screen Coach now. Use the talk tool of my Screen Coach connector: greet me, and keep talking with me there " +
+            "until I say goodbye. I am using my phone and cannot read this chat. What talk returns as my words is me " +
+            "speaking to you. This is not a coding task, so leave files and repositories alone." +
+            (if (goal.isBlank()) "" else " I am doing: ${goal.trim()}.") +
+            (if (inKhmer) " Speak Khmer with me." else "")
+
     fun text(goal: String, inKhmer: Boolean): String {
         val doing = goal.trim()
         return if (inKhmer) {

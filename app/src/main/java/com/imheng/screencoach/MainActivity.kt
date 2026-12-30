@@ -23,7 +23,7 @@ import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -36,14 +36,14 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Open, Start, use. After Start this screen is not needed: the green eye stays on top of other apps. */
+/** Open, Start, talk. After Start this screen is not needed: the green eye stays on top of other apps. */
 class MainActivity : AppCompatActivity() {
     private lateinit var settings: Settings
     private var eyeHelp: AlertDialog? = null
 
-    private val askNotifications = registerForActivityResult(RequestPermission()) { allowed ->
+    private val askPermissions = registerForActivityResult(RequestMultiplePermissions()) { answers ->
         // The user needs at least one place to tap: the eye or the notification.
-        if (allowed || canDrawOverlays(this)) askForBackground() else toast(R.string.need_one)
+        if (answers[Manifest.permission.POST_NOTIFICATIONS] != false || canDrawOverlays(this)) askForBackground() else toast(R.string.need_one)
     }
 
     // Whatever the answer is, the app can still be used.
@@ -70,9 +70,12 @@ class MainActivity : AppCompatActivity() {
         find<View>(R.id.start).setOnClickListener { if (EyeService.state.value.running) EyeService.stop(this) else begin() }
         find<View>(R.id.app_pause).setOnClickListener { EyeService.current?.onPauseClicked() }
         find<View>(R.id.app_eye).setOnClickListener { EyeService.current?.showOrHideEye() }
-        find<View>(R.id.create_relay).setOnClickListener { openInBrowser(Relay.CREATE) }
         find<View>(R.id.copy_link).setOnClickListener { copyLink() }
         find<View>(R.id.open_connectors).setOnClickListener { openInBrowser(CONNECTORS_PAGE) }
+        find<CompoundButton>(R.id.live_tips).run {
+            isChecked = settings.liveTips
+            setOnCheckedChangeListener { _, on -> settings.liveTips = on }
+        }
         find<CompoundButton>(R.id.control).run {
             isChecked = settings.control
             setOnCheckedChangeListener { _, on -> setControl(on) }
@@ -101,16 +104,17 @@ class MainActivity : AppCompatActivity() {
         find<TextView>(R.id.app_eye).setText(if (state.eyeShown) R.string.hide_eye else R.string.show_eye)
         find<View>(R.id.app_eye).isVisible = canDrawOverlays(this)
         val hasRelay = settings.relay != null
-        find<View>(R.id.create_relay).isVisible = !hasRelay
+        find<TextView>(R.id.how).setText(if (settings.canCall) R.string.how_call else R.string.how)
         find<View>(R.id.link_buttons).isVisible = hasRelay
         find<View>(R.id.control_group).isVisible = hasRelay
         find<TextView>(R.id.link_status).setText(
             when {
                 !hasRelay -> R.string.link_create
                 !settings.claudeWasHere -> R.string.link_setup
-                state.linked -> R.string.link_on
-                state.running -> R.string.link_waiting
-                else -> R.string.link_off
+                !state.running -> R.string.link_off
+                !state.linked -> R.string.link_waiting
+                state.call == Call.AWAY -> R.string.link_on
+                else -> R.string.link_call
             },
         )
     }
@@ -125,6 +129,7 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton(R.string.connect) { _, _ ->
                 EyeService.stop(this)
                 settings.relay = Relay(address)
+                settings.linkCopied = false
                 settings.claudeWasHere = false
                 showState(EyeService.state.value)
                 toast(R.string.relay_connected)
@@ -136,10 +141,21 @@ class MainActivity : AppCompatActivity() {
     /** The link is the key to this phone, so it goes only into the clipboard, marked as private. */
     private fun copyLink() {
         val relay = settings.relay ?: return
-        val clip = ClipData.newPlainText(getString(R.string.app_name), relay.forClaude(settings.key))
-        clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
-        getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
-        toast(R.string.link_copied)
+        lifecycleScope.launch {
+            // Claude checks the link when it is added, and the relay answers only for a phone that it knows.
+            val link = Link(this, {}) { _, _ -> Answer() }
+            val known = EyeService.state.value.linked || link.introduce(relay.forPhone(settings.key))
+            link.close()
+            if (!known) return@launch toast(R.string.no_connection)
+            val clip = ClipData.newPlainText(getString(R.string.app_name), relay.forClaude(settings.key))
+            clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+            getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+            toast(R.string.link_copied)
+            // The next Start asks for the microphone, and opens Claude for the call.
+            settings.linkCopied = true
+            EyeService.stop(this@MainActivity)
+            showState(EyeService.state.value)
+        }
     }
 
     private fun setControl(on: Boolean) {
@@ -196,8 +212,12 @@ class MainActivity : AppCompatActivity() {
         when {
             !ClaudeApp.acceptsPictures(this) -> askForClaudeApp()
             withEye && !canDrawOverlays(this) -> askForEye()
-            Build.VERSION.SDK_INT >= 33 -> askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-            else -> askForBackground()
+            else -> askPermissions.launch(
+                listOfNotNull(
+                    Manifest.permission.POST_NOTIFICATIONS.takeIf { Build.VERSION.SDK_INT >= 33 },
+                    Manifest.permission.RECORD_AUDIO.takeIf { settings.canCall },
+                ).toTypedArray(),
+            )
         }
     }
 
@@ -265,7 +285,10 @@ class MainActivity : AppCompatActivity() {
         private const val START = "start"
         private const val CONNECTORS_PAGE = "https://claude.ai/customize/connectors"
 
+        fun openIntent(context: Context): Intent =
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
         /** Opens the app and starts at once. */
-        fun startIntent(context: Context): Intent = Intent(context, MainActivity::class.java).putExtra(START, true)
+        fun startIntent(context: Context): Intent = openIntent(context).putExtra(START, true)
     }
 }

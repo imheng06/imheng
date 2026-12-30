@@ -1,16 +1,20 @@
 package com.imheng.screencoach
 
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 /** What goes back to Claude: words, pictures (JPEG, base64) or the reason why something is not possible. */
@@ -31,6 +35,9 @@ class Link(
     private var waitMs = FIRST_WAIT_MS
     private var closed = false
 
+    /** What Claude waits for at the moment, by the id of the question. */
+    private val answering = mutableMapOf<String, Job>()
+
     fun open(address: String) {
         socket = http.newWebSocket(Request.Builder().url(address).build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) = onMain {
@@ -39,9 +46,8 @@ class Link(
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) = onMain {
-                val question = JSONObject(text)
-                val reply = answer(question.getString("tool"), question.optJSONObject("args") ?: JSONObject())
-                webSocket.send(reply.toJson(question.getLong("id")).toString())
+                val message = JSONObject(text)
+                if (message.has("cancel")) answering[message.getString("cancel")]?.cancel() else reply(webSocket, message)
             }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
@@ -52,6 +58,21 @@ class Link(
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = lost(address)
         })
+    }
+
+    private fun reply(webSocket: WebSocket, question: JSONObject) {
+        val id = question.getString("id")
+        answering[id] = scope.launch {
+            val reply = try {
+                answer(question.getString("tool"), question.optJSONObject("args") ?: JSONObject())
+            } catch (e: CancellationException) {
+                Answer(error = "This call was replaced by a newer one.")
+            } catch (e: JSONException) {
+                Answer(error = "This input does not fit: ${e.message}")
+            }
+            webSocket.send(reply.toJson(id).toString())
+            answering.remove(id)
+        }
     }
 
     private fun onMain(action: suspend () -> Unit) {
@@ -69,6 +90,21 @@ class Link(
         }
     }
 
+    /** Connects once, so that the relay knows its phone before Claude comes. False if that is not possible now. */
+    suspend fun introduce(address: String): Boolean = suspendCancellableCoroutine { done ->
+        closed = true
+        socket = http.newWebSocket(Request.Builder().url(address).build(), object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                webSocket.close(1000, null)
+                if (done.isActive) done.resume(true)
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                if (done.isActive) done.resume(false)
+            }
+        })
+    }
+
     fun close() {
         closed = true
         retry?.cancel()
@@ -76,7 +112,7 @@ class Link(
         http.dispatcher.executorService.shutdown()
     }
 
-    private fun Answer.toJson(id: Long) = JSONObject().put("id", id).putOpt("text", text).putOpt("error", error)
+    private fun Answer.toJson(id: String) = JSONObject().put("id", id).putOpt("text", text).putOpt("error", error)
         .put("images", JSONArray(pictures.map { JSONObject().put("data", it) }))
 
     private companion object {

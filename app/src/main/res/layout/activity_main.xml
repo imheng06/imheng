@@ -17,7 +17,7 @@
                 android:layout_height="60dp" android:layout_weight="1" android:text="@string/hide_eye"
                 android:textSize="16sp" />
         </LinearLayout>
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        <TextView android:id="@+id/how" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="24dp" android:layout_marginBottom="32dp" android:lineSpacingMultiplier="1.15"
             android:text="@string/how" android:textAppearance="?attr/textAppearanceBodyLarge" />
         <EditText android:id="@+id/goal" android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -34,10 +34,6 @@
             <TextView android:id="@+id/link_status" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:layout_marginTop="8dp" android:lineSpacingMultiplier="1.15"
                 android:textAppearance="?attr/textAppearanceBodyLarge" />
-            <com.google.android.material.button.MaterialButton android:id="@+id/create_relay"
-                style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="match_parent"
-                android:layout_height="60dp" android:layout_marginTop="12dp" android:text="@string/create_relay"
-                android:textSize="16sp" />
             <LinearLayout android:id="@+id/link_buttons" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:layout_marginTop="12dp">
                 <com.google.android.material.button.MaterialButton android:id="@+id/copy_link"
@@ -51,6 +47,10 @@
             </LinearLayout>
             <LinearLayout android:id="@+id/control_group" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="vertical">
+                <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/live_tips"
+                    android:layout_width="match_parent" android:layout_height="56dp" android:text="@string/live_tips" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/live_tips_note" android:textAppearance="?attr/textAppearanceBodyMedium" />
                 <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/control"
                     android:layout_width="match_parent" android:layout_height="56dp" android:text="@string/control" />
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content"

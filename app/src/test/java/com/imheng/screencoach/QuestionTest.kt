@@ -12,4 +12,11 @@ class QuestionTest {
         assertTrue(english, english.startsWith("I am doing: Mobile Legends\n"))
         assertFalse(Question.text("", inKhmer = false).contains("I am doing"))
     }
+
+    @Test fun `the message for a call names the connector's tool, the goal and the language`() {
+        val khmer = Question.call(" Mobile Legends ", inKhmer = true)
+        assertTrue(khmer, khmer.contains("talk tool") && khmer.contains("I am doing: Mobile Legends.") && khmer.endsWith("Speak Khmer with me."))
+        val english = Question.call("", inKhmer = false)
+        assertFalse(english, english.contains("I am doing") || english.contains("Khmer"))
+    }
 }

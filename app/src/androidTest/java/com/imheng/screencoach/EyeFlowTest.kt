@@ -1,26 +1,16 @@
 package com.imheng.screencoach
 
 import android.app.ActivityManager
-import android.app.NotificationManager
-import android.content.pm.PackageManager
-import android.graphics.Rect
+import android.net.TrafficStats
 import android.os.Debug
 import android.os.Process
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.BySelector
-import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.UiObject2
-import androidx.test.uiautomator.Until
-import java.util.regex.Pattern
-import kotlin.math.abs
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -151,7 +141,7 @@ class EyeFlowTest : PhoneTest() {
         tapInNotification("Pause")
         waitUntil("it does not pause") { EyeService.state.value.paused }
         find("eye").click()
-        waitForText("I take no pictures")
+        waitForText("nothing until you tap Resume")
         shot("eye_4_paused")
         Thread.sleep(3_000 * slow)
         assertTrue("a picture was taken while paused", !device.hasObject(By.textStartsWith("Fake Claude")))
@@ -165,10 +155,7 @@ class EyeFlowTest : PhoneTest() {
     }
 
     @Test fun costsNothingAndStaysLight() {
-        val permissions = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS)
-            .requestedPermissions!!.toList()
-        assertTrue("it could use paid services: $permissions", permissions.none { it.endsWith(".INTERNET") })
-
+        val sentBefore = TrafficStats.getUidTxBytes(Process.myUid())
         openApp()
         start()
         find("eye")
@@ -201,5 +188,6 @@ class EyeFlowTest : PhoneTest() {
         assertTrue("busy while waiting: $idle ms in 20 s", idle < 150 * slow)
         assertTrue("memory grew from $memoryBefore to $memoryAfter KB", memoryAfter - memoryBefore < 15_000)
         assertTrue("the screen must not be copied afterwards", !isCopyingScreen())
+        assertEquals("it used the internet without a connection to Claude", sentBefore, TrafficStats.getUidTxBytes(Process.myUid()))
     }
 }

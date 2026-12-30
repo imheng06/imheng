@@ -1,5 +1,6 @@
 package com.imheng.screencoach
 
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Pure helpers for screen pictures, kept free of Android classes so they can be unit tested. */
@@ -20,6 +21,10 @@ object FrameMath {
 
     /** Whether fewer than one in ten of these ARGB pixels is brighter than almost black. */
     fun isBlack(argb: IntArray): Boolean = argb.count { brightness(it) > 8 } < argb.size / 10
+
+    /** Whether two small pictures of the same size show something different, more than a new time in the status bar. */
+    fun hasChanged(before: IntArray, now: IntArray): Boolean =
+        before.size != now.size || before.indices.sumOf { abs(brightness(before[it]) - brightness(now[it])) } > before.size * 3
 
     private fun brightness(p: Int) = ((p shr 16 and 0xFF) * 299 + (p shr 8 and 0xFF) * 587 + (p and 0xFF) * 114) / 1000
 }
