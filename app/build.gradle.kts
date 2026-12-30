@@ -53,7 +53,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true; buildConfig = true }
+    buildFeatures { compose = true; buildConfig = true; resValues = true }
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
@@ -70,6 +70,9 @@ android {
     sourceSets["androidTest"].assets.srcDir("$projectDir/schemas")
     lint { abortOnError = true; checkReleaseBuilds = false }
 }
+
+// Shortcuts have to name the app by its full id, which differs between the builds.
+androidComponents { onVariants { v -> v.resValues.put(v.makeResValueKey("string", "package_name"), v.applicationId.map { com.android.build.api.variant.ResValue(it) }) } }
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17); optIn.add("androidx.compose.material3.ExperimentalMaterial3Api") } }
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }

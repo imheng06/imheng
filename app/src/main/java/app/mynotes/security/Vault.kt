@@ -21,9 +21,7 @@ import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
-import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /** The data key, sealed with the vault password. Safe to put in a backup: useless without the password. */
@@ -171,10 +169,7 @@ class Vault(private val dao: MiscDao) {
         fun b64(b: ByteArray): String = Base64.getEncoder().encodeToString(b)
         fun unb64(s: String): ByteArray = Base64.getDecoder().decode(s)
 
-        fun derive(password: String, salt: ByteArray, iterations: Int): ByteArray {
-            val spec = PBEKeySpec(password.toCharArray(), salt, iterations, 256)
-            return try { SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded } finally { spec.clearPassword() }
-        }
+        fun derive(password: String, salt: ByteArray, iterations: Int): ByteArray = Pbkdf2.derive(password.toByteArray(), salt, iterations)
 
         fun encrypt(key: ByteArray, plain: ByteArray): ByteArray {
             val c = Cipher.getInstance(GCM).apply { init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES")) }

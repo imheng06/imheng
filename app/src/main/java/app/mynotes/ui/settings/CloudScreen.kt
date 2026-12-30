@@ -3,16 +3,11 @@ package app.mynotes.ui.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -35,7 +30,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -58,11 +52,10 @@ import app.mynotes.data.CloudAccount
 import app.mynotes.data.FolderTree
 import app.mynotes.ui.common.Body
 import app.mynotes.ui.common.ConfirmDialog
-import app.mynotes.ui.common.FolderIcon
+import app.mynotes.ui.common.FoldersDialog
 import app.mynotes.ui.common.Group
 import app.mynotes.ui.common.LocalSnackbar
 import app.mynotes.ui.common.PasswordField
-import app.mynotes.ui.common.RadioRow
 import app.mynotes.ui.common.ScrollPage
 import app.mynotes.ui.common.SectionTitle
 import app.mynotes.ui.common.SettingRow
@@ -272,20 +265,8 @@ fun AiScreen(back: () -> Unit, openCloud: () -> Unit) {
 @Composable
 private fun FolderAccess(g: AiConnection, dismiss: () -> Unit, save: (List<String>?) -> Unit) {
     val c = LocalContext.current.container
-    val list by c.folders.tree.collectAsStateWithLifecycle(FolderTree(emptyList()))
-    var some by remember { mutableStateOf(g.folders != null) }
-    var chosen by remember { mutableStateOf(g.folders.orEmpty().toSet()) }
-    AlertDialog(dismiss, title = { Text(stringResource(R.string.ai_folders)) }, text = {
-        LazyColumn(Modifier.heightIn(max = 420.dp)) {
-            item { RadioRow(stringResource(R.string.ai_all_folders), !some) { some = false } }
-            item { RadioRow(stringResource(R.string.ai_choose_folders), some) { some = true } }
-            if (some) items(list.flattened().filter { it.first.rule == null && !it.first.aiHidden }, { it.first.id }) { (f, depth) ->
-                val on = f.id in chosen
-                androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox) { chosen = if (it) chosen + f.id else chosen - f.id }.heightIn(min = 48.dp).padding(start = (minOf(depth, 5) * 18).dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Checkbox(on, null); FolderIcon(f); Text(f.name, maxLines = 1) }
-            }
-            if (some) item { Body(stringResource(R.string.ai_folders_body), Modifier.padding(top = 8.dp)) }
-        }
-    }, confirmButton = { TextButton({ save(if (some) chosen.toList() else null); dismiss() }) { Text(stringResource(R.string.save)) } }, dismissButton = { TextButton(dismiss) { Text(stringResource(R.string.cancel)) } })
+    val tree by c.folders.tree.collectAsStateWithLifecycle(FolderTree(emptyList()))
+    FoldersDialog(stringResource(R.string.ai_folders), stringResource(R.string.ai_all_folders), stringResource(R.string.ai_choose_folders), stringResource(R.string.ai_folders_body), tree, g.folders?.toSet(), false, { !it.aiHidden }, dismiss) { save(it?.toList()) }
 }
 
 @Composable

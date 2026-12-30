@@ -47,7 +47,11 @@ import app.mynotes.security.Vault
 import app.mynotes.security.VaultLockedException
 import app.mynotes.security.VaultState
 import app.mynotes.ui.common.Body
+import app.mynotes.data.FolderTree
+import app.mynotes.ui.common.FoldersDialog
+import app.mynotes.ui.common.SettingRow
 import app.mynotes.ui.common.Group
+import androidx.compose.ui.platform.LocalResources
 import app.mynotes.ui.common.PasswordField
 import app.mynotes.ui.common.RadioRow
 import app.mynotes.ui.common.ScrollPage
@@ -75,14 +79,15 @@ class BackupViewModel(private val c: AppContainer) : ViewModel() {
     var ui: BackupUi by mutableStateOf(BackupUi.Idle)
     var progress by mutableFloatStateOf(0f); private set
 
-    fun export(uri: Uri, password: String?) = viewModelScope.launch {
+    fun export(uri: Uri, password: String?, only: Set<String>?) = viewModelScope.launch {
         ui = BackupUi.Working(R.string.backup_running); progress = 0f
         ui = try {
-            val r = withContext(Dispatchers.IO) { c.backup.export(c.app.contentResolver.openOutputStream(uri, "wt") ?: throw IOException(), password) { progress = it } }
+            val r = withContext(Dispatchers.IO) { c.backup.export(c.app.contentResolver.openOutputStream(uri, "wt") ?: throw IOException(), password, only) { progress = it } }
             // A backup counts only after it was read back completely from where it was saved.
             ui = BackupUi.Working(R.string.backup_checking)
             open(uri).use { c.backup.inspect(it, password) }
-            c.settings.setLastBackup(System.currentTimeMillis())
+            // Part of the notes is no reason to stop reminding of a complete backup.
+            if (only == null) c.settings.setLastBackup(System.currentTimeMillis())
             BackupUi.Exported(r)
         } catch (e: CancellationException) { discard(uri); throw e } catch (e: Exception) { discard(uri); BackupUi.Failed(text(e), true) }
     }
@@ -122,12 +127,17 @@ fun BackupScreen(vm: BackupViewModel, back: () -> Unit) {
     val c = LocalContext.current.container
     val s by c.settings.settings.collectAsStateWithLifecycle(AppSettings())
     val vault by c.vault.state.collectAsStateWithLifecycle()
+    val tree by c.folders.tree.collectAsStateWithLifecycle(FolderTree(emptyList()))
+    var only by remember { mutableStateOf<Set<String>?>(null) }
+    var choose by remember { mutableStateOf(false) }
     var protect by remember { mutableStateOf(true) }
     var pw by remember { mutableStateOf("") }
     var pw2 by remember { mutableStateOf("") }
-    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { if (it != null) vm.export(it, pw.takeIf { protect }) }
+    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { if (it != null) vm.export(it, pw.takeIf { protect }, only?.let(tree::withInner)) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) vm.inspect(it, null) }
 
+    val res = LocalResources.current
+    if (choose) FoldersDialog(stringResource(R.string.backup), stringResource(R.string.backup_some_off), stringResource(R.string.ai_choose_folders), stringResource(R.string.backup_some_hint), tree, only, true, { true }, { choose = false }) { only = it }
     ScrollPage(stringResource(R.string.backup), back) {
         when (val u = vm.ui) {
             is BackupUi.Working -> Column(Modifier.padding(vertical = 32.dp).semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(16.dp)) {
@@ -158,6 +168,7 @@ fun BackupScreen(vm: BackupViewModel, back: () -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Body(stringResource(R.string.backup_create_body))
                     Body(if (s.lastBackupAt == 0L) stringResource(R.string.backup_never) else stringResource(R.string.backup_last, longDate(s.lastBackupAt)), color = if (s.lastBackupAt == 0L) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Group { SettingRow(stringResource(R.string.backup_some), R.drawable.ic_folder, only?.let { o -> o.joinToString { id -> if (id.isEmpty()) res.getString(R.string.loose_notes) else tree.pathName(id) } } ?: stringResource(R.string.backup_some_off)) { choose = true } }
                     Group { SwitchRow(stringResource(R.string.backup_encrypt), protect, R.drawable.ic_shield, if (protect) null else stringResource(R.string.backup_encrypt_off)) { protect = it } }
                     if (protect) {
                         PasswordField(pw, stringResource(R.string.password), if (pw.isNotEmpty() && pw.length < Vault.MIN_PASSWORD) stringResource(R.string.password_short) else null) { pw = it }

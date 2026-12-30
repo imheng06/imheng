@@ -1,0 +1,14 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="scan" android:enabled="true" android:icon="@drawable/shortcut_scan" android:shortcutShortLabel="@string/scan_document">
+        <intent android:action="android.intent.action.VIEW" android:targetClass="app.mynotes.MainActivity" android:targetPackage="@string/package_name"><extra android:name="open" android:value="scan" /></intent>
+    </shortcut>
+    <shortcut android:shortcutId="audio" android:enabled="true" android:icon="@drawable/shortcut_audio" android:shortcutShortLabel="@string/record_audio">
+        <intent android:action="android.intent.action.VIEW" android:targetClass="app.mynotes.MainActivity" android:targetPackage="@string/package_name"><extra android:name="open" android:value="audio" /></intent>
+    </shortcut>
+    <shortcut android:shortcutId="checklist" android:enabled="true" android:icon="@drawable/shortcut_check" android:shortcutShortLabel="@string/checklist">
+        <intent android:action="android.intent.action.VIEW" android:targetClass="app.mynotes.MainActivity" android:targetPackage="@string/package_name"><extra android:name="open" android:value="checklist" /></intent>
+    </shortcut>
+    <shortcut android:shortcutId="quick" android:enabled="true" android:icon="@drawable/shortcut_quick" android:shortcutShortLabel="@string/quick_note">
+        <intent android:action="android.intent.action.VIEW" android:targetClass="app.mynotes.quick.QuickNoteActivity" android:targetPackage="@string/package_name"></intent>
+    </shortcut>
+</shortcuts>

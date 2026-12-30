@@ -103,6 +103,16 @@ class ScreensTest {
         ui.mainClock.autoAdvance = false; runBlocking { c.cloud.erase(pw) }
     }
 
+    /** A shortcut must start a new note even if another one is open. */
+    @Test fun shortcutLeavesTheOpenNoteAlone() {
+        val id = runBlocking { c.notes.create("Open note", Markdown.parse("stay as you are")).id }
+        fun intent(k: String, v: String) = android.content.Intent(app, MainActivity::class.java).putExtra(k, v)
+        s = ActivityScenario.launch(intent(MainActivity.EXTRA_NOTE, id)); see("stay as you are")
+        s.onActivity { androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, intent(MainActivity.EXTRA_OPEN, "checklist")) }; ui.waitForIdle(); Thread.sleep(300); ui.waitForIdle()
+        ui.onAllNodesWithText("Open note").assertCountEquals(0); icon(R.string.back); ui.waitForIdle()
+        runBlocking { assert(c.notes.load(id)!!.doc.checkTotal == 0) }
+    }
+
     @Test fun emptyApp() { start(); shot("empty_home"); ui.onAllNodesWithText("Study").assertCountEquals(0) }
 
     @Test fun placesAndSmartFolders() {

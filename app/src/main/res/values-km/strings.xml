@@ -675,4 +675,16 @@
     <string name="link_address">អាសយដ្ឋាន</string>
     <string name="link_name">អត្ថបទ</string>
     <string name="link_failed">មិនអាចបើកតំណនេះបានទេ</string>
+    <string name="quick_note">កំណត់ត្រារហ័ស</string>
+    <string name="quick_more">បើកក្នុង MyNotes</string>
+    <string name="quick_hint">តើអ្នកកំពុងគិតអ្វី?</string>
+    <string name="quick_discard">បោះបង់</string>
+    <string name="quick_saved">បានរក្សាទុកក្នុង MyNotes</string>
+    <string name="widget_locked">កំណត់ត្រាត្រូវបានលាក់នៅទីនេះ ព្រោះ MyNotes ត្រូវបានចាក់សោ</string>
+    <string name="widget_empty">មិនទាន់មានកំណត់ត្រាទេ</string>
+    <string name="widget_body">កំណត់ត្រាចុងក្រោយ និងប៊ូតុងសម្រាប់បង្កើតថ្មី</string>
+    <string name="backup_some">តែថតខ្លះប៉ុណ្ណោះ</string>
+    <string name="backup_some_off">រក្សាទុកទាំងអស់</string>
+    <string name="loose_notes">កំណត់ត្រាដែលគ្មានថត</string>
+    <string name="backup_some_hint">ថតនៅខាងក្នុងថតដែលបានជ្រើសត្រូវបានរួមបញ្ចូល។</string>
 </resources>

@@ -31,6 +31,11 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -143,3 +148,22 @@ fun DeleteFolderDialog(folder: FolderEntity, tree: FolderTree, notes: Int, dismi
 
 @Composable
 fun Sheet(close: () -> Unit, full: Boolean = false, content: @Composable ColumnScope.() -> Unit) = ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = full), containerColor = MaterialTheme.colorScheme.surface) { Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) { content() } }
+
+/** All folders, or a choice of them. The answer is null for all; "" stands for notes without a folder. */
+@Composable
+fun FoldersDialog(title: String, all: String, some: String, hint: String, tree: FolderTree, chosen: Set<String>?, loose: Boolean, show: (FolderEntity) -> Boolean, dismiss: () -> Unit, save: (Set<String>?) -> Unit) {
+    var part by remember { mutableStateOf(chosen != null) }
+    var set by remember { mutableStateOf(chosen.orEmpty()) }
+    @Composable fun line(id: String, name: String, depth: Int, icon: @Composable () -> Unit) = Row(
+        Modifier.fillMaxWidth().toggleable(id in set, role = Role.Checkbox) { set = if (it) set + id else set - id }.heightIn(min = 48.dp).padding(start = (minOf(depth, 5) * 18).dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) { Checkbox(id in set, null); icon(); Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    AlertDialog(dismiss, title = { Text(title) }, text = {
+        LazyColumn(Modifier.heightIn(max = 420.dp)) {
+            item { RadioRow(all, !part) { part = false } }
+            item { RadioRow(some, part) { part = true } }
+            if (part && loose) item { line("", stringResource(R.string.loose_notes), 0) { AppIcon(R.drawable.ic_note, null) } }
+            if (part) items(tree.flattened().filter { it.first.rule == null && show(it.first) }, { it.first.id }) { (f, depth) -> line(f.id, f.name, depth) { FolderIcon(f) } }
+            if (part) item { Body(hint, Modifier.padding(top = 8.dp)) }
+        }
+    }, confirmButton = { TextButton({ save(if (part) set else null); dismiss() }, enabled = !part || set.isNotEmpty()) { Text(stringResource(R.string.save)) } }, dismissButton = { TextButton(dismiss) { Text(stringResource(R.string.cancel)) } })
+}

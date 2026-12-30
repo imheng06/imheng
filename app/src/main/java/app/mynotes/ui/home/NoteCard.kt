@@ -51,11 +51,11 @@ fun NoteCard(n: NoteItem, grid: Boolean, picked: Boolean, folder: FolderEntity?,
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val untitled = stringResource(if (n.locked) R.string.locked_note else R.string.untitled)
                     if (n.icon.isNotEmpty()) Text(n.icon, Modifier.padding(end = 8.dp), style = MaterialTheme.typography.titleMedium)
-                    Text(n.title.ifBlank { untitled }, Modifier.weight(1f), if (n.title.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface, maxLines = if (grid) 2 else 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                    Text(n.heading.ifBlank { untitled }, Modifier.weight(1f), if (n.heading.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface, maxLines = if (grid) 2 else 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
                     if (n.isPrivate) AppIcon(if (n.locked) R.drawable.ic_lock else R.drawable.ic_unlock, stringResource(R.string.locked_note), Modifier.padding(start = 6.dp).size(17.dp), MaterialTheme.colorScheme.onSurfaceVariant)
                     if (n.pinned) AppIcon(R.drawable.ic_pin, stringResource(R.string.pinned), Modifier.padding(start = 6.dp).size(17.dp), MaterialTheme.colorScheme.pin)
                 }
-                val text = if (n.locked) stringResource(R.string.locked_hint) else snippet ?: n.preview
+                val text = if (n.locked) stringResource(R.string.locked_hint) else snippet ?: n.below
                 if (text.isNotBlank()) Text(if (grid) text else text.replace('\n', ' '), Modifier.padding(top = 2.dp), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (grid) 6 else 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                 Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                     @Composable fun small(t: String, m: Modifier = Modifier) = Text(t, m, MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)

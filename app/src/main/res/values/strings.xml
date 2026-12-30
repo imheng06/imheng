@@ -686,4 +686,16 @@
     <string name="link_address">Address</string>
     <string name="link_name">Text</string>
     <string name="link_failed">This link cannot be opened</string>
+    <string name="quick_note">Quick note</string>
+    <string name="quick_more">Open in MyNotes</string>
+    <string name="quick_hint">What is on your mind?</string>
+    <string name="quick_discard">Discard</string>
+    <string name="quick_saved">Saved in MyNotes</string>
+    <string name="widget_locked">Notes are hidden here because MyNotes is locked</string>
+    <string name="widget_empty">No notes yet</string>
+    <string name="widget_body">Your latest notes, and buttons for a new one</string>
+    <string name="backup_some">Only some folders</string>
+    <string name="backup_some_off">Everything is saved</string>
+    <string name="loose_notes">Notes without a folder</string>
+    <string name="backup_some_hint">Folders inside a chosen folder are included.</string>
 </resources>

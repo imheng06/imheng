@@ -91,7 +91,14 @@ class MainActivity : ComponentActivity() {
 
     private fun read(i: Intent) {
         val note = i.getStringExtra(EXTRA_NOTE)?.takeIf { id -> runCatching { UUID.fromString(id) }.isSuccess }
-        target = note?.let { "note/$it" } ?: if (i.getStringExtra(EXTRA_OPEN) == "claude") "claude" else null
+        val open = i.getStringExtra(EXTRA_OPEN)
+        target = when {
+            open == "new" -> "note/${UUID.randomUUID()}?new=true"
+            note != null -> "note/$note"
+            // Widget and shortcuts: a new note that starts with this.
+            open in setOf("checklist", "audio", "scan", "camera") -> "note/${UUID.randomUUID()}?new=true&start=$open"
+            else -> null
+        }
     }
 
     companion object { const val EXTRA_NOTE = "note"; const val EXTRA_OPEN = "open" }
@@ -102,12 +109,12 @@ class MainActivity : ComponentActivity() {
 private fun Navigation(target: String?, consumed: () -> Unit) {
     val nav = rememberNavController()
     val c = LocalContext.current.container
-    LaunchedEffect(target) { if (target != null) { nav.navigate(target) { launchSingleTop = true }; consumed() } }
 
     val back: () -> Unit = { nav.navigateUp() }
     fun go(route: String) = nav.navigate(route) { launchSingleTop = true }
     // From one note to another both screens are the same destination, so only the id tells a second tap from a new note.
     fun goNote(id: String, rest: String = "") { val e = nav.currentBackStackEntry; if (e?.destination?.route?.startsWith("note/") != true || e.arguments?.getString("id") != id) nav.navigate("note/$id$rest") }
+    LaunchedEffect(target) { if (target != null) { goNote(target.removePrefix("note/").substringBefore('?'), target.dropWhile { it != '?' }); consumed() } }
     val note = { id: String -> goNote(id) }
     val new = { folder: String? -> go("note/${UUID.randomUUID()}?new=true" + (folder?.let { "&folder=$it" } ?: "")) }
     val folder = { id: String -> nav.navigate("folder/$id") }

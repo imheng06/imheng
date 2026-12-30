@@ -81,7 +81,7 @@ class View {
 
 const cleanTitle = (s) => s.replace(/\s*\n\s*/g, " ").trim().slice(0, MAX_TITLE);
 const cleanName = (s) => { const n = s.replace(/\s+/g, " ").trim().slice(0, 80); if (!n) throw new Refused("The folder needs a name."); return n; };
-const label = (n) => (n.title || "(untitled)").slice(0, 80);
+const label = (n) => (n.title || (n.doc && readDoc(n.doc).map(textOf).find((t) => t.trim())) || "(untitled)").trim().slice(0, 80);
 const names = (l) => l.map(label).join(", ");
 
 function content(s) { const b = parse(s ?? ""); if (plain(b).length > MAX_CHARS) throw new Refused(`The text is too long: a note can hold ${MAX_CHARS} characters.`); return b; }

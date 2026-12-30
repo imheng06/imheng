@@ -56,7 +56,7 @@ fun TrashScreen(back: () -> Unit) {
             items(l, { it.id }) { n ->
                 Surface(Modifier.fillMaxWidth().animateItem(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow) {
                     Column(Modifier.padding(16.dp, 12.dp, 8.dp, 4.dp)) {
-                        Text(n.title.ifBlank { stringResource(if (n.locked) R.string.locked_note else R.string.untitled) }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                        Text(n.heading.ifBlank { stringResource(if (n.locked) R.string.locked_note else R.string.untitled) }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
                         if (n.preview.isNotBlank()) Text(n.preview.replace('\n', ' '), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             val left = (NoteRepository.TRASH_DAYS - (System.currentTimeMillis() - (n.deletedAt ?: 0)) / NoteRepository.DAY).toInt().coerceAtLeast(0)

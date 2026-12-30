@@ -11,6 +11,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import app.mynotes.cloud.Cloud
 import app.mynotes.cloud.SyncEngine
+import app.mynotes.quick.NotesWidget
 import app.mynotes.backup.BackupManager
 import android.media.AudioManager
 import app.mynotes.media.AudioPlayer
@@ -81,6 +82,7 @@ class AppContainer(val app: Context, val db: AppDatabase = AppDatabase.open(app)
             notes.sweepFiles()
             recorder.recover()
             exports.clear()
+            NotesWidget.keepCurrent(this@AppContainer)
         }
     }
 }

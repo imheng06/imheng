@@ -29,7 +29,12 @@ data class NoteItem(
     override val hasTable: Boolean = false,
     override val kinds: Set<FileKind> = emptySet(),
     val icon: String = "",
-) : NoteFacts
+) : NoteFacts {
+    /** What the note is called in lists: without a title, its first line. Empty if there is no text at all. */
+    val heading: String get() = title.ifBlank { preview.substringBefore('\n').take(120) }
+    /** The text below the heading. */
+    val below: String get() = if (title.isBlank()) preview.substringAfter('\n', "") else preview
+}
 
 data class NoteContent(
     val id: String,
@@ -88,6 +93,9 @@ class FolderTree(val folders: List<FolderEntity>) {
         while (todo.isNotEmpty()) { val f = todo.removeFirst(); if (out.add(f)) children[f]?.forEach { todo.add(it.id) } }
         return out
     }
+
+    /** The folders [ids] with everything below them. */
+    fun withInner(ids: Set<String>): Set<String> = ids.flatMapTo(LinkedHashSet()) { if (it.isEmpty()) setOf(it) else subtree(it) }
 
     fun path(id: String?): List<FolderEntity> {
         val out = ArrayDeque<FolderEntity>()

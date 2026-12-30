@@ -1,10 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.MyNotes" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#0E1412</item>
-        <item name="android:windowSplashScreenBackground">#0E1412</item>
-        <item name="android:colorAccent">#1F6F5C</item>
+        <item name="android:windowBackground">@color/window</item>
+        <item name="android:windowSplashScreenBackground">@color/window</item>
+        <item name="android:colorAccent">@color/widget_accent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <!-- The quick note: a window that floats over the app the user is in. -->
+    <style name="Theme.MyNotes.Quick" parent="android:Theme.Material.Dialog.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowMinWidthMinor">92%</item>
+        <item name="android:windowMinWidthMajor">70%</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:colorAccent">@color/widget_accent</item>
     </style>
 </resources>

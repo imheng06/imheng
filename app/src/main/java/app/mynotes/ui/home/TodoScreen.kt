@@ -103,7 +103,7 @@ fun TodoScreen(vm: TodoViewModel, open: (String) -> Unit) {
                 item(key = l.note.id) {
                     Row(Modifier.animateItem().fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { open(l.note.id) }.heightIn(min = 48.dp).padding(top = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                         if (l.note.icon.isNotEmpty()) Text(l.note.icon, style = MaterialTheme.typography.titleSmall)
-                        Text(l.note.title.ifBlank { stringResource(R.string.untitled) }, Modifier.weight(1f, false), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                        Text(l.note.heading.ifBlank { stringResource(R.string.untitled) }, Modifier.weight(1f, false), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                         AppIcon(R.drawable.ic_chevron, null, Modifier.size(16.dp), MaterialTheme.colorScheme.outline)
                     }
                 }
