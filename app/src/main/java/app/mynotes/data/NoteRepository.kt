@@ -57,7 +57,7 @@ class NoteRepository(
         return NoteItem(
             r.id, r.folderId, head?.title ?: r.title, head?.preview ?: r.preview, r.checkTotal, r.checkDone, r.pinned,
             r.isPrivate, r.isPrivate && head == null, r.createdAt, r.updatedAt, r.deletedAt, r.attachmentCount, r.firstImageId,
-            Tags.split(r.tags), r.archived, r.viewedAt, r.position, r.hasTable, r.mimes?.split(',')?.mapTo(HashSet()) { FileKind.of(it) }.orEmpty(), head?.icon ?: r.icon,
+            Tags.split(r.tags), r.archived, r.viewedAt, r.position, r.hasTable, r.mimes?.split(',')?.mapTo(HashSet()) { FileKind.of(it) }.orEmpty(), head?.icon ?: r.icon, r.fileName.orEmpty(),
         )
     }
 

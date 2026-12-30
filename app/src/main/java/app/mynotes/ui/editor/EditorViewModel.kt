@@ -145,12 +145,14 @@ class EditorViewModel(private val c: AppContainer, val noteId: String, private v
     }
 
     /** Stores the current content now. Runs outside the screen's lifetime so that leaving cannot cancel it. */
+    private var lastSave: Job? = null
+
     fun flush(): Job? {
         val s = source
-        if (!dirty || s == null) return null
+        if (!dirty || s == null) return lastSave?.takeIf { it.isActive }
         val title = s.title(); val doc = s.doc()
         dirty = false
-        return c.scope.launch { write(title, doc) }
+        return c.scope.launch { write(title, doc) }.also { lastSave = it }
     }
 
     private suspend fun write(title: String, doc: RichDoc) = writing.withLock {
@@ -260,6 +262,6 @@ class EditorViewModel(private val c: AppContainer, val noteId: String, private v
         val saving = flush()
         if (last != null) { val gone = seen - last.toSet(); if (gone.isNotEmpty()) c.scope.launch { saving?.join(); writing.withLock { if (!dirty) c.notes.removeRefs(noteId, gone) } } }
         // A new note that was left empty is not worth keeping. An older one stays, even if it was emptied.
-        if (startedNew) c.scope.launch { writing.withLock { if (!isNew && c.notes.isEmpty(noteId)) c.notes.deleteForever(listOf(noteId)) } }
+        if (startedNew) c.scope.launch { saving?.join(); writing.withLock { if (!isNew && c.notes.isEmpty(noteId)) c.notes.deleteForever(listOf(noteId)) } }
     }
 }

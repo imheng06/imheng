@@ -135,6 +135,8 @@ class NoteRow(
     /** File types in the note, separated by commas. */
     val mimes: String?,
     val icon: String = "",
+    /** The name of its first file, for a note without any text. */
+    val fileName: String? = null,
 )
 
 /** Something that changed on this phone and was not sent to the cloud yet. Filled by triggers. */

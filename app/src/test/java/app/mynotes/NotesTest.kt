@@ -139,6 +139,13 @@ class NotesTest {
         assertEquals(file, c.files.open(c.notes.attachmentEntity(c.notes.attachmentsNow(n.id).single().id)!!).use { it.readBytes().decodeToString() })
     }
 
+    @Test fun aNoteWithOnlyAFileIsCalledLikeTheFile() = test {
+        val n = c.notes.create("", text("")); c.notes.attach(n.id, c.files.stage("x".byteInputStream()), "exam.pdf", "application/pdf")
+        assertEquals("exam.pdf", c.notes.active.first().single().heading)
+        c.vault.load(); c.vault.create("correct horse"); c.notes.setPrivate(n.id, true); c.vault.lock()
+        assertEquals("", c.notes.active.first().single().heading)
+    }
+
     @Test fun nothingOfAnEditedNoteIsLeftAfterLockingIt() = test {
         // Many edits of different lengths move the text around in the database file, like real use does.
         val many = List(40) { c.notes.create("note $it", text("filler ".repeat(it * 20))) }

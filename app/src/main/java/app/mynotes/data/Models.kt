@@ -29,9 +29,10 @@ data class NoteItem(
     override val hasTable: Boolean = false,
     override val kinds: Set<FileKind> = emptySet(),
     val icon: String = "",
+    val fileName: String = "",
 ) : NoteFacts {
-    /** What the note is called in lists: without a title, its first line. Empty if there is no text at all. */
-    val heading: String get() = title.ifBlank { preview.substringBefore('\n').take(120) }
+    /** What the note is called in lists: without a title, its first line, or else its first file. Empty if there is nothing at all. */
+    val heading: String get() = title.ifBlank { preview.substringBefore('\n').take(120) }.ifBlank { fileName }
     /** The text below the heading. */
     val below: String get() = if (title.isBlank()) preview.substringAfter('\n', "") else preview
 }

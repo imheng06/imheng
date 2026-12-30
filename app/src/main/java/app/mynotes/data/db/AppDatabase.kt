@@ -24,7 +24,8 @@ private const val ROW = """
       n.createdAt, n.updatedAt, n.deletedAt, n.tags, n.archived, n.viewedAt, n.position, n.hasTable, n.icon,
       (SELECT GROUP_CONCAT(DISTINCT a.mime) FROM attachments a WHERE a.noteId = n.id AND a.parentId IS NULL) AS mimes,
       (SELECT COUNT(*) FROM attachments a WHERE a.noteId = n.id AND a.parentId IS NULL) AS attachmentCount,
-      (SELECT a.id FROM attachments a WHERE a.noteId = n.id AND a.mime LIKE 'image/%' ORDER BY a.createdAt, a.id LIMIT 1) AS firstImageId
+      (SELECT a.id FROM attachments a WHERE a.noteId = n.id AND a.mime LIKE 'image/%' ORDER BY a.createdAt, a.id LIMIT 1) AS firstImageId,
+      (SELECT a.name FROM attachments a WHERE n.title = '' AND n.preview = '' AND a.noteId = n.id AND a.parentId IS NULL AND a.isPrivate = 0 AND a.name != '' ORDER BY a.createdAt, a.id LIMIT 1) AS fileName
     FROM notes n """
 
 @Dao
