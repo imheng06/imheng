@@ -47,7 +47,8 @@ class ClaudeUsesThePhoneTest : LinkedPhoneTest() {
         device.executeShellCommand("settings put secure accessibility_enabled 1")
         waitUntil("the hands are not switched on") { Hands.current != null }
 
-        assertTrue(ask("open_app", "name" to "practice").text().contains("Practice"))
+        ask("open_app", "name" to "practice").text()
+        waitForText("Practice app")
         find("control_stop")
         shot("claude_1_control")
         val screen = ask("read_screen").text()

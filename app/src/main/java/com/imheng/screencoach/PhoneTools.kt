@@ -14,6 +14,7 @@ import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 
 /** Does what Claude asks for through [Link], within the limits of [Safety] and of what the user switched on. */
@@ -171,9 +172,12 @@ class PhoneTools(private val phone: Phone) {
     }
 
     private suspend fun start(intent: Intent?): Answer = try {
+        val hands = Hands.current
+        val before = hands?.appInFront
         // Phones that block other apps from opening something in the background let an accessibility service do it.
-        (Hands.current ?: phone.context).startActivity(requireNotNull(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        delay(1_500)
+        (hands ?: phone.context).startActivity(requireNotNull(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        // Big apps take a moment to open.
+        withTimeoutOrNull(if (hands == null) 1_500 else 3_000) { while (hands?.appInFront == before) delay(200) }
         done(true)
     } catch (e: ActivityNotFoundException) {
         Answer(error = "No installed app can do this.")
