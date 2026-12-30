@@ -47,28 +47,30 @@ class Voice(private val context: Context) {
         val tts = speaker ?: newSpeaker() ?: return false
         if (tts.setLanguage(language) < TextToSpeech.LANG_AVAILABLE) return false
         audio.requestAudioFocus(focus)
-        try {
-            return suspendCancellableCoroutine { ended ->
-                fun end(worked: Boolean) {
-                    if (ended.isActive) ended.resume(worked)
-                }
-                tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(id: String?) = Unit
-                    override fun onDone(id: String?) = end(true)
-                    override fun onStop(id: String?, interrupted: Boolean) = end(true)
-
-                    @Deprecated("Android still requires it") override fun onError(id: String?) = end(false)
-                })
-                ended.invokeOnCancellation { tts.stop() }
-                if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "claude") != TextToSpeech.SUCCESS) {
-                    // The speech service ended meanwhile. The next sentence starts it again.
-                    speaker = null
-                    end(false)
-                }
-            }
+        val worked = try {
+            // A speech service that dies in the middle does not say so, and must not hold up the call.
+            withTimeoutOrNull(5_000 + text.length * 200L) { say(tts, text) } ?: false
         } finally {
             audio.abandonAudioFocusRequest(focus)
         }
+        // The next sentence starts the service again.
+        if (!worked) close()
+        return worked
+    }
+
+    private suspend fun say(tts: TextToSpeech, text: String): Boolean = suspendCancellableCoroutine { ended ->
+        fun end(worked: Boolean) {
+            if (ended.isActive) ended.resume(worked)
+        }
+        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(id: String?) = Unit
+            override fun onDone(id: String?) = end(true)
+            override fun onStop(id: String?, interrupted: Boolean) = end(true)
+
+            @Deprecated("Android still requires it") override fun onError(id: String?) = end(false)
+        })
+        ended.invokeOnCancellation { tts.stop() }
+        if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "claude") != TextToSpeech.SUCCESS) end(false)
     }
 
     private suspend fun newSpeaker(): TextToSpeech? {

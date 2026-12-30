@@ -21,6 +21,7 @@ class ClaudeTalksTest : LinkedPhoneTest() {
     override fun beforeStart() {
         Voice.ears = ComponentName(instrumentation.context.packageName, FakeEars::class.java.name)
         Voice.mouth = instrumentation.context.packageName
+        device.executeShellCommand("pm grant ${instrumentation.context.packageName} android.permission.RECORD_AUDIO")
         scrollTo("copy_link", Direction.DOWN)
         shot("talk_1_setup")
         press("copy_link")
@@ -169,7 +170,7 @@ class ClaudeTalksTest : LinkedPhoneTest() {
 
     private fun call() = EyeService.state.value.call
 
-    private fun waitForCall(call: Call) = waitUntil("not ${call.name}, but ${call().name}") { call() == call }
+    private fun waitForCall(call: Call) = waitUntil({ "not ${call.name}, but ${call().name}" }) { call() == call }
 
     /** What the user says when the phone listens next. */
     private fun hears(words: String) {

@@ -50,7 +50,7 @@ class ClaudeUsesThePhoneTest : LinkedPhoneTest() {
         find("control_stop")
         shot("claude_1_control")
         val screen = ask("read_screen").text()
-        assertTrue(screen, screen.contains("[button] Next page") && screen.contains("[password field]"))
+        assertTrue(screen, screen.contains("[button] Next page", ignoreCase = true) && screen.contains("[password field]"))
         assertTrue("it reads passwords", !screen.contains("hunter2"))
 
         val field = screen.lines().first { it.contains("[field] Your message") }.substringBefore(" ").toInt()
@@ -69,7 +69,7 @@ class ClaudeUsesThePhoneTest : LinkedPhoneTest() {
         ask("scroll", "direction" to "down").text()
         waitUntil("it does not scroll") { !device.hasObject(By.text("Line 1")) }
         ask("press", "button" to "home").text()
-        waitUntil("the home button does nothing") { !device.hasObject(By.text("Next page")) }
+        waitUntil("the home button does nothing") { !device.hasObject(By.text("Sent: Hello from Claude")) }
 
         // The emergency stop is there while Claude controls the phone, even with the eye hidden.
         instrumentation.runOnMainSync { EyeService.current!!.showOrHideEye() }

@@ -146,10 +146,12 @@ abstract class PhoneTest {
         waitUntil("it did not stop") { !EyeService.state.value.running }
     }
 
-    protected fun waitUntil(otherwise: String, condition: () -> Boolean) {
+    protected fun waitUntil(otherwise: String, condition: () -> Boolean) = waitUntil({ otherwise }, condition)
+
+    protected fun waitUntil(otherwise: () -> String, condition: () -> Boolean) {
         val end = System.currentTimeMillis() + 20_000 * slow
         while (!condition()) {
-            if (System.currentTimeMillis() > end) throw AssertionError(otherwise)
+            if (System.currentTimeMillis() > end) throw AssertionError(otherwise())
             Thread.sleep(250)
         }
     }
