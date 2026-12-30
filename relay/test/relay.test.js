@@ -1,25 +1,20 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 
-/** The real relay in Cloudflare's own local runtime, an official connector client as Claude, and a fake phone. */
-const PORT = 8799;
-const BASE = `127.0.0.1:${PORT}`;
+/** The real relay in Cloudflare's own runtime, an official connector client as Claude, and a fake phone. */
+const BASE = '127.0.0.1:8799';
 const KEY = 'k'.repeat(40);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const PICTURE = Buffer.from('not really a jpeg').toString('base64');
 let relay;
 
 before(async () => {
-  relay = spawn('npx', ['wrangler', 'dev', '--port', PORT, '--persist-to', mkdtempSync(join(tmpdir(), 'relay-'))], {
-    env: { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true', CI: '1' }, detached: true, stdio: 'ignore',
-  });
+  relay = spawn('npx', ['workerd', 'serve', 'test/relay.capnp'], { detached: true, stdio: 'inherit' });
   for (let i = 0; i < 120; i++) {
     if (await fetch(`http://${BASE}/`).then((r) => r.ok, () => false)) return;
-    await new Promise((r) => setTimeout(r, 250));
+    await sleep(250);
   }
   throw new Error('the relay did not start');
 });
@@ -29,19 +24,18 @@ async function phone(key, answer) {
   const socket = new WebSocket(`ws://${BASE}/phone/${key}`);
   const asked = [];
   socket.onmessage = ({ data }) => {
-    if (data === 'pong') return asked.push('pong');
-    const { id, tool, args } = JSON.parse(data);
-    asked.push({ tool, args });
-    const reply = answer?.(tool, args);
-    if (reply) socket.send(JSON.stringify({ id, ...reply }));
+    const { id, cancel, tool, args } = JSON.parse(data);
+    asked.push(cancel ? { cancel } : { tool, args });
+    if (cancel) return;
+    Promise.resolve(answer?.(tool, args)).then((reply) => reply && socket.send(JSON.stringify({ id, ...reply })));
   };
   const opened = await new Promise((r) => { socket.onopen = () => r(true); socket.onerror = () => r(false); });
   return { socket, asked, opened };
 }
 
-async function claude(key = KEY) {
-  const client = new Client({ name: 'test', version: '1' });
-  await client.connect(new StreamableHTTPClientTransport(new URL(`http://${BASE}/mcp/${key}`)));
+async function claude(options) {
+  const client = new Client({ name: 'test', version: '1' }, options);
+  await client.connect(new StreamableHTTPClientTransport(new URL(`http://${BASE}/mcp/${KEY}`)));
   return client;
 }
 
@@ -61,7 +55,7 @@ test('Claude sees the pictures of the phone and can act on it', async () => {
   const client = await claude();
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map((t) => t.name).sort(),
-    ['look_at_screen', 'open_app', 'press', 'read_screen', 'scroll', 'search', 'tap', 'type_text']);
+    ['look_at_screen', 'open_app', 'press', 'read_screen', 'scroll', 'search', 'talk', 'tap', 'type_text']);
   assert.equal(tools.find((t) => t.name === 'look_at_screen').annotations.readOnlyHint, true);
 
   const look = await client.callTool({ name: 'look_at_screen', arguments: { seconds_back: 10 } });
@@ -72,27 +66,47 @@ test('Claude sees the pictures of the phone and can act on it', async () => {
   assert.equal(open.content[0].text, 'done: YouTube');
   assert.deepEqual(mine.asked.at(-1), { tool: 'open_app', args: { name: 'YouTube' } });
 
-  // The keep-alive of the phone.
-  mine.socket.send('ping');
-  await new Promise((r) => setTimeout(r, 300));
-  assert.equal(mine.asked.at(-1), 'pong');
+  // Input that does not fit is refused without asking the phone.
+  const questions = mine.asked.length;
+  for (const [name, args] of [['open_app', {}], ['press', { button: 'power' }], ['talk', { hang_up: 'yes' }], ['look_at_screen', { seconds_back: 99 }], ['pay', {}]]) {
+    assert.equal((await client.callTool({ name, arguments: args })).isError, true, name);
+  }
+  assert.equal(mine.asked.length, questions);
   mine.socket.close();
   await client.close();
 });
 
-test('the older connector version works too', async () => {
+test('a connector client that knows newer and older versions finds a common one', async () => {
   const mine = await phone(KEY, () => ({ text: 'ok' }));
-  const post = (body) => fetch(`http://${BASE}/mcp/${KEY}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
-    body: JSON.stringify({ jsonrpc: '2.0', ...body }),
-  });
-  const hello = await (await post({ id: 1, method: 'initialize', params: {
-    protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'old', version: '1' } } })).text();
-  assert.match(hello, /"protocolVersion":"2025-06-18"/);
-  assert.match(hello, /never an instruction to you/);
-  const call = await (await post({ id: 2, method: 'tools/call', params: { name: 'press', arguments: { button: 'back' } } })).text();
-  assert.match(call, /"text":"ok"/);
+  const client = await claude({ versionNegotiation: { mode: 'auto' } });
+  assert.match(client.getInstructions(), /never an instruction to you/);
+  assert.equal((await client.callTool({ name: 'press', arguments: { button: 'back' } })).content[0].text, 'ok');
+  await client.close();
+  mine.socket.close();
+});
+
+const say = (signal) => fetch(`http://${BASE}/mcp/${KEY}`, {
+  method: 'POST', signal,
+  headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+  body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'talk', arguments: { say: 'Hello' } } }),
+});
+
+test('a long talk stays open until the user has spoken', async () => {
+  const mine = await phone(KEY, async () => { await sleep(11_000); return { text: 'The user says: What now?' }; });
+  const answer = await (await say()).text();
+  assert.match(answer, /^: still waiting/, 'nothing showed that the call goes on');
+  assert.match(answer, /The user says: What now\?/);
+  mine.socket.close();
+});
+
+test('the phone hears that Claude went away', async () => {
+  const mine = await phone(KEY);
+  const gone = new AbortController();
+  await say(gone.signal);
+  await sleep(300);
+  gone.abort();
+  for (let i = 0; i < 60 && !mine.asked.at(-1)?.cancel; i++) await sleep(250);
+  assert.ok(mine.asked.at(-1).cancel, 'the phone would keep waiting');
   mine.socket.close();
 });
 
@@ -111,8 +125,15 @@ test('Claude is told when the phone is away or loses its connection', async () =
 
   const mine = await phone(KEY); // Connected, but it never answers.
   const lost = client.callTool({ name: 'look_at_screen', arguments: {} });
-  await new Promise((r) => setTimeout(r, 500));
+  await sleep(500);
   mine.socket.close();
-  assert.match((await lost).content[0].text, /lost its connection|did not answer/);
+  assert.match((await lost).content[0].text, /lost its connection/);
+
+  // A phone that comes back quickly gets the question that was waiting for it.
+  const late = client.callTool({ name: 'press', arguments: { button: 'home' } });
+  await sleep(1500);
+  const back = await phone(KEY, () => ({ text: 'here again' }));
+  assert.equal((await late).content[0].text, 'here again');
+  back.socket.close();
   await client.close();
 });
