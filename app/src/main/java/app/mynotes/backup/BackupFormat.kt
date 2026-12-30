@@ -30,14 +30,14 @@ data class Manifest(
 )
 
 @Serializable
-data class BackupFolder(val id: String, val parentId: String? = null, val name: String, val color: Int = 0, val pinned: Boolean = false, val aiHidden: Boolean = false, val rule: String? = null, val position: Double = 0.0, val createdAt: Long, val updatedAt: Long)
+data class BackupFolder(val id: String, val parentId: String? = null, val name: String, val color: Int = 0, val pinned: Boolean = false, val aiHidden: Boolean = false, val rule: String? = null, val position: Double = 0.0, val createdAt: Long, val updatedAt: Long, val icon: String = "")
 
 @Serializable
 data class BackupNote(
     val id: String, val folderId: String? = null, val title: String = "", val doc: String = "", val pinned: Boolean = false,
     val private: Boolean = false, val head: String? = null, val cipher: String? = null,
     val createdAt: Long, val updatedAt: Long, val deletedAt: Long? = null, val files: List<BackupFile> = emptyList(),
-    val archived: Boolean = false, val position: Double = 0.0, val paper: Int = 0,
+    val archived: Boolean = false, val position: Double = 0.0, val paper: Int = 0, val icon: String = "",
 )
 
 @Serializable

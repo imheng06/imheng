@@ -39,7 +39,8 @@ class NotesTest {
     }
 
     @Test fun trashRestoreAndPurgeAfter30Days() = test {
-        var t = 1_000_000_000_000L
+        // Starts today, because the app itself clears old trash by the real clock while this test runs.
+        var t = System.currentTimeMillis()
         val repo = NoteRepository(c.db, c.files, c.vault) { t }
         val a = repo.create("a", text("")); val b = repo.create("b", text(""))
         repo.trash(listOf(a.id)); t += 29 * NoteRepository.DAY; repo.trash(listOf(b.id))

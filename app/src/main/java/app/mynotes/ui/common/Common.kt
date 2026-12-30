@@ -99,11 +99,11 @@ fun BarButton(@DrawableRes id: Int, label: Int, enabled: Boolean = true, tint: C
 
 /** Frame of all secondary screens. */
 @Composable
-fun Page(title: String, back: () -> Unit, actions: @Composable () -> Unit = {}, fab: @Composable () -> Unit = {}, content: @Composable (PaddingValues) -> Unit) = Scaffold(
+fun Page(title: String, back: (() -> Unit)?, actions: @Composable () -> Unit = {}, fab: @Composable () -> Unit = {}, content: @Composable (PaddingValues) -> Unit) = Scaffold(
     topBar = {
         TopAppBar(
             title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge) },
-            navigationIcon = { BarButton(R.drawable.ic_back, R.string.back, onClick = back) },
+            navigationIcon = { if (back != null) BarButton(R.drawable.ic_back, R.string.back, onClick = back) },
             actions = { actions() },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer),
         )
@@ -117,7 +117,7 @@ fun Page(title: String, back: () -> Unit, actions: @Composable () -> Unit = {}, 
 
 /** A scrolling page whose content stays readable on wide screens. */
 @Composable
-fun ScrollPage(title: String, back: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Page(title, back) { p ->
+fun ScrollPage(title: String, back: (() -> Unit)?, actions: @Composable () -> Unit = {}, fab: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) = Page(title, back, actions, fab) { p ->
     // The space below the title bar scrolls, not the space behind it, so nothing focused can end up hidden there.
     val top = p.calculateTopPadding()
     Box(Modifier.fillMaxSize().padding(top = top).consumeWindowInsets(PaddingValues(top = top)).verticalScroll(rememberScrollState()).padding(bottom = p.calculateBottomPadding()), Alignment.TopCenter) {
@@ -195,10 +195,10 @@ fun FolderPicker(tree: FolderTree, title: String, selected: String?, exclude: Se
     text = {
         LazyColumn(Modifier.heightIn(max = 420.dp)) {
             item { RadioRow(stringResource(R.string.no_folder), selected == null) { pick(null); dismiss() } }
-            items(tree.flattened().filter { it.first.id !in exclude }, { it.first.id }) { (f, depth) ->
+            items(tree.flattened().filter { it.first.id !in exclude && it.first.rule == null }, { it.first.id }) { (f, depth) ->
                 Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).selectable(f.id == selected, role = Role.RadioButton) { pick(f.id); dismiss() }.heightIn(min = 48.dp).padding(start = (minOf(depth, 5) * 18).dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     RadioButton(f.id == selected, null)
-                    AppIcon(R.drawable.ic_folder, null, tint = folderColor(f.color))
+                    FolderIcon(f)
                     Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
                 }
             }

@@ -86,6 +86,8 @@ import app.mynotes.ui.common.BarButton
 import app.mynotes.ui.common.Body
 import app.mynotes.ui.common.ConfirmDialog
 import app.mynotes.ui.common.ExportKind
+import app.mynotes.ui.common.EmojiDialog
+import app.mynotes.ui.common.Sheet
 import app.mynotes.ui.common.FolderPicker
 import app.mynotes.ui.common.LocalSnackbar
 import app.mynotes.ui.common.Thumbnail
@@ -124,6 +126,7 @@ internal fun EditorDialogs(
             SheetRow(R.drawable.ic_print, R.string.print) { close(); scope.launch { try { app.exports.print(context, fields.title(), fields.doc(), files) } catch (e: java.io.IOException) { say(R.string.export_failed) } } }
         }
         is EditorDialog.Link -> LinkDialog(d, close, { url, label -> close(); body.link(url, label) }, { show(EditorDialog.PickNote) })
+        EditorDialog.Icon -> EmojiDialog(vm.meta?.icon.orEmpty(), close) { close(); vm.setIcon(it) }
         EditorDialog.PickNote -> NotePicker(vm, close) { id, title -> close(); body.insertNoteLink(id, title) }
         is EditorDialog.Remove -> ConfirmDialog(stringResource(R.string.remove_attachment), stringResource(R.string.remove_attachment_text, d.f.name), stringResource(R.string.delete), dismiss = close) { close(); d.done() }
         is EditorDialog.Rename -> TextDialog(R.string.rename, d.f.name, close) { close(); vm.rename(d.f.id, it) }
@@ -153,9 +156,6 @@ private fun RichEditText.resizeAll(small: Boolean) { objects().forEach { o -> va
 private fun RichEditText.updateGraph(f: EditorFields, v: android.view.View) { f.content.remove(v) }
 
 @Composable
-fun Sheet(close: () -> Unit, full: Boolean = false, content: @Composable ColumnScope.() -> Unit) = ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = full), containerColor = MaterialTheme.colorScheme.surface) { Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) { content() } }
-
-@Composable
 fun SheetRow(icon: Int, label: Int, danger: Boolean = false, value: String? = null, click: () -> Unit) = Row(Modifier.fillMaxWidth().clickable(onClick = click).heightIn(min = 52.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
     val c = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     AppIcon(icon, null, tint = c); Text(stringResource(label), Modifier.weight(1f), c, style = MaterialTheme.typography.bodyLarge)
@@ -176,6 +176,7 @@ private fun MenuSheet(vm: EditorViewModel, fields: EditorFields, private: Boolea
             quick(if (private) R.drawable.ic_unlock else R.drawable.ic_lock, if (private) R.string.unlock else R.string.lock, lock)
             quick(R.drawable.ic_share, R.string.share) { show(EditorDialog.Share) }
         }
+        SheetRow(R.drawable.ic_spark, if (vm.meta?.icon.isNullOrEmpty()) R.string.add_icon else R.string.change_icon) { show(EditorDialog.Icon) }
         SheetRow(R.drawable.ic_folder, R.string.move) { show(EditorDialog.Move) }
         SheetRow(R.drawable.ic_copy, R.string.duplicate, click = copy)
         if (hasFiles) SheetRow(R.drawable.ic_attach, R.string.attachments) { show(EditorDialog.Attachments) }

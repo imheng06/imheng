@@ -45,6 +45,8 @@ android {
             signingConfig = signingConfigs.findByName("release")
             ndk { abiFilters += "arm64-v8a" }
         }
+        // The release build for the emulator: the same optimised code, for its processor, next to the real app.
+        create("emulator") { initWith(getByName("release")); applicationIdSuffix = ".emulator"; signingConfig = signingConfigs.getByName("debug"); matchingFallbacks += "release"; ndk { abiFilters.clear(); abiFilters += "x86_64" } }
         debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-debug"; ndk { abiFilters += listOf("arm64-v8a", "x86_64") } }
     }
     compileOptions {
@@ -97,6 +99,9 @@ dependencies {
     implementation(libs.camera.view)
     implementation(libs.pdfbox)
     implementation(libs.compress)
+    implementation(libs.emoji.picker)
+    // The emoji picker brings Guava, whose version of ListenableFuture the camera code is then compiled against.
+    compileOnly("com.google.guava:guava:31.0.1-jre")
     // Fetched by tools/fetch-libs.sh, which checks its fingerprint.
     implementation(files("libs/sherpa-onnx.aar"))
 

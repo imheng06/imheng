@@ -15,6 +15,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionContext
 import androidx.compose.runtime.getValue
@@ -31,8 +32,8 @@ import app.mynotes.domain.Embed
 import app.mynotes.domain.RichDoc
 
 /** Title and body as native views in one scroll view, which keeps the cursor visible above the keyboard. */
-class EditorFields(context: Context, private val vm: EditorViewModel) : ScrollView(context), EditorSource {
-    private val face: Typeface = ResourcesCompat.getFont(context, R.font.note_font)!!
+class EditorFields(context: Context, private val vm: EditorViewModel, phoneFont: Boolean) : ScrollView(context), EditorSource {
+    private val face: Typeface = if (phoneFont) Typeface.DEFAULT else ResourcesCompat.getFont(context, R.font.note_font)!!
     private val d = resources.displayMetrics.density
     private var filling = false
     var files by mutableStateOf(emptyMap<String, AttachmentItem>())
@@ -42,6 +43,10 @@ class EditorFields(context: Context, private val vm: EditorViewModel) : ScrollVi
     var onGraphMenu: (View) -> Unit = {}
     /** The table that has the cursor, if any. */
     private val tables = ArrayList<TableView>(); private val graphs = ArrayList<GraphView>()
+
+    /** The emoji of this note. */
+    val icon = TextView(context).apply { textSize = 44f; setPadding((18 * d).toInt(), 0, (18 * d).toInt(), 0); visibility = View.GONE; includeFontPadding = false; contentDescription = context.getString(R.string.icon) }
+    fun showIcon(s: String) { icon.text = s; icon.visibility = if (s.isEmpty()) View.GONE else View.VISIBLE }
 
     val title = EditText(context).apply {
         background = null; setPadding((20 * d).toInt(), 0, (20 * d).toInt(), 0); typeface = Typeface.create(face, Typeface.BOLD); isFallbackLineSpacing = true
@@ -66,6 +71,7 @@ class EditorFields(context: Context, private val vm: EditorViewModel) : ScrollVi
         // On a tablet the text keeps a readable width.
         addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ -> val p = maxOf(0, ((r - l) - (760 * d).toInt()) / 2); if (column.paddingLeft != p) column.post { column.setPadding(p, (4 * d).toInt(), p, (48 * d).toInt()) } }
         column.setPadding(0, (4 * d).toInt(), 0, (48 * d).toInt())
+        column.addView(icon, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         column.addView(title, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         column.addView(header, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         column.addView(content, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))

@@ -74,6 +74,8 @@ import app.mynotes.ui.common.Page
 import app.mynotes.ui.common.longDate
 import app.mynotes.ui.settings.UnlockVaultPanel
 import app.mynotes.ui.theme.LocalDark
+import app.mynotes.ui.theme.LocalPhoneFont
+import androidx.compose.ui.res.pluralStringResource
 import app.mynotes.ui.theme.markColors
 import app.mynotes.ui.theme.page
 import app.mynotes.ui.theme.pin
@@ -81,7 +83,7 @@ import app.mynotes.ui.theme.textColors
 import kotlinx.coroutines.launch
 
 /** Where a note can lead to. */
-class EditorNav(val back: () -> Unit, val file: (String) -> Unit, val note: (String) -> Unit, val tag: (String) -> Unit, val camera: (String) -> Unit, val scan: (String) -> Unit, val textScan: (String) -> Unit, val markup: (String) -> Unit)
+class EditorNav(val back: () -> Unit, val file: (String) -> Unit, val note: (String) -> Unit, val page: (String) -> Unit, val tag: (String) -> Unit, val camera: (String) -> Unit, val scan: (String) -> Unit, val textScan: (String) -> Unit, val markup: (String) -> Unit)
 
 @Composable
 fun EditorScreen(vm: EditorViewModel, isNew: Boolean, nav: EditorNav, start: String? = null) {
@@ -101,7 +103,7 @@ fun EditorScreen(vm: EditorViewModel, isNew: Boolean, nav: EditorNav, start: Str
 }
 
 internal sealed interface EditorDialog {
-    data object Move : EditorDialog; data object Vault : EditorDialog; data object Menu : EditorDialog; data object Share : EditorDialog; data object Attachments : EditorDialog; data object PickNote : EditorDialog; data object Record : EditorDialog
+    data object Move : EditorDialog; data object Vault : EditorDialog; data object Menu : EditorDialog; data object Share : EditorDialog; data object Attachments : EditorDialog; data object PickNote : EditorDialog; data object Record : EditorDialog; data object Icon : EditorDialog
     data class Link(val text: String, val url: String) : EditorDialog
     data class Remove(val f: AttachmentItem, val done: () -> Unit) : EditorDialog
     data class Rename(val f: AttachmentItem) : EditorDialog
@@ -125,7 +127,7 @@ private fun Ready(vm: EditorViewModel, phase: EditorPhase.Ready, isNew: Boolean,
     val files by vm.attachments.collectAsStateWithLifecycle()
     val vault by vm.vaultState.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val fields = remember(vm) { EditorFields(context, vm) }
+    val fields = LocalPhoneFont.current.let { font -> remember(vm, font) { EditorFields(context, vm, font) } }
     var limit by remember { mutableIntStateOf(0) }
     val limitText = stringResource(R.string.too_long)
     LaunchedEffect(limit) { if (limit > 0) snackbar.showSnackbar(limitText) }
@@ -168,8 +170,9 @@ private fun Ready(vm: EditorViewModel, phase: EditorPhase.Ready, isNew: Boolean,
         onDispose { vm.detach(fields) }
     }
     LaunchedEffect(phase.version) { fields.fill(phase) }
-    LaunchedEffect(vm) { vm.inserts.collect { l -> fields.body.insert(RichDoc(blocks = l.map(Block::of))) } }
-    LaunchedEffect(vm) { vm.texts.collect { t -> fields.body.insert(RichDoc(blocks = t.lines().map { Block(runs = listOf(Run(it))) })) } }
+    LaunchedEffect(vm) { vm.inserts.collect { l -> fields.body.endIfUntouched(); fields.body.insert(RichDoc(blocks = l.map(Block::of))) } }
+    LaunchedEffect(vm) { vm.texts.collect { t -> fields.body.endIfUntouched(); fields.body.insert(RichDoc(blocks = t.lines().map { Block(runs = listOf(Run(it))) })) } }
+    LaunchedEffect(vm.meta?.icon, fields) { fields.showIcon(vm.meta?.icon.orEmpty()); fields.icon.setOnClickListener { dialog = EditorDialog.Icon } }
     LaunchedEffect(vm.meta?.paper, settings.paper) { fields.content.paper = vm.meta?.paper ?: if (isNew) settings.paper else 0 }
 
     LaunchedEffect(app) { app.recorder.failures.collect { snackbar.showSnackbar(res.getString(it.message)) } }
@@ -187,6 +190,7 @@ private fun Ready(vm: EditorViewModel, phase: EditorPhase.Ready, isNew: Boolean,
             Add.DIVIDER -> fields.body.insertDivider()
             Add.LINK -> dialog = EditorDialog.Link(fields.body.linkText(), status.link.orEmpty())
             Add.NOTE -> dialog = EditorDialog.PickNote
+            Add.PAGE -> { fields.keyboard(false); vm.newPage { id -> nav.page(id) } }
         }
     }
     LaunchedEffect(start) { when (start) { "audio" -> add(Add.AUDIO); "camera" -> add(Add.CAMERA); "scan" -> add(Add.SCAN); "drawing" -> add(Add.DRAWING); "checklist" -> { fields.body.toggleLine(BlockType.CHECK); fields.focusBody() } } }
@@ -216,9 +220,10 @@ private fun Ready(vm: EditorViewModel, phase: EditorPhase.Ready, isNew: Boolean,
     ) { pad ->
         val sp = with(LocalDensity.current) { 1.sp.toPx() }
         val parent = rememberCompositionContext()
-        val header by rememberUpdatedState<@Composable () -> Unit> { Header(vm, tree.pathName(vm.meta?.folderId)) { dialog = EditorDialog.Move } }
+        val header by rememberUpdatedState<@Composable () -> Unit> { Header(vm, tree.byId[vm.meta?.folderId]?.let { (it.icon + " " + it.name).trim() }.orEmpty(), status.characters) { dialog = EditorDialog.Move } }
         val card by rememberUpdatedState<@Composable (Embed, (Embed) -> Unit, () -> Unit) -> Unit> { e, update, remove ->
-            if (e.url != null) LinkCard(e, { openLink(e.url) }, remove)
+            if (e.url?.startsWith(NOTE_LINK) == true) PageRow(e, vm, { openLink(e.url) }, remove)
+            else if (e.url != null) LinkCard(e, { openLink(e.url) }, remove)
             else FileCard(e, fields.files[e.file]) { f, a -> fileAction(f, a, e, update, remove) }
         }
         val dark = LocalDark.current
@@ -239,21 +244,21 @@ internal fun RichEditText.insertNoteLink(id: String, title: String) = insert(Ric
 internal fun copyText(c: android.content.Context, s: String) = c.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("MyNotes", s))
 
 @Composable
-private fun Header(vm: EditorViewModel, folder: String, move: () -> Unit) = Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 6.dp)) {
+private fun Header(vm: EditorViewModel, folder: String, characters: Int, move: () -> Unit) = Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 6.dp)) {
     val small = MaterialTheme.typography.labelMedium
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         val s = vm.save
         val m = vm.meta
         Text(
-            when { s is SaveState.Failed -> stringResource(R.string.save_failed, stringResource(s.message)); s == SaveState.Pending -> stringResource(R.string.saving); m != null -> stringResource(R.string.edited_at, longDate(m.updatedAt)); else -> "" },
+            when { s is SaveState.Failed -> stringResource(R.string.save_failed, stringResource(s.message)); s == SaveState.Pending -> stringResource(R.string.saving); m != null -> longDate(m.updatedAt); else -> "" } + if (s is SaveState.Failed || characters == 0) "" else "  ·  " + pluralStringResource(R.plurals.n_characters, characters, characters),
             Modifier.weight(1f), if (s is SaveState.Failed) MaterialTheme.colorScheme.error else muted, style = small,
         )
         if (m?.archived == true) AppIcon(R.drawable.ic_archive, stringResource(R.string.archive), Modifier.size(16.dp), muted)
         if (m?.isPrivate == true) AppIcon(R.drawable.ic_lock, stringResource(R.string.locked_note), Modifier.size(16.dp), muted)
         Row(Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = move).heightIn(min = 40.dp).padding(horizontal = 8.dp).widthIn(max = 160.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             AppIcon(R.drawable.ic_folder, null, Modifier.size(16.dp), MaterialTheme.colorScheme.primary)
-            Text(folder.ifEmpty { stringResource(R.string.no_folder) }, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis, style = small)
+            Text(folder.ifEmpty { stringResource(R.string.uncategorized) }, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis, style = small)
         }
     }
     if (vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))

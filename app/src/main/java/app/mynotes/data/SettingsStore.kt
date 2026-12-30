@@ -43,6 +43,18 @@ data class AppSettings(
     val speech: String = "en",
     /** The keyboard opens right away in an existing note. */
     val openEditing: Boolean = false,
+    /** Notes in the list are divided by thin lines instead of standing on cards. */
+    val simpleList: Boolean = true,
+    /** Text appears in the font chosen in the phone's settings, not in the font of the app. */
+    val phoneFont: Boolean = true,
+    /** Pure black background in the dark theme. */
+    val black: Boolean = false,
+    /** Position in the list of theme colours. */
+    val accent: Int = 0,
+    /** Folders whose subfolders are shown in the folder list. */
+    val openFolders: Set<String> = emptySet(),
+    /** The note that takes new to-dos. */
+    val todoNote: String = "",
 )
 
 /** One Claude account that was allowed to connect. */
@@ -69,6 +81,7 @@ class SettingsStore(private val store: DataStore<Preferences>, private val box: 
         val signature = stringPreferencesKey("signature")
         val group = booleanPreferencesKey("group_date"); val sortChecked = booleanPreferencesKey("sort_checked"); val shrink = booleanPreferencesKey("shrink_photos")
         val savePhotos = booleanPreferencesKey("save_photos"); val paper = intPreferencesKey("paper"); val speech = stringPreferencesKey("speech"); val openEditing = booleanPreferencesKey("open_editing")
+        val simple = booleanPreferencesKey("simple_list"); val phoneFont = booleanPreferencesKey("phone_font"); val black = booleanPreferencesKey("black"); val accent = intPreferencesKey("accent"); val openFolders = stringPreferencesKey("open_folders"); val todoNote = stringPreferencesKey("todo_note")
         val ai = booleanPreferencesKey("ai_on"); val aiRead = booleanPreferencesKey("ai_read"); val aiWrite = booleanPreferencesKey("ai_write")
         val aiUrl = stringPreferencesKey("ai_url"); val aiKey = stringPreferencesKey("ai_key"); val aiGrants = stringPreferencesKey("ai_grants")
     }
@@ -80,6 +93,7 @@ class SettingsStore(private val store: DataStore<Preferences>, private val box: 
             pick(p[K.theme], ThemeMode.SYSTEM), (p[K.font] ?: 1f).coerceIn(MIN_FONT, MAX_FONT), pick(p[K.sort], SortOrder.EDITED), pick(p[K.view], ViewMode.LIST),
             p[K.lock] ?: false, p[K.lockAfter] ?: 30_000, strings(p[K.recent]), p[K.lastBackup] ?: 0,
             p[K.group] ?: true, p[K.sortChecked] ?: false, p[K.shrink] ?: true, p[K.savePhotos] ?: false, p[K.paper] ?: 0, p[K.speech] ?: "en", p[K.openEditing] ?: false,
+            p[K.simple] ?: true, p[K.phoneFont] ?: true, p[K.black] ?: false, p[K.accent] ?: 0, strings(p[K.openFolders]).toSet(), p[K.todoNote].orEmpty(),
         )
     }.distinctUntilChanged()
 
@@ -106,6 +120,12 @@ class SettingsStore(private val store: DataStore<Preferences>, private val box: 
     suspend fun setPaper(v: Int) { store.edit { it[K.paper] = v } }
     suspend fun setSpeech(v: String) { store.edit { it[K.speech] = v } }
     suspend fun setOpenEditing(v: Boolean) { store.edit { it[K.openEditing] = v } }
+    suspend fun setSimpleList(v: Boolean) { store.edit { it[K.simple] = v } }
+    suspend fun setPhoneFont(v: Boolean) { store.edit { it[K.phoneFont] = v } }
+    suspend fun setBlack(v: Boolean) { store.edit { it[K.black] = v } }
+    suspend fun setAccent(v: Int) { store.edit { it[K.accent] = v } }
+    suspend fun setTodoNote(id: String) { store.edit { it[K.todoNote] = id } }
+    suspend fun openFolder(id: String, open: Boolean) { store.edit { val l = strings(it[K.openFolders]); it[K.openFolders] = Json.encodeToString(ListSerializer(String.serializer()), if (open) (l - id) + id else l - id) } }
     suspend fun setAppLock(v: Boolean) { store.edit { it[K.lock] = v } }
     suspend fun setLockAfter(ms: Long) { store.edit { it[K.lockAfter] = ms } }
     suspend fun setLastBackup(at: Long) { store.edit { it[K.lastBackup] = at } }

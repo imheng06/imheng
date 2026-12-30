@@ -21,6 +21,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.emoji2.emojipicker.EmojiPickerView
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,14 +59,33 @@ import app.mynotes.data.db.FolderEntity
 import app.mynotes.ui.theme.FOLDER_COLORS
 import app.mynotes.ui.theme.folderColor
 
+/** The emoji of a folder or, without one, the folder symbol in its colour. */
+@Composable
+fun FolderIcon(icon: String, color: Int, smart: Boolean, modifier: Modifier = Modifier) = Box(modifier.size(26.dp), Alignment.Center) {
+    if (icon.isEmpty()) AppIcon(if (smart) R.drawable.ic_smart else R.drawable.ic_folder, null, tint = folderColor(color)) else Text(icon, maxLines = 1, softWrap = false, style = MaterialTheme.typography.titleMedium)
+}
+@Composable fun FolderIcon(f: FolderEntity, modifier: Modifier = Modifier) = FolderIcon(f.icon, f.color, f.rule != null, modifier)
+
+/** All emoji of the phone, with those used lately first. [pick] gets an empty text to remove the icon. */
+@Composable
+fun EmojiDialog(now: String, dismiss: () -> Unit, pick: (String) -> Unit) = Sheet(dismiss) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Text(stringResource(R.string.icon), style = MaterialTheme.typography.titleMedium)
+        if (now.isNotEmpty()) TextButton({ pick("") }) { Text(stringResource(R.string.remove_icon)) }
+    }
+    AndroidView({ c -> EmojiPickerView(c).apply { emojiGridColumns = 8; setOnEmojiPickedListener { pick(it.emoji) } } }, Modifier.fillMaxWidth().height(400.dp).padding(horizontal = 8.dp))
+}
+
 /** Creates a folder, or edits [folder]. */
 @Composable
-fun FolderDialog(folder: FolderEntity?, dismiss: () -> Unit, save: (name: String, color: Int) -> Unit) {
+fun FolderDialog(folder: FolderEntity?, dismiss: () -> Unit, save: (name: String, color: Int, icon: String) -> Unit) {
     var name by rememberSaveable { mutableStateOf(folder?.name.orEmpty()) }
     var color by rememberSaveable { mutableIntStateOf(folder?.color ?: 0) }
+    var icon by rememberSaveable { mutableStateOf(folder?.icon.orEmpty()) }; var picking by remember { mutableStateOf(false) }
+    if (picking) EmojiDialog(icon, { picking = false }) { icon = it; picking = false }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val done = { if (name.isNotBlank()) { save(name, color); dismiss() } }
+    val done = { if (name.isNotBlank()) { save(name, color, icon); dismiss() } }
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(stringResource(if (folder == null) R.string.new_folder else R.string.edit_folder)) },
@@ -68,6 +97,9 @@ fun FolderDialog(folder: FolderEntity?, dismiss: () -> Unit, save: (name: String
                     name, { name = it.take(FolderRepository.MAX_NAME) }, Modifier.fillMaxWidth().focusRequester(focus), label = { Text(stringResource(R.string.folder_name)) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions { done() },
                 )
+                Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { picking = true }.heightIn(min = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    FolderIcon(icon, color, false); Text(stringResource(if (icon.isEmpty()) R.string.add_icon else R.string.change_icon), style = MaterialTheme.typography.bodyLarge)
+                }
                 val label = stringResource(R.string.color)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     repeat(FOLDER_COLORS) { i ->
@@ -107,3 +139,7 @@ fun DeleteFolderDialog(folder: FolderEntity, tree: FolderTree, notes: Int, dismi
         },
     )
 }
+
+
+@Composable
+fun Sheet(close: () -> Unit, full: Boolean = false, content: @Composable ColumnScope.() -> Unit) = ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = full), containerColor = MaterialTheme.colorScheme.surface) { Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) { content() } }

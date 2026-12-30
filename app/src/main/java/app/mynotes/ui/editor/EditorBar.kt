@@ -29,6 +29,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,6 +58,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.mynotes.R
+import app.mynotes.ui.theme.LocalFill
 import app.mynotes.domain.Align
 import app.mynotes.domain.BlockType
 import app.mynotes.ui.common.AppIcon
@@ -62,7 +68,7 @@ import app.mynotes.ui.theme.markColors
 import app.mynotes.ui.theme.page
 import app.mynotes.ui.theme.textColors
 
-enum class Add { PHOTOS, CAMERA, SCAN, TEXT, AUDIO, DRAWING, FILE, TABLE, DIVIDER, LINK, NOTE }
+enum class Add { PHOTOS, CAMERA, SCAN, TEXT, AUDIO, DRAWING, FILE, TABLE, DIVIDER, LINK, NOTE, PAGE }
 
 @Composable
 private fun Toggle(icon: Int, label: Int, on: Boolean, enabled: Boolean = true, click: () -> Unit) {
@@ -74,15 +80,21 @@ private fun Toggle(icon: Int, label: Int, on: Boolean, enabled: Boolean = true, 
 }
 
 /** The bar below the text. It shows what fits the moment: things to add, or formatting for selected text. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun EditorBar(s: EditorStatus, e: RichEditText, add: (Add) -> Unit) = Surface(color = MaterialTheme.colorScheme.page) {
     var format by rememberSaveable { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
+    // The panel takes the place of the keyboard, so the text stays visible above it. The selection stays.
+    fun show(on: Boolean) { format = on; val m = e.context.getSystemService(android.view.inputmethod.InputMethodManager::class.java); if (on) m.hideSoftInputFromWindow(e.windowToken, 0) else if (e.isFocused) m.showSoftInput(e, 0) }
+    val keyboard = WindowInsets.isImeVisible; var was by remember { mutableStateOf(keyboard) }
+    // Tapping the text brings the keyboard back and closes the panel.
+    LaunchedEffect(keyboard) { if (keyboard && !was) format = false; was = keyboard }
     Column(Modifier.navigationBarsPadding()) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        AnimatedVisibility(format) { FormatPanel(s, e) { add(Add.LINK) } }
+        AnimatedVisibility(format) { FormatPanel(s, e, { show(false) }) { add(Add.LINK) } }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 3.dp), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
-            Toggle(R.drawable.ic_text, R.string.format, format) { format = !format }
+            Toggle(R.drawable.ic_text, R.string.format, format) { show(!format) }
             if (s.selecting && !format) {
                 Toggle(R.drawable.ic_bold, R.string.bold, Inline.BOLD in s.inline) { e.toggleInline(Inline.BOLD) }
                 Toggle(R.drawable.ic_italic, R.string.italic, Inline.ITALIC in s.inline) { e.toggleInline(Inline.ITALIC) }
@@ -102,7 +114,8 @@ fun EditorBar(s: EditorStatus, e: RichEditText, add: (Add) -> Unit) = Surface(co
                         @Composable fun row(icon: Int, label: Int, a: Add) = DropdownMenuItem({ Text(stringResource(label)) }, { more = false; add(a) }, leadingIcon = { AppIcon(icon, null) })
                         row(R.drawable.ic_image, R.string.attach_photos, Add.PHOTOS); row(R.drawable.ic_scan, R.string.scan_document, Add.SCAN); row(R.drawable.ic_textscan, R.string.scan_text, Add.TEXT)
                         row(R.drawable.ic_attach, R.string.attach_file, Add.FILE); HorizontalDivider()
-                        row(R.drawable.ic_link, R.string.link, Add.LINK); row(R.drawable.ic_note, R.string.link_note, Add.NOTE); row(R.drawable.ic_divider, R.string.divider, Add.DIVIDER)
+                        row(R.drawable.ic_note, R.string.new_page, Add.PAGE)
+                        row(R.drawable.ic_link, R.string.link, Add.LINK); row(R.drawable.ic_link, R.string.link_note, Add.NOTE); row(R.drawable.ic_divider, R.string.divider, Add.DIVIDER)
                     }
                 }
             }
@@ -111,7 +124,19 @@ fun EditorBar(s: EditorStatus, e: RichEditText, add: (Add) -> Unit) = Surface(co
 }
 
 @Composable
-private fun FormatPanel(s: EditorStatus, e: RichEditText, link: () -> Unit) = Column(Modifier.heightIn(max = 236.dp).verticalScroll(rememberScrollState()).padding(top = 8.dp), Arrangement.spacedBy(2.dp)) {
+private fun RowScope.Segments(n: Int, content: @Composable RowScope.() -> Unit) = Row(Modifier.weight(n.toFloat()).clip(MaterialTheme.shapes.medium), Arrangement.spacedBy(1.dp), content = content)
+
+@Composable
+private fun RowScope.Seg(icon: Int, label: Int, on: Boolean, enabled: Boolean = true, click: () -> Unit) {
+    val c = MaterialTheme.colorScheme; val name = stringResource(label)
+    Box(Modifier.weight(1f).height(46.dp).background(if (on) LocalFill.current.first else c.surfaceVariant).clickable(enabled, role = Role.Button, onClick = click).semantics { selected = on; contentDescription = name }, Alignment.Center) {
+        AppIcon(icon, null, tint = (if (on) LocalFill.current.second else c.onSurface).copy(alpha = if (enabled) 1f else 0.35f))
+    }
+}
+
+@Composable
+private fun FormatPanel(s: EditorStatus, e: RichEditText, close: () -> Unit, link: () -> Unit) = Column(Modifier.heightIn(max = 330.dp).verticalScroll(rememberScrollState()).padding(top = 6.dp, bottom = 8.dp), Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text(stringResource(R.string.format), style = MaterialTheme.typography.titleMedium); IconButton(close) { AppIcon(R.drawable.ic_close, stringResource(R.string.close)) } }
     val row = Modifier.fillMaxWidth()
     Row(row.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp), Arrangement.spacedBy(6.dp)) {
         @Composable fun style(t: BlockType, label: Int) {
@@ -121,27 +146,35 @@ private fun FormatPanel(s: EditorStatus, e: RichEditText, link: () -> Unit) = Co
                 Text(stringResource(label), color = if (on) c.onPrimaryContainer else c.onSurface, maxLines = 1, fontFamily = if (t == BlockType.MONO) FontFamily.Monospace else null, style = when (t) { BlockType.TITLE -> ty.titleLarge; BlockType.HEADING -> ty.titleMedium; BlockType.SUBHEADING -> ty.titleSmall; else -> ty.bodyMedium })
             }
         }
-        style(BlockType.TITLE, R.string.style_title); style(BlockType.HEADING, R.string.heading); style(BlockType.SUBHEADING, R.string.style_subheading); style(BlockType.PARAGRAPH, R.string.style_body); style(BlockType.MONO, R.string.style_mono); style(BlockType.QUOTE, R.string.style_quote)
+        style(BlockType.TITLE, R.string.style_title); style(BlockType.HEADING, R.string.heading); style(BlockType.SUBHEADING, R.string.style_subheading); style(BlockType.PARAGRAPH, R.string.style_body); style(BlockType.MONO, R.string.style_mono)
     }
-    Row(row.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), Arrangement.spacedBy(2.dp)) {
-        Toggle(R.drawable.ic_bold, R.string.bold, Inline.BOLD in s.inline) { e.toggleInline(Inline.BOLD) }
-        Toggle(R.drawable.ic_italic, R.string.italic, Inline.ITALIC in s.inline) { e.toggleInline(Inline.ITALIC) }
-        Toggle(R.drawable.ic_underline, R.string.underline, Inline.UNDERLINE in s.inline) { e.toggleInline(Inline.UNDERLINE) }
-        Toggle(R.drawable.ic_strike, R.string.strike, Inline.STRIKE in s.inline) { e.toggleInline(Inline.STRIKE) }
-        Toggle(R.drawable.ic_link, R.string.link, s.link != null, click = link)
-        Toggle(R.drawable.ic_align_left, R.string.align_start, s.align == Align.START) { e.align(Align.START) }
-        Toggle(R.drawable.ic_align_center, R.string.align_center, s.align == Align.CENTER) { e.align(Align.CENTER) }
-        Toggle(R.drawable.ic_align_right, R.string.align_end, s.align == Align.END) { e.align(Align.END) }
+    val line = row.padding(horizontal = 10.dp)
+    Row(line, Arrangement.spacedBy(8.dp)) {
+        Segments(4) {
+            Seg(R.drawable.ic_bold, R.string.bold, Inline.BOLD in s.inline) { e.toggleInline(Inline.BOLD) }
+            Seg(R.drawable.ic_italic, R.string.italic, Inline.ITALIC in s.inline) { e.toggleInline(Inline.ITALIC) }
+            Seg(R.drawable.ic_underline, R.string.underline, Inline.UNDERLINE in s.inline) { e.toggleInline(Inline.UNDERLINE) }
+            Seg(R.drawable.ic_strike, R.string.strike, Inline.STRIKE in s.inline) { e.toggleInline(Inline.STRIKE) }
+        }
+        Segments(2) { Seg(R.drawable.ic_marker, R.string.highlight, s.highlight > 0) { e.highlight(if (s.highlight > 0) 0 else 1) }; Seg(R.drawable.ic_link, R.string.link, s.link != null, click = link) }
     }
-    Row(row.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), Arrangement.spacedBy(2.dp)) {
-        Toggle(R.drawable.ic_bullets, R.string.bullets, s.type == BlockType.BULLET) { e.toggleLine(BlockType.BULLET) }
-        Toggle(R.drawable.ic_dash, R.string.dashes, s.type == BlockType.DASH) { e.toggleLine(BlockType.DASH) }
-        Toggle(R.drawable.ic_numbers, R.string.numbers, s.type == BlockType.NUMBERED) { e.toggleLine(BlockType.NUMBERED) }
-        Toggle(R.drawable.ic_outdent, R.string.outdent, false, s.indent > 0) { e.indent(-1) }
-        Toggle(R.drawable.ic_indent, R.string.indent, false) { e.indent(1) }
-        Toggle(R.drawable.ic_up, R.string.move_line_up, false) { e.moveLine(-1) }
-        Toggle(R.drawable.ic_down, R.string.move_line_down, false) { e.moveLine(1) }
-        Toggle(R.drawable.ic_close, R.string.clear_format, false) { e.clearFormat() }
+    Row(line, Arrangement.spacedBy(8.dp)) {
+        Segments(3) {
+            Seg(R.drawable.ic_bullets, R.string.bullets, s.type == BlockType.BULLET) { e.toggleLine(BlockType.BULLET) }
+            Seg(R.drawable.ic_dash, R.string.dashes, s.type == BlockType.DASH) { e.toggleLine(BlockType.DASH) }
+            Seg(R.drawable.ic_numbers, R.string.numbers, s.type == BlockType.NUMBERED) { e.toggleLine(BlockType.NUMBERED) }
+        }
+        Segments(2) { Seg(R.drawable.ic_outdent, R.string.outdent, false, s.indent > 0) { e.indent(-1) }; Seg(R.drawable.ic_indent, R.string.indent, false) { e.indent(1) } }
+        Segments(1) { Seg(R.drawable.ic_quote, R.string.style_quote, s.type == BlockType.QUOTE) { e.toggleLine(BlockType.QUOTE) } }
+    }
+    Row(line, Arrangement.spacedBy(8.dp)) {
+        Segments(3) {
+            Seg(R.drawable.ic_align_left, R.string.align_start, s.align == Align.START) { e.align(Align.START) }
+            Seg(R.drawable.ic_align_center, R.string.align_center, s.align == Align.CENTER) { e.align(Align.CENTER) }
+            Seg(R.drawable.ic_align_right, R.string.align_end, s.align == Align.END) { e.align(Align.END) }
+        }
+        Segments(2) { Seg(R.drawable.ic_up, R.string.move_line_up, false) { e.moveLine(-1) }; Seg(R.drawable.ic_down, R.string.move_line_down, false) { e.moveLine(1) } }
+        Segments(1) { Seg(R.drawable.ic_eraser, R.string.clear_format, false) { e.clearFormat() } }
     }
     val dark = LocalDark.current
     Row(row.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 2.dp), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {

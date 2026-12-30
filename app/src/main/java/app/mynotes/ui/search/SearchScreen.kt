@@ -43,6 +43,11 @@ import androidx.lifecycle.viewModelScope
 import app.mynotes.AppContainer
 import app.mynotes.R
 import app.mynotes.data.FolderTree
+import app.mynotes.data.NoteItem
+import app.mynotes.domain.FileKind
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FilterChip
 import app.mynotes.data.SearchResult
 import app.mynotes.data.db.FolderEntity
 import app.mynotes.domain.SearchText
@@ -61,21 +66,30 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class SearchUi(val query: String = "", val results: List<SearchResult> = emptyList(), val folders: List<FolderEntity> = emptyList(), val tree: FolderTree = FolderTree(emptyList()), val recent: List<String> = emptyList(), val titles: List<String> = emptyList(), val hiddenPrivate: Boolean = false)
+data class SearchUi(val query: String = "", val results: List<SearchResult> = emptyList(), val folders: List<FolderEntity> = emptyList(), val tree: FolderTree = FolderTree(emptyList()), val recent: List<String> = emptyList(), val titles: List<String> = emptyList(), val hiddenPrivate: Boolean = false, val filter: SearchFilter? = null)
+
+enum class SearchFilter(val label: Int, val fits: (NoteItem) -> Boolean) {
+    CHECKLIST(R.string.checklists, { it.checkTotal > 0 }), PHOTO(R.string.photos, { FileKind.IMAGE in it.kinds }), PDF(R.string.pdfs, { FileKind.PDF in it.kinds }), AUDIO(R.string.recordings, { FileKind.AUDIO in it.kinds }),
+    DRAWING(R.string.drawings, { FileKind.DRAWING in it.kinds }), VIDEO(R.string.videos, { FileKind.VIDEO in it.kinds }), TABLE(R.string.table, { it.hasTable }), TAGGED(R.string.tags, { it.tags.isNotEmpty() }), ARCHIVED(R.string.archive, { it.archived }),
+}
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class SearchViewModel(private val c: AppContainer, private val state: SavedStateHandle) : ViewModel() {
     val query = state.getStateFlow("q", "")
+    val filter = state.getStateFlow<String?>("f", null)
     fun set(q: String) { state["q"] = q }
+    fun set(f: SearchFilter?) { state["f"] = f?.name }
 
-    val ui = combine(query, c.notes.active, c.folders.tree, c.settings.settings, c.vault.state) { q, notes, tree, s, v ->
-        Triple(q, SearchUi(q, tree = tree, recent = s.recentSearches, titles = notes.filter { it.title.isNotBlank() && !it.locked }.take(5).map { it.title }), v == VaultState.LOCKED && notes.any { it.isPrivate })
+    private val asked = combine(query, filter) { q, f -> q to f?.let(SearchFilter::valueOf) }
+    val ui = combine(asked, c.notes.active, c.folders.tree, c.settings.settings, c.vault.state) { (q, f), notes, tree, s, v ->
+        val only = if (f != null && SearchText.terms(q).isEmpty()) notes.filter(f.fits).map { SearchResult(it, "") } else emptyList()
+        Triple(q, SearchUi(q, only, filter = f, tree = tree, recent = s.recentSearches, titles = notes.filter { it.title.isNotBlank() && !it.locked }.take(5).map { it.title }), v == VaultState.LOCKED && notes.any { it.isPrivate })
     }.mapLatest { (q, base, hidden) ->
         if (SearchText.terms(q).isEmpty()) return@mapLatest base
         // Wait for a pause in typing before searching.
         delay(120)
         val terms = SearchText.terms(q)
-        base.copy(results = c.notes.search(q, base.tree), folders = base.tree.folders.filter { f -> SearchText.normalize(f.name).let { n -> terms.all { it in n } } }.take(8), hiddenPrivate = hidden)
+        base.copy(results = c.notes.search(q, base.tree, limit = if (base.filter == null) 200 else 2000).filter { base.filter?.fits?.invoke(it.note) ?: true }, folders = if (base.filter != null) emptyList() else base.tree.folders.filter { f -> SearchText.normalize(f.name).let { n -> terms.all { it in n } } }.take(8), hiddenPrivate = hidden)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUi())
 
     fun remember() = c.scope.launch { c.settings.addRecentSearch(query.value) }
@@ -107,7 +121,8 @@ fun SearchScreen(vm: SearchViewModel, back: () -> Unit, openNote: (String) -> Un
         },
     ) { pad ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, pad.calculateTopPadding(), 16.dp, pad.calculateBottomPadding() + 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (q.isBlank()) {
+            item(key = "filters") { Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { SearchFilter.entries.forEach { f -> FilterChip(u.filter == f, { vm.set(if (u.filter == f) null else f) }, { Text(stringResource(f.label)) }) } } }
+            if (q.isBlank() && u.filter == null) {
                 if (u.recent.isNotEmpty()) {
                     item { Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { SectionTitle(stringResource(R.string.recent_searches)); TextButton({ vm.clearRecent() }) { Text(stringResource(R.string.clear)) } } }
                     items(u.recent, { "r$it" }) { Suggestion(R.drawable.ic_history, it) { vm.set(it) } }
@@ -119,7 +134,7 @@ fun SearchScreen(vm: SearchViewModel, back: () -> Unit, openNote: (String) -> Un
             } else if (u.query == q) {
                 items(u.folders, { "f${it.id}" }) { f -> Suggestion(R.drawable.ic_folder, u.tree.pathName(f.id), folderColor(f.color)) { vm.remember(); openFolder(f.id) } }
                 items(u.results, { it.note.id }) { r -> NoteCard(r.note, false, false, u.tree.byId[r.note.folderId], snippet = r.snippet.ifBlank { null }) { vm.remember(); openNote(r.note.id) } }
-                if (u.results.isEmpty() && u.folders.isEmpty()) item { EmptyState(R.drawable.ic_search, stringResource(R.string.no_results, q)) }
+                if (u.results.isEmpty() && u.folders.isEmpty()) item { EmptyState(R.drawable.ic_search, if (q.isBlank()) stringResource(R.string.nothing_here) else stringResource(R.string.no_results, q)) }
                 if (u.hiddenPrivate) item { Body(stringResource(R.string.search_locked), Modifier.padding(8.dp)) }
             }
         }

@@ -83,7 +83,7 @@ data class Embed(
     /** Shown small, as one line. */
     @SerialName("z") val small: Boolean = false,
 ) {
-    val text: String get() = when { table != null -> table.text; graph != null -> graph.joinToString("\n"); url != null -> listOf(name, url).filter { it.isNotBlank() }.joinToString(" "); else -> "" }
+    val text: String get() = when { table != null -> table.text; graph != null -> graph.joinToString("\n"); url != null -> listOf(name, url.takeUnless { it.startsWith("note:") }.orEmpty()).filter { it.isNotBlank() }.joinToString(" "); else -> "" }
 }
 
 /** One line of the note. A block never contains a line break. */

@@ -45,7 +45,7 @@ object Export {
                 BlockType.PARAGRAPH -> "<p$style>${body.ifEmpty { "&nbsp;" }}</p>"
                 BlockType.OBJECT -> b.embed!!.let { e -> when {
                     e.table != null -> e.table.rows.joinToString("", "<table>", "</table>") { r -> r.joinToString("", "<tr>", "</tr>") { "<td>${esc(it).replace("\n", "<br>")}</td>" } }
-                    e.graph != null -> graph(e.graph); e.url != null -> "<p><a href=\"${esc(e.url)}\">${esc(e.name.ifBlank { e.url })}</a></p>"; else -> file(e)
+                    e.graph != null -> graph(e.graph); e.url?.startsWith("note:") == true -> "<p>${esc(e.name)}</p>"; e.url != null -> "<p><a href=\"${esc(e.url)}\">${esc(e.name.ifBlank { e.url })}</a></p>"; else -> file(e)
                 } }
             }).append('\n')
         }

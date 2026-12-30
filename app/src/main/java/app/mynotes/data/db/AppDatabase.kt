@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.Flow
 
 private const val ROW = """
     SELECT n.id, n.folderId, n.title, n.preview, n.checkTotal, n.checkDone, n.pinned, n.isPrivate, n.cipherHead,
-      n.createdAt, n.updatedAt, n.deletedAt, n.tags, n.archived, n.viewedAt, n.position, n.hasTable,
+      n.createdAt, n.updatedAt, n.deletedAt, n.tags, n.archived, n.viewedAt, n.position, n.hasTable, n.icon,
       (SELECT GROUP_CONCAT(DISTINCT a.mime) FROM attachments a WHERE a.noteId = n.id AND a.parentId IS NULL) AS mimes,
       (SELECT COUNT(*) FROM attachments a WHERE a.noteId = n.id AND a.parentId IS NULL) AS attachmentCount,
       (SELECT a.id FROM attachments a WHERE a.noteId = n.id AND a.mime LIKE 'image/%' ORDER BY a.createdAt, a.id LIMIT 1) AS firstImageId
@@ -105,6 +105,7 @@ interface AttachmentDao {
     @Query("SELECT fileName FROM attachments WHERE sha256 = :sha AND size = :size AND isPrivate = 0 LIMIT 1") suspend fun sameContent(sha: String, size: Long): String?
     @Query("SELECT DISTINCT fileName FROM attachments WHERE fileName IN (:names)") suspend fun stillUsed(names: List<String>): List<String>
     @Query("SELECT mime, SUM(size) AS bytes, COUNT(*) AS count FROM (SELECT mime, size FROM attachments GROUP BY fileName) GROUP BY mime") suspend fun usage(): List<MimeUsage>
+    @Query("SELECT COALESCE(SUM(size), 0) FROM (SELECT size FROM attachments a JOIN notes n ON n.id = a.noteId GROUP BY fileName HAVING MIN(n.deletedAt IS NOT NULL) = 1)") suspend fun trashBytes(): Long
     @Query("UPDATE attachments SET text = :text, searchText = :search WHERE id = :id") suspend fun setText(id: String, text: String, search: String)
     @Query("SELECT fileName FROM attachments") suspend fun allFileNames(): List<String>
     @Insert suspend fun insert(a: AttachmentEntity)
@@ -160,8 +161,8 @@ abstract class AppDatabase : RoomDatabase() {
                 // Not "INSERT OR REPLACE": inside a trigger the outer statement's conflict rule would win, and Room uses ABORT.
                 "UPDATE sync_dirty SET n = n + 1 WHERE key = $key; INSERT INTO sync_dirty(key, n) SELECT $key, 1 WHERE NOT EXISTS (SELECT 1 FROM sync_dirty WHERE key = $key); END")
             for ((t, p, cols) in listOf(
-                Triple("folders", "f", "parentId, name, color, pinned, aiHidden, rule, position"),
-                Triple("notes", "n", "folderId, title, doc, cipher, pinned, isPrivate, deletedAt, archived, position, paper, updatedAt"),
+                Triple("folders", "f", "parentId, name, color, pinned, aiHidden, rule, position, icon"),
+                Triple("notes", "n", "folderId, title, doc, cipher, pinned, isPrivate, deletedAt, archived, position, paper, icon, updatedAt"),
                 Triple("attachments", "a", "noteId, name, mime, sha256, isPrivate, meta, ref, parentId, text, extra"),
             )) {
                 note("sync_${t}_i", "INSERT ON $t", "'$p:' || NEW.id")

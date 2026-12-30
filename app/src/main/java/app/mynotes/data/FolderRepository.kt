@@ -40,6 +40,15 @@ class FolderRepository(private val db: AppDatabase, private val now: () -> Long 
         true
     }
 
+    /** Swaps a folder with the one before or after it. All neighbours get fresh positions, because at first they are all equal. */
+    suspend fun shift(id: String, by: Int) = db.withTransaction {
+        val tree = currentTree(); val f = tree.byId[id] ?: return@withTransaction
+        val l = tree.childrenOf(f.parentId?.takeIf { it in tree.byId }).filter { it.pinned == f.pinned }.toMutableList(); val i = l.indexOfFirst { it.id == id }; val j = i + by
+        if (j !in l.indices) return@withTransaction
+        l[i] = l[j].also { l[j] = l[i] }
+        l.forEachIndexed { k, x -> if (x.position != k + 1.0) dao.update(x.copy(position = k + 1.0, updatedAt = now())) }
+    }
+
     suspend fun delete(id: String, how: FolderDeletion) = db.withTransaction {
         val tree = currentTree()
         val f = tree.byId[id] ?: return@withTransaction

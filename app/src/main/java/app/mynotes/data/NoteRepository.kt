@@ -20,6 +20,8 @@ import app.mynotes.domain.Tags
 import app.mynotes.security.DamagedDataException
 import app.mynotes.security.Vault
 import app.mynotes.security.VaultLockedException
+import app.mynotes.domain.BlockType
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -50,7 +52,7 @@ class NoteRepository(
         return NoteItem(
             r.id, r.folderId, head?.title ?: r.title, head?.preview ?: r.preview, r.checkTotal, r.checkDone, r.pinned,
             r.isPrivate, r.isPrivate && head == null, r.createdAt, r.updatedAt, r.deletedAt, r.attachmentCount, r.firstImageId,
-            Tags.split(r.tags), r.archived, r.viewedAt, r.position, r.hasTable, r.mimes?.split(',')?.mapTo(HashSet()) { FileKind.of(it) }.orEmpty(),
+            Tags.split(r.tags), r.archived, r.viewedAt, r.position, r.hasTable, r.mimes?.split(',')?.mapTo(HashSet()) { FileKind.of(it) }.orEmpty(), head?.icon ?: r.icon,
         )
     }
 
@@ -61,12 +63,13 @@ class NoteRepository(
     // --- Reading and writing content ---------------------------------------------------------------------
 
     /** Throws [VaultLockedException] for a private note while locked. */
+    suspend fun item(id: String): NoteItem? = active.first().firstOrNull { it.id == id }
     suspend fun load(id: String): NoteContent? = withContext(Dispatchers.IO) { dao.get(id)?.let(::content) }
 
     private fun content(n: NoteEntity): NoteContent {
         val body = if (n.isPrivate) json.decodeFromString(PrivateBody.serializer(), vault.decrypt(n.cipher!!).decodeToString())
-        else PrivateBody(n.title, RichDoc.fromJson(n.doc))
-        return NoteContent(n.id, n.folderId, body.title, body.doc, n.pinned, n.isPrivate, n.createdAt, n.updatedAt, n.deletedAt, n.rev, n.archived, n.viewedAt, n.position, n.paper)
+        else PrivateBody(n.title, RichDoc.fromJson(n.doc), n.icon)
+        return NoteContent(n.id, n.folderId, body.title, body.doc, n.pinned, n.isPrivate, n.createdAt, n.updatedAt, n.deletedAt, n.rev, n.archived, n.viewedAt, n.position, n.paper, body.icon)
     }
 
     private fun entity(c: NoteContent): NoteEntity {
@@ -77,13 +80,13 @@ class NoteRepository(
         val preview = preview(doc)
         return if (c.isPrivate) NoteEntity(
             c.id, c.folderId, "", "", "", "", "", "", 0, 0, c.pinned, true,
-            vault.encrypt(json.encodeToString(PrivateHead.serializer(), PrivateHead(title, preview)).encodeToByteArray()),
-            vault.encrypt(json.encodeToString(PrivateBody.serializer(), PrivateBody(title, doc)).encodeToByteArray()),
+            vault.encrypt(json.encodeToString(PrivateHead.serializer(), PrivateHead(title, preview, c.icon)).encodeToByteArray()),
+            vault.encrypt(json.encodeToString(PrivateBody.serializer(), PrivateBody(title, doc, c.icon)).encodeToByteArray()),
             c.createdAt, c.updatedAt, c.deletedAt, "", c.archived, c.viewedAt, c.position, false, c.paper, c.rev,
         ) else NoteEntity(
             c.id, c.folderId, title, doc.toJson(), text, SearchText.normalize(title), SearchText.normalize(text), preview,
             doc.checkTotal, doc.checkDone, c.pinned, false, null, null, c.createdAt, c.updatedAt, c.deletedAt,
-            Tags.join(Tags.of(title, doc)), c.archived, c.viewedAt, c.position, doc.blocks.any { it.embed?.table != null }, c.paper, c.rev,
+            Tags.join(Tags.of(title, doc)), c.archived, c.viewedAt, c.position, doc.blocks.any { it.embed?.table != null }, c.paper, c.rev, c.icon,
         )
     }
 
@@ -122,7 +125,8 @@ class NoteRepository(
     suspend fun edit(id: String, change: (NoteContent) -> NoteContent): NoteContent? = withContext(Dispatchers.IO) {
         db.withTransaction {
             val old = dao.get(id)?.let(::content) ?: return@withTransaction null
-            val new = change(old).copy(id = id, isPrivate = old.isPrivate, rev = old.rev + 1, updatedAt = now())
+            val changed = change(old); if (changed === old) return@withTransaction old
+            val new = changed.copy(id = id, isPrivate = old.isPrivate, rev = old.rev + 1, updatedAt = now())
             dao.update(entity(new))
             new
         }
@@ -143,6 +147,32 @@ class NoteRepository(
 
     suspend fun archive(ids: Collection<String>, on: Boolean) = each(ids) { dao.setArchived(it, on) }
     suspend fun viewed(id: String) = dao.setViewed(id, now())
+    /** The icon is not part of the text, so an editor that is open keeps its revision. */
+    suspend fun setIcon(id: String, icon: String) = withContext(Dispatchers.IO) { db.withTransaction { dao.get(id)?.let { dao.update(entity(content(it).copy(icon = icon.take(32), updatedAt = now()))) } } }
+
+    /** All checklists outside private notes, archive and trash. Only notes that changed are read again. */
+    fun todos(): Flow<List<TodoList>> {
+        val seen = HashMap<String, TodoList>()
+        return active.map { l ->
+            val out = l.filter { it.checkTotal > 0 && !it.isPrivate && !it.archived }.map { n ->
+                seen[n.id]?.takeIf { it.note.updatedAt == n.updatedAt && it.note.checkDone == n.checkDone }?.copy(note = n)
+                    ?: TodoList(n, load(n.id)?.doc?.blocks.orEmpty().mapIndexedNotNull { i, b -> if (b.type == BlockType.CHECK && b.text.isNotBlank()) Todo(i, b.text, b.checked, b.indent) else null })
+            }
+            seen.clear(); out.associateByTo(seen) { it.note.id }
+            out.filter { it.items.isNotEmpty() }
+        }.flowOn(Dispatchers.IO)
+    }
+
+    /** Ticks a line of a checklist. False if the note changed so that this line is not there any more. */
+    suspend fun tick(id: String, t: Todo, done: Boolean): Boolean {
+        var hit = false
+        edit(id) { c ->
+            val b = c.doc.blocks; val i = if (b.getOrNull(t.index)?.let { it.type == BlockType.CHECK && it.text == t.text } == true) t.index else b.indexOfFirst { it.type == BlockType.CHECK && it.text == t.text }
+            if (i < 0) c else { hit = true; c.copy(doc = c.doc.copy(blocks = b.mapIndexed { j, x -> if (j == i) x.copy(checked = done) else x })) }
+        }
+        return hit
+    }
+
     suspend fun setPaper(id: String, paper: Int) = dao.setPaper(id, paper)
 
     /** Puts a note between two others in the hand-made order; only this one note changes. */
@@ -373,7 +403,7 @@ class NoteRepository(
         args.add(limit)
         val hits = dao.searchIds(SimpleSQLiteQuery("SELECT id, ($score) AS score FROM notes WHERE deletedAt IS NULL AND isPrivate = 0 AND $where ORDER BY score DESC, updatedAt DESC LIMIT ?", args.toTypedArray()))
         val rows = hits.map { it.id }.chunked(500).flatMap { dao.rows(it) }.associateBy { it.id }
-        val open = hits.mapNotNull { h -> rows[h.id]?.let { SearchResult(toItem(it), SearchText.snippet(dao.plainText(h.id).orEmpty(), terms)) } }
+        val open = hits.mapNotNull { h -> rows[h.id]?.let { SearchResult(toItem(it), found(h.id, terms)) } }
 
         if (!includePrivate || !vault.isUnlocked) return@withContext open
         val secret = dao.privateIds().mapNotNull { id ->

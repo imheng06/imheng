@@ -22,6 +22,8 @@ data class FolderEntity(
     val position: Double = 0.0,
     val createdAt: Long,
     val updatedAt: Long,
+    /** An emoji shown instead of the folder symbol. */
+    val icon: String = "",
 )
 
 /**
@@ -58,6 +60,8 @@ class NoteEntity(
     val paper: Int = 0,
     /** Increases with every content change; used to detect edits made elsewhere. */
     val rev: Int,
+    /** An emoji shown before the title. Empty for private notes, where it is part of [cipherHead]. */
+    val icon: String = "",
 )
 
 @Entity(
@@ -144,6 +148,7 @@ class NoteRow(
     val hasTable: Boolean,
     /** File types in the note, separated by commas. */
     val mimes: String?,
+    val icon: String = "",
 )
 
 /** Something that changed on this phone and was not sent to the cloud yet. Filled by triggers. */

@@ -98,7 +98,7 @@ class ImportViewModel(private val c: AppContainer) : ViewModel() {
         }
     }
 
-    fun newFolder(name: String, color: Int) = viewModelScope.launch { folder = c.folders.create(name, null, color).id }
+    fun newFolder(name: String, color: Int, icon: String) = viewModelScope.launch { val f = c.folders.create(name, null, color).id; if (icon.isNotEmpty()) c.folders.update(f) { it.copy(icon = icon) }; folder = f }
 
     override fun onCleared() { (ui as? ImportUi.Ready)?.plan?.drafts?.forEach(c.importer::discard) }
 
@@ -169,6 +169,6 @@ private fun Confirm(vm: ImportViewModel, plan: ImportPlan) = Column(Modifier.pad
     Button(vm::commit, Modifier.fillMaxWidth()) { Text(if (duplicate) stringResource(R.string.import_anyway) else if (plan.drafts.size > 1) pluralStringResource(R.plurals.import_n, plan.drafts.size, plan.drafts.size) else stringResource(R.string.import_action)) }
     when (dialog) {
         "pick" -> FolderPicker(tree, stringResource(R.string.move), vm.folder, emptySet(), { if (dialog == "pick") dialog = null }, { dialog = "new" }) { vm.folder = it }
-        "new" -> FolderDialog(null, { dialog = null }) { n, col -> vm.newFolder(n, col) }
+        "new" -> FolderDialog(null, { dialog = null }) { n, col, i -> vm.newFolder(n, col, i) }
     }
 }

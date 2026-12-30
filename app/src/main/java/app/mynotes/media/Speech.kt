@@ -118,6 +118,8 @@ class Speech(private val app: Context, private val notes: NoteRepository, privat
         }
     }
 
+    /** Space taken by the downloaded model. */
+    fun modelBytes() = dir.listFiles()?.sumOf { it.length() } ?: 0L
     fun stopDownload() { loading?.cancel(); File(dir, "download").delete() }
     fun deleteModel() { if (workFlow.value == null) { dir.deleteRecursively(); modelFlow.value = Model.None } }
 

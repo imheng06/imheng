@@ -30,6 +30,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -115,6 +116,8 @@ class EditorViewModel(private val c: AppContainer, val noteId: String, private v
     /** Objects that belong at the cursor. */
     val inserts = insertChannel.receiveAsFlow()
     val noteItems = c.notes.active.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    /** Notes that this one can show as pages. */
+    val pages = c.notes.active.map { l -> l.associateBy { it.id } }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     val settings = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
     private suspend fun reload() {
@@ -230,6 +233,13 @@ class EditorViewModel(private val c: AppContainer, val noteId: String, private v
     fun archive(v: Boolean) = act { ensure(); c.notes.archive(listOf(noteId), v); meta = meta?.copy(archived = v); messageChannel.send(UiMessage(if (v) R.string.archived_done else R.string.unarchived_done)) }
     fun duplicate(done: (String) -> Unit) = act { ensure(); c.notes.duplicate(noteId)?.let(done) }
     fun setPinned(v: Boolean) = act { ensure(); c.notes.setPinned(listOf(noteId), v); meta = meta?.copy(pinned = v) }
+    fun setIcon(icon: String) = act { ensure(); writing.withLock { c.notes.setIcon(noteId, icon) }; meta = meta?.copy(icon = icon) }
+    /** A new note that is reached from this one. It keeps the folder and the protection of this note. */
+    fun newPage(open: (String) -> Unit) = act {
+        ensure()
+        val n = c.notes.create("", RichDoc.EMPTY, meta?.folderId, isPrivate = meta?.isPrivate == true)
+        insertChannel.send(listOf(Embed(url = NOTE_LINK + n.id))); open(n.id)
+    }
     fun move(folder: String?) = act { ensure(); c.notes.move(listOf(noteId), folder); meta = meta?.copy(folderId = folder) }
 
     fun setPrivate(v: Boolean) = act {

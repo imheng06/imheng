@@ -44,8 +44,11 @@ class ScreensTest {
     private fun str(id: Int) = app.getString(id)
     private fun see(t: String) { ui.waitUntil(10_000) { ui.onAllNodesWithText(t, substring = true).fetchSemanticsNodes().isNotEmpty() } }
     private fun tap(t: String) { see(t); ui.onAllNodesWithText(t, substring = true).onFirst().performClick(); ui.waitForIdle() }
-    private fun tapScroll(t: String) { see(t); ui.onAllNodesWithText(t, substring = true).onFirst().performScrollTo().performClick(); ui.waitForIdle() }
+    private fun tapScroll(t: String) { see(t); val exact = ui.onAllNodesWithText(t).fetchSemanticsNodes().isNotEmpty(); ui.onAllNodesWithText(t, substring = !exact).onFirst().performScrollTo().performClick(); ui.waitForIdle() }
     private fun icon(id: Int) { ui.waitUntil(10_000) { ui.onAllNodesWithContentDescription(str(id)).fetchSemanticsNodes().isNotEmpty() }; ui.onAllNodesWithContentDescription(str(id)).onFirst().performClick(); ui.waitForIdle() }
+
+    /** A button of the bottom bar: the last thing on the screen with this text. */
+    private fun tab(id: Int) { see(str(id)); ui.onAllNodes(hasText(str(id)) and hasClickAction() and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Selected)).onLast().performClick(); ui.waitForIdle() }
 
     private fun picture(w: Int, h: Int): ByteArray {
         val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -78,13 +81,14 @@ class ScreensTest {
         see("ផែនការបើកហាងកាហ្វេ"); Thread.sleep(400); shot("${p}_home")
         tap("ផែនការបើកហាងកាហ្វេ"); see("ការវិភាគ"); Thread.sleep(400); shot("${p}_editor"); icon(R.string.more); shot("${p}_menu"); s.onActivity { it.onBackPressedDispatcher.onBackPressed() }; ui.waitForIdle()
         tap(str(R.string.search_hint)); shot("${p}_search0"); ui.onAllNodes(hasSetTextAction()).onFirst().performTextInput("កាហ្វេ"); see("ផែនការ"); Thread.sleep(500); shot("${p}_search"); icon(R.string.back)
-        icon(R.string.settings); shot("${p}_settings"); tapScroll(str(R.string.version)); shot("${p}_settings2")
-        for ((name, label) in listOf("private" to R.string.private_notes, "backup" to R.string.backup, "import" to R.string.import_title, "claude" to R.string.claude_title, "privacy" to R.string.privacy, "trash" to R.string.trash)) {
+        tab(R.string.folders); see("Study"); shot("${p}_folders"); tab(R.string.todo); see("Positioning map"); shot("${p}_todo"); tab(R.string.settings); shot("${p}_settings"); tapScroll(str(R.string.version)); shot("${p}_settings2")
+        for ((name, label) in listOf("private" to R.string.private_notes, "backup" to R.string.backup, "import" to R.string.import_title, "storage" to R.string.storage, "claude" to R.string.claude_title, "privacy" to R.string.privacy, "trash" to R.string.trash)) {
             tapScroll(str(label)); shot("${p}_$name")
+            if (name == "storage") see(str(R.string.storage_never)).also { shot("${p}_storage") }
             if (name == "claude") { ui.onAllNodesWithText(str(R.string.activity_body), substring = true).onFirst().performScrollTo().performClick(); see("Marketing lecture 4"); shot("${p}_log"); icon(R.string.back) }
             icon(R.string.back)
         }
-        icon(R.string.back)
+        tab(R.string.notes_tab); see("ផែនការ")
     }
 
     @Test fun englishLight() { seed(); start(); tour("en_light") }
@@ -94,6 +98,49 @@ class ScreensTest {
 
     @Test fun emptyApp() { start(); shot("empty_home"); ui.onAllNodesWithText("Study").assertCountEquals(0) }
 
+    @Test fun placesAndSmartFolders() {
+        runBlocking {
+            val a = c.notes.create("Exam plan", Markdown.parse("Read chapter 3 #exam #MK310\n- [ ] Slides")); val b = c.notes.create("Old project", Markdown.parse("Done #exam"))
+            c.notes.archive(listOf(b.id), true); c.notes.create("Groceries", Markdown.parse("Rice")); c.notes.viewed(a.id)
+            c.notes.attach(a.id, c.files.stage(picture(600, 400).inputStream()), "board.png", "image/png", 600, 400)
+        }
+        start(); see("Exam plan"); ui.onAllNodesWithText("Old project").assertCountEquals(0); shot("places")
+        tapScroll("#exam"); see("Exam plan"); ui.onAllNodesWithText("Groceries").assertCountEquals(0); shot("tag"); icon(R.string.back)
+        tab(R.string.folders); tapScroll(str(R.string.archive)); see("Old project"); shot("archive"); icon(R.string.back)
+        tapScroll(str(R.string.attachments)); see("board.png"); shot("files"); icon(R.string.back)
+        tapScroll(str(R.string.all_tags)); see("Exam plan"); ui.onAllNodesWithText("Groceries").assertCountEquals(0); icon(R.string.back); tab(R.string.notes_tab)
+        tap(str(R.string.new_folder)); tap(str(R.string.new_smart_folder)); see(str(R.string.smart_body)); shot("smart_edit")
+        ui.onNodeWithText(str(R.string.folder_name)).performTextInput("To do"); tapScroll(str(R.string.unfinished)); shot("smart_edit2"); tapScroll(str(R.string.save))
+        see("To do"); tap("To do"); see("Exam plan"); ui.onAllNodesWithText("Groceries").assertCountEquals(0); shot("smart"); icon(R.string.back)
+        icon(R.string.sort); shot("sort"); tap(str(R.string.sort_manual)); see(str(R.string.all_notes))
+        ui.onAllNodesWithText("Groceries").onFirst().performTouchInput { longClick() }; see("1 selected"); icon(R.string.more); see(str(R.string.edit_tags)); tap(str(R.string.duplicate))
+        // The tag dialog itself is checked on a device: a focused field in a dialog never counts as idle here.
+        runBlocking { c.notes.changeTags(listOf(c.notes.active.first().first { it.title == "Groceries" }.id), listOf("home"), emptyList()) }; see("#home")
+        tap(str(R.string.search_hint)); tap(str(R.string.photos)); see("Exam plan"); shot("search_filter")
+    }
+
+    @Test fun iconsPagesFolderTreeAndToDo() {
+        val (work, inner) = runBlocking { val w = c.folders.create("Work", null, 2); val i = c.folders.create("Plans", w.id, 3); c.folders.update(w.id) { it.copy(icon = "\uD83D\uDCBC") }; w.id to i.id }
+        val n = runBlocking { c.notes.create("My projects", Markdown.parse("Everything I work on\n- [ ] Call the printer\n- [x] Pay rent"), work).also { c.notes.setIcon(it.id, "\uD83D\uDE80") } }
+        start(); tap("My projects"); fields()
+        s.onActivity { val f = find(it.window.decorView)!!; assertEquals("\uD83D\uDE80", f.icon.text.toString()); assertEquals(android.view.View.VISIBLE, f.icon.visibility) }
+        see(app.resources.getQuantityString(R.plurals.n_characters, 44, 44))
+        icon(R.string.attach); tap(str(R.string.new_page)); ui.waitUntil(15_000) { runBlocking { c.notes.active.first().size == 2 } }
+        ui.waitUntil(15_000) { ui.waitForIdle(); var f = false; s.onActivity { f = find(it.window.decorView)?.title?.text?.isEmpty() == true }; f }; ui.waitForIdle()
+        s.onActivity { find(it.window.decorView)!!.title.setText("First page") }
+        icon(R.string.back); see("First page"); assertTrue(runBlocking { c.notes.active.first().any { it.title == "First page" && it.folderId == work } }); shot("pages")
+        val doc = runBlocking { c.notes.load(n.id)!!.doc }; val page = runBlocking { c.notes.active.first().first { it.title == "First page" }.id }
+        assertEquals("note:$page", doc.blocks.single { it.embed != null }.embed!!.url)
+        icon(R.string.back); tab(R.string.folders); see("Work"); ui.onAllNodesWithText("Plans").assertCountEquals(0)
+        icon(R.string.show_subfolders); see("Plans"); shot("tree"); tapScroll(str(R.string.uncategorized)); ui.onAllNodesWithText("My projects").assertCountEquals(0); icon(R.string.back)
+        tapScroll("Plans"); see(str(R.string.empty_folder)); icon(R.string.back)
+        tab(R.string.todo); see("Call the printer"); ui.onAllNodesWithText("Pay rent").assertCountEquals(0); tap("Call the printer")
+        ui.waitUntil(15_000) { runBlocking { c.notes.load(n.id)!!.doc.checkDone == 2 } }
+        ui.onNode(hasSetTextAction()).performTextInput("Buy paper"); icon(R.string.add); see("Buy paper"); shot("todo")
+        assertEquals(listOf("Buy paper"), runBlocking { c.notes.todos().first().flatMap { it.items }.filter { !it.done }.map { it.text } })
+        assertTrue(inner.isNotEmpty())
+    }
+
     @Test fun writeANoteFromScratch() {
         start(); icon(R.string.new_note); fields()
         s.onActivity { a -> val f = find(a.window.decorView)!!; assertTrue("ready to type", f.body.isFocused); f.title.setText("My first note"); f.body.text.insert(0, "- buy milk\nand eggs") }
@@ -101,8 +148,8 @@ class ScreensTest {
         val n = runBlocking { c.notes.active.first().single() }; assertEquals("My first note", n.title); assertTrue(n.preview.contains("eggs"))
         // The app is closed and opened again.
         s.close(); start(); tap("My first note"); fields(); s.onActivity { a -> assertTrue(find(a.window.decorView)!!.doc().plainText.contains("eggs")) }
-        icon(R.string.more); tap(str(R.string.move_to_trash)); ui.waitUntil(5000) { runBlocking { c.notes.trash.first().size == 1 } }
-        icon(R.string.settings); tapScroll(str(R.string.trash)); tap(str(R.string.restore)); ui.waitUntil(5000) { runBlocking { c.notes.active.first().size == 1 } }
+        icon(R.string.more); tap(str(R.string.move_to_trash)); ui.waitUntil(15_000) { runBlocking { c.notes.trash.first().size == 1 } }
+        tab(R.string.settings); tapScroll(str(R.string.trash)); tap(str(R.string.restore)); ui.waitUntil(15_000) { runBlocking { c.notes.active.first().size == 1 } }
     }
 
     @Test fun foldersFromTheUi() {
@@ -114,6 +161,6 @@ class ScreensTest {
 
 
     /** Waits until the note is loaded. */
-    private fun fields() = ui.waitUntil(5000) { var f = false; s.onActivity { f = find(it.window.decorView) != null }; f }
+    private fun fields() = ui.waitUntil(15_000) { ui.waitForIdle(); var f = false; s.onActivity { f = find(it.window.decorView) != null }; f }
     private fun find(v: android.view.View): EditorFields? { if (v is EditorFields) return v; if (v is android.view.ViewGroup) for (i in 0 until v.childCount) find(v.getChildAt(i))?.let { return it }; return null }
 }

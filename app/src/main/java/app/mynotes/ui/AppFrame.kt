@@ -54,7 +54,7 @@ fun AppFrame(content: @Composable () -> Unit) {
         WindowCompat.getInsetsController(activity.window, activity.window.decorView).run { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
         if (secret) activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
-    MyNotesTheme(s.theme, s.fontScale) {
+    MyNotesTheme(s.theme, s.fontScale, s.phoneFont, s.black, s.accent) {
         CompositionLocalProvider(LocalSnackbar provides remember { SnackbarHostState() }) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 when (locked) { null -> {}; true -> LockScreen(); false -> content() }

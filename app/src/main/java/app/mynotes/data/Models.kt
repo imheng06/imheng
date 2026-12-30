@@ -28,6 +28,7 @@ data class NoteItem(
     val position: Double = 0.0,
     override val hasTable: Boolean = false,
     override val kinds: Set<FileKind> = emptySet(),
+    val icon: String = "",
 ) : NoteFacts
 
 data class NoteContent(
@@ -45,6 +46,7 @@ data class NoteContent(
     val viewedAt: Long = 0,
     val position: Double = 0.0,
     val paper: Int = 0,
+    val icon: String = "",
 )
 
 data class AttachmentItem(
@@ -61,12 +63,16 @@ data class AttachmentItem(
 /** [conflictCopyId] is set when somebody else changed the note; their version was kept under that id. */
 data class SaveResult(val rev: Int, val updatedAt: Long, val conflictCopyId: String? = null)
 
-@Serializable internal data class PrivateHead(val title: String, val preview: String)
-@Serializable internal data class PrivateBody(val title: String, val doc: RichDoc)
+@Serializable internal data class PrivateHead(val title: String, val preview: String, val icon: String = "")
+@Serializable internal data class PrivateBody(val title: String, val doc: RichDoc, val icon: String = "")
 @Serializable internal data class PrivateFileMeta(val name: String, val sha256: String, val text: String = "", val extra: String = "")
 
 enum class SortOrder { EDITED, CREATED, TITLE, MANUAL }
 enum class ViewMode { LIST, GRID }
+
+/** The checklist of one note, for the to-do screen. [Todo.index] is the line in the note. */
+data class Todo(val index: Int, val text: String, val done: Boolean, val indent: Int)
+data class TodoList(val note: NoteItem, val items: List<Todo>)
 
 /** Read-only view of the folder hierarchy. Tolerates damaged data such as loops or missing parents. */
 class FolderTree(val folders: List<FolderEntity>) {

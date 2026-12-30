@@ -48,6 +48,7 @@ enum class Inline { BOLD, ITALIC, UNDERLINE, STRIKE }
 data class EditorStatus(
     val type: BlockType = BlockType.PARAGRAPH, val inline: Set<Inline> = emptySet(), val canUndo: Boolean = false, val canRedo: Boolean = false,
     val highlight: Int = 0, val color: Int = 0, val align: Align = Align.START, val indent: Int = 0, val link: String? = null, val selecting: Boolean = false,
+    /** Characters in the text, without the objects. */ val characters: Int = 0,
 )
 
 /** Something in the text that was tapped. */
@@ -677,6 +678,10 @@ class RichEditText(context: Context) : EditText(context) {
     }
 
     /** Puts an object on its own line at the cursor. */
+    private var touched = false
+    override fun onFocusChanged(on: Boolean, direction: Int, from: android.graphics.Rect?) { super.onFocusChanged(on, direction, from); if (on) touched = true }
+    /** Without a cursor chosen by the user, new things go below the text and not above it. */
+    fun endIfUntouched() { if (!touched && !isFocused) setSelection(length()) }
     fun insertObject(e: Embed) = insert(RichDoc(blocks = listOf(Block.of(e))))
     fun insertDivider() = insert(RichDoc(blocks = listOf(Block(BlockType.DIVIDER))))
 
@@ -974,9 +979,11 @@ class RichEditText(context: Context) : EditText(context) {
     private fun report() {
         val t = text ?: return
         val s = lineStart(t, minOf(selectionStart, selectionEnd).coerceIn(0, t.length)); val k = lineSpan(t, s, lineEnd(t, s))?.k ?: PLAIN; val r = pending ?: current()
-        val n = EditorStatus(k.type, Inline.entries.filterTo(HashSet()) { r.has(it) }, undo.isNotEmpty(), redo.isNotEmpty(), r.highlight, r.color, k.align, k.indent, r.link, selectionStart != selectionEnd)
+        val n = EditorStatus(k.type, Inline.entries.filterTo(HashSet()) { r.has(it) }, undo.isNotEmpty(), redo.isNotEmpty(), r.highlight, r.color, k.align, k.indent, r.link, selectionStart != selectionEnd, characters(t))
         if (n != status) { status = n; onStatus(n) }
     }
+
+    private fun characters(t: CharSequence): Int { var n = 0; for (i in 0 until t.length) { val c = t[i]; if (c != OBJ && c != '\n' && !c.isLowSurrogate()) n++ }; return n }
 
     private companion object {
         const val LINE = Spanned.SPAN_INCLUSIVE_INCLUSIVE

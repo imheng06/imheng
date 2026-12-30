@@ -48,6 +48,7 @@ camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = 
 camera-video = { module = "androidx.camera:camera-video", version.ref = "camera" }
 camera-view = { module = "androidx.camera:camera-view", version.ref = "camera" }
 pdfbox = { module = "com.tom-roush:pdfbox-android", version = "2.0.27.0" }
+emoji-picker = { module = "androidx.emoji2:emoji2-emojipicker", version = "1.5.0" }
 compress = { module = "org.apache.commons:commons-compress", version = "1.28.0" }
 
 [plugins]

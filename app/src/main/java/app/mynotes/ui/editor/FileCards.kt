@@ -181,3 +181,17 @@ fun LinkCard(e: Embed, open: () -> Unit, remove: () -> Unit) = Box(Modifier.padd
     }
     DropdownMenu(menu, { menu = false }) { DropdownMenuItem({ Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }, { menu = false; remove() }) }
 }
+
+/** A page inside this note: its icon and its present title. Taking the row away does not delete the page. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun PageRow(e: Embed, vm: EditorViewModel, open: () -> Unit, remove: () -> Unit) = Box {
+    val notes by vm.pages.collectAsStateWithLifecycle(); val n = notes[e.url.orEmpty().removePrefix(NOTE_LINK)]; val c = MaterialTheme.colorScheme
+    var menu by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).combinedClickable(onLongClick = { menu = true }, onClick = open).heightIn(min = 44.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        if (n?.icon.isNullOrEmpty()) AppIcon(if (n?.locked == true) R.drawable.ic_lock else R.drawable.ic_note, null, Modifier.size(22.dp), c.onSurfaceVariant) else Text(n!!.icon, style = MaterialTheme.typography.titleMedium)
+        Text(when { n == null -> e.name.ifBlank { stringResource(R.string.page_gone) }; n.locked -> stringResource(R.string.locked_note); else -> n.title.ifBlank { n.preview.lineSequence().first().ifBlank { stringResource(R.string.untitled) } } },
+            Modifier.weight(1f), if (n == null) c.onSurfaceVariant else c.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, textDecoration = if (n == null) null else androidx.compose.ui.text.style.TextDecoration.Underline, style = MaterialTheme.typography.titleMedium)
+    }
+    DropdownMenu(menu, { menu = false }) { DropdownMenuItem({ Text(stringResource(R.string.remove_from_note)) }, { menu = false; remove() }) }
+}

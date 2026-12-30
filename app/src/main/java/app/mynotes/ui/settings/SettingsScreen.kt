@@ -11,12 +11,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Arrangement
+import app.mynotes.ui.editor.Dot
+import app.mynotes.ui.theme.Accents
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -51,14 +53,11 @@ import app.mynotes.ui.common.SectionTitle
 import app.mynotes.ui.common.SettingRow
 import app.mynotes.ui.common.SwitchRow
 import app.mynotes.ui.common.activity
-import app.mynotes.ui.common.fileSize
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 @Composable
-fun SettingsScreen(back: () -> Unit, go: (String) -> Unit) {
+fun SettingsScreen(back: (() -> Unit)?, go: (String) -> Unit) {
     val context = LocalContext.current
     val c = context.container
     val s by c.settings.settings.collectAsStateWithLifecycle(AppSettings())
@@ -75,7 +74,9 @@ fun SettingsScreen(back: () -> Unit, go: (String) -> Unit) {
     val themes = listOf(ThemeMode.SYSTEM to stringResource(R.string.theme_system), ThemeMode.LIGHT to stringResource(R.string.theme_light), ThemeMode.DARK to stringResource(R.string.theme_dark))
     // Every language is shown in its own script, so it can be found again after a wrong choice.
     val languages = listOf("" to stringResource(R.string.language_system), "en" to "English", "km" to "ខ្មែរ")
-    val sorts = listOf(SortOrder.EDITED to stringResource(R.string.sort_edited), SortOrder.CREATED to stringResource(R.string.sort_created), SortOrder.TITLE to stringResource(R.string.sort_title))
+    val sorts = listOf(SortOrder.EDITED to stringResource(R.string.sort_edited), SortOrder.CREATED to stringResource(R.string.sort_created), SortOrder.TITLE to stringResource(R.string.sort_title), SortOrder.MANUAL to stringResource(R.string.sort_manual))
+    val papers = listOf(0 to stringResource(R.string.paper_plain), 1 to stringResource(R.string.paper_lines), 2 to stringResource(R.string.paper_grid))
+    val speech = listOf("en" to "English", "km" to "ខ្មែរ")
     val views = listOf(ViewMode.LIST to stringResource(R.string.list), ViewMode.GRID to stringResource(R.string.grid))
     val delays = listOf(0L to stringResource(R.string.lock_now), 30_000L to stringResource(R.string.lock_30s), 60_000L to stringResource(R.string.lock_1m), 300_000L to stringResource(R.string.lock_5m))
 
@@ -83,14 +84,27 @@ fun SettingsScreen(back: () -> Unit, go: (String) -> Unit) {
         SectionTitle(stringResource(R.string.appearance))
         Group {
             SettingRow(stringResource(R.string.theme), R.drawable.ic_theme, themes.first { it.first == s.theme }.second) { dialog = "theme" }
+            Colors(s.accent) { scope.launch { c.settings.setAccent(it) } }
+            SwitchRow(stringResource(R.string.black_theme), s.black, null, stringResource(R.string.black_theme_body), enabled = s.theme != ThemeMode.LIGHT) { scope.launch { c.settings.setBlack(it) } }
             SettingRow(stringResource(R.string.language), R.drawable.ic_globe, languages.firstOrNull { it.first == language }?.second ?: language) { dialog = "language" }
             SettingRow(stringResource(R.string.font_size), R.drawable.ic_text, "${(s.fontScale * 100).roundToInt()}%") { dialog = "font" }
+            SwitchRow(stringResource(R.string.phone_font), s.phoneFont, null, stringResource(R.string.phone_font_body)) { scope.launch { c.settings.setPhoneFont(it) } }
         }
         SectionTitle(stringResource(R.string.notes_section))
         Group {
             SettingRow(stringResource(R.string.default_sort), R.drawable.ic_sort, sorts.first { it.first == s.sort }.second) { dialog = "sort" }
             SettingRow(stringResource(R.string.default_view), R.drawable.ic_grid, views.first { it.first == s.view }.second) { dialog = "view" }
-            SettingRow(stringResource(R.string.trash), R.drawable.ic_trash) { go("trash") }
+            SwitchRow(stringResource(R.string.simple_list), s.simpleList, null, stringResource(R.string.simple_list_body), enabled = s.view == ViewMode.LIST) { scope.launch { c.settings.setSimpleList(it) } }
+            SwitchRow(stringResource(R.string.group_by_date), s.groupByDate, null, enabled = s.sort == SortOrder.EDITED || s.sort == SortOrder.CREATED) { scope.launch { c.settings.setGroupByDate(it) } }
+            SettingRow(stringResource(R.string.paper_default), R.drawable.ic_paper, papers.first { it.first == s.paper }.second) { dialog = "paper" }
+            SwitchRow(stringResource(R.string.open_editing), s.openEditing, R.drawable.ic_edit, stringResource(R.string.open_editing_body)) { scope.launch { c.settings.setOpenEditing(it) } }
+            SwitchRow(stringResource(R.string.sort_ticked_auto), s.sortChecked, R.drawable.ic_check) { scope.launch { c.settings.setSortChecked(it) } }
+        }
+        SectionTitle(stringResource(R.string.photos_sound))
+        Group {
+            SwitchRow(stringResource(R.string.shrink_photos), s.shrinkPhotos, R.drawable.ic_image, stringResource(R.string.shrink_photos_body)) { scope.launch { c.settings.setShrinkPhotos(it) } }
+            SwitchRow(stringResource(R.string.save_gallery), s.savePhotos, R.drawable.ic_camera, stringResource(R.string.save_gallery_body)) { scope.launch { c.settings.setSavePhotos(it) } }
+            SettingRow(stringResource(R.string.speech_language), R.drawable.ic_mic, speech.first { it.first == s.speech }.second) { dialog = "speech" }
         }
         SectionTitle(stringResource(R.string.security))
         Group {
@@ -109,7 +123,8 @@ fun SettingsScreen(back: () -> Unit, go: (String) -> Unit) {
         Group {
             SettingRow(stringResource(R.string.backup), R.drawable.ic_upload, if (s.lastBackupAt == 0L) stringResource(R.string.backup_never) else stringResource(R.string.backup_last, app.mynotes.ui.common.longDate(s.lastBackupAt))) { go("backup") }
             SettingRow(stringResource(R.string.import_title), R.drawable.ic_download, "Vivo Notes, ${stringResource(R.string.import_files_body)}") { go("import") }
-            Storage()
+            SettingRow(stringResource(R.string.storage), R.drawable.ic_storage) { go("storage") }
+            SettingRow(stringResource(R.string.trash), R.drawable.ic_trash) { go("trash") }
         }
         SectionTitle("Claude")
         Group { SettingRow(stringResource(R.string.claude_title), R.drawable.ic_spark, stringResource(if (!ai.enabled) R.string.link_off else link.label())) { go("claude") } }
@@ -127,6 +142,8 @@ fun SettingsScreen(back: () -> Unit, go: (String) -> Unit) {
         "language" -> ChoiceDialog(stringResource(R.string.language), languages, language, close) { locales.applicationLocales = if (it.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(it) }
         "sort" -> ChoiceDialog(stringResource(R.string.default_sort), sorts, s.sort, close) { scope.launch { c.settings.setSort(it) } }
         "view" -> ChoiceDialog(stringResource(R.string.default_view), views, s.view, close) { scope.launch { c.settings.setView(it) } }
+        "paper" -> ChoiceDialog(stringResource(R.string.paper_default), papers, s.paper, close) { scope.launch { c.settings.setPaper(it) } }
+        "speech" -> ChoiceDialog(stringResource(R.string.speech_language), speech, s.speech, close) { scope.launch { c.settings.setSpeech(it) } }
         "delay" -> ChoiceDialog(stringResource(R.string.lock_after), delays, s.lockAfterMs, close) { scope.launch { c.settings.setLockAfter(it) } }
         "font" -> FontDialog(s.fontScale, close) { scope.launch { c.settings.setFontScale(it) } }
     }
@@ -151,13 +168,11 @@ private fun FontDialog(current: Float, dismiss: () -> Unit, save: (Float) -> Uni
     )
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun Storage() {
-    val c = LocalContext.current.container
-    val sizes by produceState(Triple(0L, 0L, 0L)) {
-        value = withContext(Dispatchers.IO) { Triple(c.app.getDatabasePath("mynotes.db").parentFile?.listFiles()?.filter { it.name.startsWith("mynotes.db") }?.sumOf { it.length() } ?: 0L, c.files.usedBytes(), c.app.filesDir.usableSpace) }
-    }
-    SettingRow(stringResource(R.string.storage), R.drawable.ic_storage, "${stringResource(R.string.storage_notes)}: ${fileSize(sizes.first)}\n${stringResource(R.string.storage_files)}: ${fileSize(sizes.second)}\n${stringResource(R.string.storage_free)}: ${fileSize(sizes.third)}")
+private fun Colors(now: Int, pick: (Int) -> Unit) = Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Text(stringResource(R.string.accent), style = MaterialTheme.typography.bodyLarge)
+    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.SpaceBetween) { Accents.forEachIndexed { i, a -> Dot(a.dot, i == now, stringResource(a.name)) { pick(i) } } }
 }
 
 @Composable
