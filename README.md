@@ -14,6 +14,8 @@ It costs $0. There is no key, no paid service and no advertising. The app has no
 2. Download the Screen Coach APK on your phone and tap it. Allow installing from this source if your phone asks. A warning about an unknown app is normal, because Screen Coach is not in the Play Store.
 3. Open Screen Coach and tap **Start**. The first time, allow what Android asks.
 
+In 2027 Google plans to [restrict apps installed from a file](https://developer.android.com/developer-verification) worldwide. Installing or updating Screen Coach will then need a one-time setting on your phone, with a wait of one day. It stays free.
+
 ### Use
 
 1. Open Screen Coach and tap **Start**. Android asks to share your screen every time. Allow it.
@@ -44,7 +46,7 @@ Nothing. Every question counts toward the normal limit of your Claude app. On th
 | Claude does not open by itself | Tap the notification that appears at the top of the screen. On a Vivo phone you can end this for good: phone settings → **Apps** → Screen Coach → **Permissions** → **Background pop-ups** → allow. The names can differ a little on your phone. |
 | The eye is gone | Open Screen Coach and tap **Start** again. Newer Android versions end screen sharing when the phone locks. |
 | A Vivo phone stops the app by itself | Phone settings → **Battery** → **Background power consumption management** → Screen Coach → allow it. The names can differ a little on your phone. |
-| The text of other notifications is hidden | Android 15 does this while the screen is shared. Tap **Stop** when you have finished. |
+| The text of other notifications is hidden | Android 15 and newer can do this while the screen is shared. Tap **Stop** when you have finished. |
 | "The screen is black" | That app blocks pictures of the screen (banking, some video). |
 | "App not installed" | Delete the old Screen Coach first, then try again. |
 
@@ -65,6 +67,8 @@ Screen Coach ជាកម្មវិធី Android ដែលដាក់រូ�
 1. ដំឡើង[កម្មវិធី Claude](https://play.google.com/store/apps/details?id=com.anthropic.claude) ហើយចូលគណនីម្ដង។
 2. ទាញយកឯកសារ APK របស់ Screen Coach មកទូរស័ព្ទ រួចចុចលើវា។ បើទូរស័ព្ទសួរ សូមអនុញ្ញាតឱ្យដំឡើងពីប្រភពនេះ។ ការព្រមានថាកម្មវិធីមិនស្គាល់ គឺធម្មតា ព្រោះ Screen Coach មិននៅក្នុង Play Store ទេ។
 3. បើក Screen Coach រួចចុច **ចាប់ផ្ដើម**។ លើកដំបូង សូមអនុញ្ញាតអ្វីដែល Android សួរ។
+
+នៅឆ្នាំ ២០២៧ Google គ្រោង[រឹតបន្តឹងកម្មវិធីដែលដំឡើងពីឯកសារ](https://developer.android.com/developer-verification) នៅទូទាំងពិភពលោក។ ពេលនោះ ការដំឡើង ឬធ្វើបច្ចុប្បន្នភាព Screen Coach នឹងត្រូវការការកំណត់ម្ដងគត់ក្នុងទូរស័ព្ទរបស់អ្នក ដោយរង់ចាំមួយថ្ងៃ។ វានៅតែឥតគិតថ្លៃ។
 
 ### ប្រើ
 
@@ -96,7 +100,7 @@ Screen Coach ជាកម្មវិធី Android ដែលដាក់រូ�
 | Claude មិនបើកដោយខ្លួនឯង | ចុចលើការជូនដំណឹងដែលបង្ហាញនៅខាងលើអេក្រង់។ ក្នុងទូរស័ព្ទ Vivo អ្នកអាចដោះស្រាយរឿងនេះជារៀងរហូត៖ ការកំណត់ទូរស័ព្ទ → **Apps** → Screen Coach → **Permissions** → **Background pop-ups** → អនុញ្ញាត។ ឈ្មោះអាចខុសគ្នាបន្តិចក្នុងទូរស័ព្ទរបស់អ្នក។ |
 | រូបភ្នែកបាត់ | បើក Screen Coach រួចចុច **ចាប់ផ្ដើម** ម្ដងទៀត។ Android ជំនាន់ថ្មីបញ្ចប់ការចែករំលែកអេក្រង់ ពេលទូរស័ព្ទចាក់សោ។ |
 | ទូរស័ព្ទ Vivo បិទកម្មវិធីដោយខ្លួនឯង | ការកំណត់ទូរស័ព្ទ → **Battery** → **Background power consumption management** → Screen Coach → អនុញ្ញាត។ ឈ្មោះអាចខុសគ្នាបន្តិចក្នុងទូរស័ព្ទរបស់អ្នក។ |
-| អក្សរក្នុងការជូនដំណឹងផ្សេងទៀតត្រូវបានលាក់ | Android 15 ធ្វើដូច្នេះពេលកំពុងចែករំលែកអេក្រង់។ ចុច **ឈប់** ពេលអ្នកប្រើរួច។ |
+| អក្សរក្នុងការជូនដំណឹងផ្សេងទៀតត្រូវបានលាក់ | Android 15 ឡើងទៅអាចធ្វើដូច្នេះ ពេលកំពុងចែករំលែកអេក្រង់។ ចុច **ឈប់** ពេលអ្នកប្រើរួច។ |
 | "អេក្រង់ខ្មៅ" | កម្មវិធីនោះហាមថតអេក្រង់ (ធនាគារ វីដេអូខ្លះ)។ |
 | "App not installed" | លុប Screen Coach ចាស់ចេញសិន រួចព្យាយាមម្ដងទៀត។ |
 
