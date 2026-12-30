@@ -43,4 +43,24 @@
     <string name="paused">Paused. I take no pictures until you tap Resume.</string>
     <string name="running_paused">Paused. No pictures are taken</string>
     <string name="eye_hidden">The eye is hidden, but still ready. Bring it back in the notification or in the app.</string>
+    <string name="talk">Talk to Claude</string>
+    <string name="talk_help">Tap the sound-wave icon in Claude, then go back to your game and speak.</string>
+    <string name="linked">Claude is connected and looks when you ask it.</string>
+    <string name="link_title">Talk with Claude while you play</string>
+    <string name="link_setup">Set this up once:\n1. Tap Copy my link.\n2. Tap Open Claude and choose Add custom connector.\n3. Name it Screen Coach, paste the link and tap Add.</string>
+    <string name="link_off">Tap Start, then talk to Claude in its app with the sound-wave icon.</string>
+    <string name="link_waiting">Connecting…</string>
+    <string name="link_on">Claude is connected. In the Claude app, tap the sound-wave icon and ask, for example: What should I do now?</string>
+    <string name="copy_link">Copy my link</string>
+    <string name="open_claude">Open Claude</string>
+    <string name="link_copied">Copied. Paste it only into Claude: whoever has this link can see your screen.</string>
+    <string name="control">Let Claude control my phone</string>
+    <string name="control_note">Claude can then open apps, type, tap and scroll when you ask for it. It never touches bank and password apps, settings or games. The phone asks you before anything is sent, bought or deleted.</string>
+    <string name="control_stop">Claude is using your phone  ■  STOP</string>
+    <string name="allow_tap">Claude wants to tap \"%1$s\" in %2$s. Allow it?</string>
+    <string name="allow">Allow</string>
+    <string name="refuse">No</string>
+    <string name="hands_title">Switch on Claude\'s hands</string>
+    <string name="hands_help">1. Tap Open settings. Under Downloaded apps, choose Screen Coach and turn it on.\n\n2. If the switch is grey: come back here, turn this on again, tap App info, tap ⋮ at the top right, then Allow restricted settings. Then do step 1 again.\n\nThis permission is powerful: the app can read the screen and tap. It does so only when you ask Claude.</string>
+    <string name="hands_description">Lets Claude tap, type and scroll for you when you ask for it. Screen Coach never touches bank and password apps, settings or games, and asks you before anything is sent, bought or deleted.</string>
 </resources>

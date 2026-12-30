@@ -8,11 +8,15 @@ object FrameMath {
     const val LONG_EDGE = 1568
 
     /** Picture size with the screen's shape, never larger than the screen, with even sides. */
-    fun captureSize(width: Int, height: Int): Pair<Int, Int> {
-        val scale = minOf(1.0, LONG_EDGE.toDouble() / maxOf(width, height))
+    fun captureSize(width: Int, height: Int, longEdge: Int = LONG_EDGE): Pair<Int, Int> {
+        val scale = minOf(1.0, longEdge.toDouble() / maxOf(width, height))
         fun even(v: Int) = ((v * scale / 2).roundToInt() * 2).coerceAtLeast(2)
         return even(width) to even(height)
     }
+
+    /** At most [most] of these, evenly spread, always with the last one. */
+    fun <T> spread(all: List<T>, most: Int): List<T> =
+        if (all.size <= most) all else List(most) { all[(it + 1) * all.size / most - 1] }
 
     /** Whether fewer than one in ten of these ARGB pixels is brighter than almost black. */
     fun isBlack(argb: IntArray): Boolean = argb.count { brightness(it) > 8 } < argb.size / 10

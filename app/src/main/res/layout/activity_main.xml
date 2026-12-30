@@ -26,5 +26,30 @@
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/khmer"
             android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="8dp"
             android:text="@string/khmer" />
+
+        <LinearLayout android:id="@+id/link_group" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="24dp" android:orientation="vertical">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="@string/link_title" android:textAppearance="?attr/textAppearanceTitleLarge" />
+            <TextView android:id="@+id/link_status" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="8dp" android:lineSpacingMultiplier="1.15"
+                android:textAppearance="?attr/textAppearanceBodyLarge" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp">
+                <com.google.android.material.button.MaterialButton android:id="@+id/copy_link"
+                    style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp"
+                    android:layout_height="60dp" android:layout_marginEnd="8dp" android:layout_weight="1"
+                    android:text="@string/copy_link" android:textSize="16sp" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/open_connectors"
+                    style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp"
+                    android:layout_height="60dp" android:layout_weight="1" android:text="@string/open_claude"
+                    android:textSize="16sp" />
+            </LinearLayout>
+            <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/control"
+                android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="8dp"
+                android:text="@string/control" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="@string/control_note" android:textAppearance="?attr/textAppearanceBodyMedium" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

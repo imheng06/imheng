@@ -35,6 +35,12 @@ object ClaudeApp {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
     )
 
+    /** Opens the Claude app, in its voice mode where the app offers that. Null if it is not installed. */
+    fun voice(context: Context): Intent? =
+        Intent("android.intent.action.VOICE_ASSIST").setPackage(packageName)
+            .takeIf { it.resolveActivity(context.packageManager) != null }
+            ?: context.packageManager.getLaunchIntentForPackage(packageName)
+
     private fun sendIntent() = Intent(Intent.ACTION_SEND).setType("image/jpeg").setPackage(packageName)
 
     /**

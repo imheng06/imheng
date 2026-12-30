@@ -2,6 +2,7 @@ package com.imheng.screencoach
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -15,6 +16,7 @@ import android.graphics.Bitmap
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.IBinder
+import android.os.SystemClock
 import android.provider.Settings.canDrawOverlays
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
@@ -31,25 +33,39 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** What the main screen, the eye and the notification show. */
-data class EyeState(val running: Boolean = false, val paused: Boolean = false, val eyeShown: Boolean = false)
+data class EyeState(
+    val running: Boolean = false,
+    val paused: Boolean = false,
+    val eyeShown: Boolean = false,
+    /** Claude's app can use this phone at the moment. */
+    val linked: Boolean = false,
+)
 
 /**
  * Keeps the green eye on top of other apps from Start to Stop, and shows the notification that Android requires. It goes
  * on while the eye is hidden.
  *
- * It waits without doing anything until the user taps. Then it takes one picture of the screen and hands it to the
- * user's Claude app.
+ * A tap on the eye takes one picture of the screen and hands it to the user's Claude app. Once the user has connected
+ * Claude, the last seconds are also kept in memory, and Claude can look at them when the user talks to it.
  */
-class EyeService : Service(), Overlay.Actions {
+class EyeService : Service(), Overlay.Actions, PhoneTools.Phone {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     internal var grabber: ScreenGrabber? = null
 
     /** Null until the user allows it. Without the eye, the notification is the place to tap. */
     private var overlay: Overlay? = null
     private var asking: Job? = null
+
+    private var link: Link? = null
+    private var frame: ControlFrame? = null
+    private val tools = PhoneTools(this)
+    private val capturing = Mutex()
+    override val recent = Recent()
 
     /** Replaced only by the on-device test, to act like a phone that blocks this. */
     internal var openActivity: (Intent) -> Unit = ::startActivity
@@ -95,6 +111,7 @@ class EyeService : Service(), Overlay.Actions {
         current = this
         change(EyeState(running = true, eyeShown = overlay != null))
         say(readyText())
+        connect()
     } catch (e: RuntimeException) {
         Toast.makeText(this, getString(R.string.err_other, e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
         stopSelf()
@@ -104,6 +121,8 @@ class EyeService : Service(), Overlay.Actions {
         current = null
         _state.value = EyeState()
         scope.cancel()
+        link?.close()
+        frame?.remove()
         overlay?.remove()
         grabber?.stop()
         super.onDestroy()
@@ -115,6 +134,13 @@ class EyeService : Service(), Overlay.Actions {
 
     override fun onHideClicked() = showOrHideEye()
 
+    /** Claude's voice mode is the voice of this app. The user starts it there, and goes back to the game. */
+    override fun onTalkClicked() {
+        val open = ClaudeApp.voice(this) ?: return say(getString(R.string.claude_app_text))
+        startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        Toast.makeText(this, R.string.talk_help, Toast.LENGTH_LONG).show()
+    }
+
     override fun onEyeHeld() {
         overlay?.showText(getString(if (state.value.paused) R.string.paused else R.string.controls), Overlay.CONTROLS_MS)
     }
@@ -123,6 +149,7 @@ class EyeService : Service(), Overlay.Actions {
     override fun onPauseClicked() {
         val paused = !state.value.paused
         if (paused) asking?.cancel()
+        recent.forget()
         change(state.value.copy(paused = paused))
         say(if (paused) getString(R.string.paused) else readyText())
     }
@@ -188,28 +215,69 @@ class EyeService : Service(), Overlay.Actions {
         }
     }
 
-    /** The only place that takes pictures. It runs only after a tap, and never while paused. */
+    /** After a tap. Null after telling the user why there is no picture. */
     private suspend fun takePicture(): Bitmap? {
-        if (state.value.paused) {
-            say(getString(R.string.paused))
-            return null
-        }
-        overlay?.setInvisible(true)
+        val (picture, problem) = capture(hideEye = true)
+        if (problem != null) say(getString(problem))
+        return picture
+    }
+
+    /** The only place that takes pictures: after a tap, or while Claude is connected. Never while paused. */
+    private suspend fun capture(hideEye: Boolean): Pair<Bitmap?, Int?> = capturing.withLock {
+        if (paused) return null to R.string.paused
+        if (hideEye) overlay?.setInvisible(true)
         val picture = try {
-            delay(300)
+            if (hideEye) delay(300)
             val size = screenSize(this)
             grabber?.grab(size.x, size.y)
         } finally {
-            overlay?.setInvisible(false)
+            if (hideEye) overlay?.setInvisible(false)
         }
-        val problem = when {
-            picture == null -> R.string.err_no_picture
-            isBlack(picture) -> R.string.err_black
-            else -> return picture
+        when {
+            paused -> null to R.string.paused
+            picture == null -> null to R.string.err_no_picture
+            isBlack(picture) -> null to R.string.err_black
+            else -> picture to null
         }
-        say(getString(problem))
-        return null
     }
+
+    // Claude's app uses the phone, through the user's own relay.
+
+    /** Does nothing until the user has set up the connection in the app. */
+    fun connect() {
+        val settings = Settings(this)
+        if (link != null || !Relay.exists || !settings.connected) return
+        link = Link(scope, { change(state.value.copy(linked = it)) }, tools::answer).apply { open(Relay.forPhone(settings.key)) }
+        scope.launch { rememberLastSeconds() }
+    }
+
+    private suspend fun rememberLastSeconds() {
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        while (true) {
+            delay(Recent.EVERY_MS)
+            if (!state.value.linked || paused || keyguard.isKeyguardLocked) continue
+            val picture = capture(hideEye = false).first ?: continue
+            val small = withContext(Dispatchers.Default) { Recent.small(picture) }
+            picture.recycle()
+            if (!paused) recent.add(small, SystemClock.elapsedRealtime())
+        }
+    }
+
+    override val context get() = this
+
+    override val paused get() = state.value.paused
+
+    /** Without the permission to float over other apps the user could not see and stop what Claude does. */
+    override val controlAllowed get() = Settings(this).control && canDrawOverlays(this)
+
+    override suspend fun look(): Pair<Bitmap?, String> =
+        capture(hideEye = true).let { (picture, problem) -> picture to problem?.let(::getString).orEmpty() }
+
+    override fun showControl() = controlFrame().show()
+
+    override suspend fun ask(question: String) = controlFrame().ask(question)
+
+    private fun controlFrame() = frame ?: ControlFrame(this, onStop = ::stopSelf).also { frame = it }
 
     fun pictureWasSent() = notifications().cancel(SEND_ID)
 
@@ -256,7 +324,7 @@ class EyeService : Service(), Overlay.Actions {
             else -> R.string.running_no_eye
         }
         return builder(title, CHANNEL)
-            .setContentText(getString(R.string.only_when_tapped).takeUnless { now.paused })
+            .setContentText(getString(if (now.linked) R.string.linked else R.string.only_when_tapped).takeUnless { now.paused })
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(if (title == R.string.running_no_eye) ask else open)

@@ -31,6 +31,7 @@ class Overlay(private val context: Context, private val actions: Actions) {
     interface Actions {
         fun onEyeTapped()
         fun onEyeHeld()
+        fun onTalkClicked()
         fun onHideClicked()
         fun onPauseClicked()
         fun onStopClicked()
@@ -58,6 +59,7 @@ class Overlay(private val context: Context, private val actions: Actions) {
         card.isVisible = false
         card.findViewById<View>(R.id.close).setOnClickListener { closeCard.run() }
         card.findViewById<View>(R.id.stop).setOnClickListener { actions.onStopClicked() }
+        card.findViewById<View>(R.id.talk).setOnClickListener { actions.onTalkClicked() }
         card.findViewById<View>(R.id.hide).setOnClickListener { actions.onHideClicked() }
         card.findViewById<View>(R.id.smaller).setOnClickListener { resize(-1) }
         card.findViewById<View>(R.id.bigger).setOnClickListener { resize(+1) }

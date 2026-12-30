@@ -3,13 +3,17 @@ package com.imheng.screencoach
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
+import android.os.PersistableBundle
 import android.os.PowerManager
+import android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS
 import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
 import android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION
 import android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
@@ -66,6 +70,13 @@ class MainActivity : AppCompatActivity() {
         find<View>(R.id.start).setOnClickListener { if (EyeService.state.value.running) EyeService.stop(this) else begin() }
         find<View>(R.id.app_pause).setOnClickListener { EyeService.current?.onPauseClicked() }
         find<View>(R.id.app_eye).setOnClickListener { EyeService.current?.showOrHideEye() }
+        find<View>(R.id.link_group).isVisible = Relay.exists
+        find<View>(R.id.copy_link).setOnClickListener { copyLink() }
+        find<View>(R.id.open_connectors).setOnClickListener { openWeb(CONNECTORS_PAGE) }
+        find<CompoundButton>(R.id.control).run {
+            isChecked = settings.control
+            setOnCheckedChangeListener { _, on -> setControl(on) }
+        }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { EyeService.state.collect(::showState) }
         }
@@ -88,6 +99,45 @@ class MainActivity : AppCompatActivity() {
         find<TextView>(R.id.app_pause).setText(if (state.paused) R.string.resume else R.string.pause)
         find<TextView>(R.id.app_eye).setText(if (state.eyeShown) R.string.hide_eye else R.string.show_eye)
         find<View>(R.id.app_eye).isVisible = canDrawOverlays(this)
+        find<TextView>(R.id.link_status).setText(
+            when {
+                state.linked -> R.string.link_on
+                settings.connected && state.running -> R.string.link_waiting
+                settings.connected -> R.string.link_off
+                else -> R.string.link_setup
+            },
+        )
+    }
+
+    // Claude's own app uses this phone, through the user's relay.
+
+    /** The link is the key to this phone, so it goes only into the clipboard, marked as private. */
+    private fun copyLink() {
+        val clip = ClipData.newPlainText(getString(R.string.app_name), Relay.forClaude(settings.key))
+        clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+        settings.connected = true
+        EyeService.current?.connect()
+        showState(EyeService.state.value)
+        toast(R.string.link_copied)
+    }
+
+    private fun setControl(on: Boolean) {
+        settings.control = on
+        if (!on || Hands.current != null) return
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.hands_title)
+            .setMessage(R.string.hands_help)
+            .setPositiveButton(R.string.open_settings) { _, _ -> startActivity(Intent(ACTION_ACCESSIBILITY_SETTINGS)) }
+            .setNeutralButton(R.string.open_app_info) { _, _ -> openSettings(ACTION_APPLICATION_DETAILS_SETTINGS) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun openWeb(address: String) = try {
+        startActivity(Intent(Intent.ACTION_VIEW, address.toUri()))
+    } catch (e: ActivityNotFoundException) {
+        Toast.makeText(this, address, Toast.LENGTH_LONG).show()
     }
 
     override fun onResume() {
@@ -129,13 +179,7 @@ class MainActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.claude_app_title)
             .setMessage(R.string.claude_app_text)
-            .setPositiveButton(R.string.open_play_store) { _, _ ->
-                try {
-                    startActivity(Intent(Intent.ACTION_VIEW, ClaudeApp.PLAY_STORE.toUri()))
-                } catch (e: ActivityNotFoundException) {
-                    Toast.makeText(this, ClaudeApp.PLAY_STORE, Toast.LENGTH_LONG).show()
-                }
-            }
+            .setPositiveButton(R.string.open_play_store) { _, _ -> openWeb(ClaudeApp.PLAY_STORE) }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
@@ -193,6 +237,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val START = "start"
+        private const val CONNECTORS_PAGE = "https://claude.ai/settings/connectors"
 
         /** Opens the app and starts at once. */
         fun startIntent(context: Context): Intent = Intent(context, MainActivity::class.java).putExtra(START, true)

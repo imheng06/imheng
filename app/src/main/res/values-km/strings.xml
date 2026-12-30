@@ -43,4 +43,24 @@
     <string name="paused">បានផ្អាក។ ខ្ញុំមិនថតរូបទេ រហូតដល់អ្នកចុច បន្ត។</string>
     <string name="running_paused">បានផ្អាក។ គ្មានការថតរូបទេ</string>
     <string name="eye_hidden">រូបភ្នែកត្រូវបានលាក់ ប៉ុន្តែនៅតែរួចរាល់។ បង្ហាញវាវិញក្នុងការជូនដំណឹង ឬក្នុងកម្មវិធី។</string>
+    <string name="talk">និយាយជាមួយ Claude</string>
+    <string name="talk_help">ចុចរូបរលកសំឡេងក្នុង Claude រួចត្រឡប់ទៅហ្គេមរបស់អ្នក ហើយនិយាយ។</string>
+    <string name="linked">Claude បានភ្ជាប់ ហើយមើលអេក្រង់ពេលអ្នកសួរវា។</string>
+    <string name="link_title">និយាយជាមួយ Claude ពេលកំពុងលេង</string>
+    <string name="link_setup">រៀបចំតែម្ដងគត់៖\n១. ចុច ចម្លងតំណរបស់ខ្ញុំ។\n២. ចុច បើក Claude រួចជ្រើសរើស Add custom connector។\n៣. ដាក់ឈ្មោះ Screen Coach បិទភ្ជាប់តំណ រួចចុច Add។</string>
+    <string name="link_off">ចុច ចាប់ផ្ដើម រួចនិយាយជាមួយ Claude ក្នុងកម្មវិធីរបស់វា ដោយចុចរូបរលកសំឡេង។</string>
+    <string name="link_waiting">កំពុងភ្ជាប់…</string>
+    <string name="link_on">Claude បានភ្ជាប់ហើយ។ ក្នុងកម្មវិធី Claude ចុចរូបរលកសំឡេង រួចសួរ ឧទាហរណ៍៖ ឥឡូវខ្ញុំគួរធ្វើអ្វី?</string>
+    <string name="copy_link">ចម្លងតំណរបស់ខ្ញុំ</string>
+    <string name="open_claude">បើក Claude</string>
+    <string name="link_copied">បានចម្លង។ បិទភ្ជាប់វាតែក្នុង Claude ប៉ុណ្ណោះ៖ អ្នកណាមានតំណនេះអាចមើលអេក្រង់របស់អ្នក។</string>
+    <string name="control">ឱ្យ Claude បញ្ជាទូរស័ព្ទរបស់ខ្ញុំ</string>
+    <string name="control_note">Claude អាចបើកកម្មវិធី វាយអក្សរ ចុច និងរំកិល ពេលអ្នកស្នើ។ វាមិនប៉ះកម្មវិធីធនាគារ ពាក្យសម្ងាត់ ការកំណត់ ឬហ្គេមឡើយ។ ទូរស័ព្ទសួរអ្នកមុនពេលផ្ញើ ទិញ ឬលុបអ្វីមួយ។</string>
+    <string name="control_stop">Claude កំពុងប្រើទូរស័ព្ទរបស់អ្នក  ■  ឈប់</string>
+    <string name="allow_tap">Claude ចង់ចុច \"%1$s\" ក្នុង %2$s។ អនុញ្ញាតទេ?</string>
+    <string name="allow">អនុញ្ញាត</string>
+    <string name="refuse">ទេ</string>
+    <string name="hands_title">បើកដៃរបស់ Claude</string>
+    <string name="hands_help">១. ចុច បើកការកំណត់។ ក្រោម Downloaded apps ជ្រើសរើស Screen Coach ហើយបើកវា។\n\n២. បើកុងតាក់មានពណ៌ប្រផេះ៖ ត្រឡប់មកទីនេះវិញ បើកម្ដងទៀត ចុច ព័ត៌មានកម្មវិធី ចុច ⋮ នៅខាងលើស្ដាំ រួចចុច Allow restricted settings។ បន្ទាប់មក ធ្វើជំហានទី ១ ម្ដងទៀត។\n\nសិទ្ធិនេះមានអំណាចខ្លាំង៖ កម្មវិធីអាចអានអេក្រង់ និងចុច។ វាធ្វើដូច្នេះតែពេលអ្នកស្នើ Claude ប៉ុណ្ណោះ។</string>
+    <string name="hands_description">ឱ្យ Claude ចុច វាយអក្សរ និងរំកិលជំនួសអ្នក ពេលអ្នកស្នើ។ Screen Coach មិនប៉ះកម្មវិធីធនាគារ ពាក្យសម្ងាត់ ការកំណត់ ឬហ្គេមឡើយ ហើយសួរអ្នកមុនពេលផ្ញើ ទិញ ឬលុបអ្វីមួយ។</string>
 </resources>

@@ -20,10 +20,13 @@ android {
         applicationId = "com.imheng.screencoach"
         minSdk = 29
         targetSdk = 34
-        versionCode = 6
-        versionName = "2.1"
+        versionCode = 7
+        versionName = "3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // The address of the user's own relay, from gradle.properties. Empty: the app works without it.
+        buildConfigField("String", "RELAY", "\"${providers.gradleProperty("relay").getOrElse("")}\"")
     }
+    buildFeatures { buildConfig = true }
     signingConfigs {
         create("release") {
             if (signing.isNotEmpty()) {
@@ -56,10 +59,12 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     testImplementation("junit:junit:4.13.2")
 
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
+    androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }
