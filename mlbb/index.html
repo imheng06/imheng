@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="km"><head><meta charset="utf-8">
+<title>MLBB draft helper</title>
+<meta name="claude:search" content="A Mobile Legends: Bang Bang (MLBB) draft and counter-pick helper in Khmer and English. Tap the enemy heroes and your team, choose your lane, and it ranks picks with reasons, risks and items. It looks like a draft board with a red enemy side and a blue ally side.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css"></head><body>
+<header><h1 id="title"></h1><button id="lang"></button></header>
+<section id="board"></section>
+<div id="tools"><span id="hint" role="status"></span><button id="undo"></button><button id="clear"></button></div>
+<main>
+<section id="picker"><h2 id="hHeroes"></h2><input id="q" type="search" autocomplete="off"><div id="roles" class="chips"></div><div id="grid"></div></section>
+<section id="result"><h2 id="hBest"></h2><div id="lanes" class="chips"></div><div id="list"></div><div id="build"></div></section>
+</main>
+<footer id="note"></footer>
+<script src="heroes.js"></script><script src="engine.js"></script><script src="i18n.js"></script><script src="app.js"></script>
+</body></html>
