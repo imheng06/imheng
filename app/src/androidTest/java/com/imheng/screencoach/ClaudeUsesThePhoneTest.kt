@@ -1,6 +1,5 @@
 package com.imheng.screencoach
 
-import android.app.UiAutomation
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import org.junit.After
@@ -12,6 +11,8 @@ import org.junit.runner.RunWith
 /** Claude's eyes and hands. [PracticeActivity] is the app that Claude uses for the user. */
 @RunWith(AndroidJUnit4::class)
 class ClaudeUsesThePhoneTest : LinkedPhoneTest() {
+    override fun beforeStart() = switchHandsOff()
+
     @After fun switchHandsOff() {
         device.executeShellCommand("settings delete secure enabled_accessibility_services")
     }
@@ -76,13 +77,5 @@ class ClaudeUsesThePhoneTest : LinkedPhoneTest() {
         ask("press", "button" to "home").text()
         find("control_stop").click()
         waitUntil("the emergency stop does nothing") { !EyeService.state.value.running }
-    }
-
-    private companion object {
-        init {
-            // Otherwise Android switches Claude's hands off while a test is looking at the screen.
-            androidx.test.uiautomator.Configurator.getInstance().uiAutomationFlags =
-                UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES
-        }
     }
 }

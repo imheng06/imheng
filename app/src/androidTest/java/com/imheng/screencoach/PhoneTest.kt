@@ -1,11 +1,13 @@
 package com.imheng.screencoach
 
 import android.app.NotificationManager
+import android.app.UiAutomation
 import android.graphics.Rect
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
@@ -58,7 +60,8 @@ abstract class PhoneTest {
 
     /** UiAutomator can keep an outdated copy of floating windows, also of ones that are gone. This makes it forget. */
     protected fun lookAgain() {
-        instrumentation.uiAutomation.serviceInfo = instrumentation.uiAutomation.serviceInfo
+        // With other flags than UiAutomator's, Android would connect anew each time, and turn the phone back.
+        instrumentation.getUiAutomation(Configurator.getInstance().uiAutomationFlags).run { serviceInfo = serviceInfo }
     }
 
     protected fun isOnScreen(id: String): Boolean {
@@ -211,5 +214,10 @@ abstract class PhoneTest {
 
     protected companion object {
         const val SHOTS = "/sdcard/Download/shots"
+
+        init {
+            // Otherwise Android switches Claude's hands off while a test is looking at the screen.
+            Configurator.getInstance().uiAutomationFlags = UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES
+        }
     }
 }
