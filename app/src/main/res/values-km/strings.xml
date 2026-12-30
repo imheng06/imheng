@@ -203,7 +203,7 @@
     <string name="import_clipboard_empty">គ្មានអត្ថបទសម្រាប់បិទភ្ជាប់ទេ</string>
     <string name="import_reading">កំពុងអាន…</string>
     <string name="import_nothing">គ្មានអ្វីដែល MyNotes អាចនាំចូលបានទេ</string>
-    <string name="import_skipped">មិនគាំទ្រ និងមិននាំចូល៖ %1$s</string>
+    <string name="import_skipped">អានមិនបាន ដូច្នេះមិនបាននាំចូល៖ %1$s</string>
     <string name="import_duplicate">អ្នកបាននាំចូលរួចហើយ</string>
     <string name="import_anyway">នាំចូលម្តងទៀត</string>
     <string name="import_action">នាំចូល</string>

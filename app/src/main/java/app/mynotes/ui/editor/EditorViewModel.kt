@@ -144,9 +144,9 @@ class EditorViewModel(private val c: AppContainer, val noteId: String, private v
         if (job?.isActive != true) job = viewModelScope.launch { delay(400); flush() }
     }
 
-    /** Stores the current content now. Runs outside the screen's lifetime so that leaving cannot cancel it. */
     private var lastSave: Job? = null
 
+    /** Stores the current content now. Runs outside the screen's lifetime so that leaving cannot cancel it. */
     fun flush(): Job? {
         val s = source
         if (!dirty || s == null) return lastSave?.takeIf { it.isActive }

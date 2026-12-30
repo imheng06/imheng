@@ -19,17 +19,21 @@ import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
 import android.print.PrintManager
 import android.text.Layout
+import android.text.SpannableStringBuilder
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.util.Base64
 import android.view.View
 import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
 import app.mynotes.R
-import app.mynotes.data.db.AttachmentEntity
 import app.mynotes.data.AttachmentItem
 import app.mynotes.data.NoteRepository
+import app.mynotes.data.db.AttachmentEntity
 import app.mynotes.domain.Block
+import app.mynotes.domain.BlockType
 import app.mynotes.domain.Embed
 import app.mynotes.domain.Export
 import app.mynotes.domain.FileKind
@@ -37,11 +41,14 @@ import app.mynotes.domain.Ink
 import app.mynotes.domain.Label
 import app.mynotes.domain.Markdown
 import app.mynotes.domain.Markup
+import app.mynotes.domain.MathLine
+import app.mynotes.domain.NoteMath
 import app.mynotes.domain.Picture
 import app.mynotes.domain.RichDoc
 import app.mynotes.domain.Stroke
 import app.mynotes.domain.Tool
 import app.mynotes.ui.editor.GraphView
+import app.mynotes.ui.editor.LineSpan
 import app.mynotes.ui.editor.RichEditText
 import app.mynotes.ui.ink.InkRenderer
 import app.mynotes.ui.theme.markColors
@@ -54,12 +61,12 @@ import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.util.Matrix
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 enum class ExportKind { TEXT, MARKDOWN, PDF, HTML }
 
@@ -174,6 +181,9 @@ class Exports(private val app: Context, private val notes: NoteRepository, priva
     }
 }
 
+/** Letters of the editor on the screen, in sp. */
+private const val SCREEN_TEXT = 17f
+
 /** Lays a note out on paper with the same spans as the editor, so that Khmer text is shaped correctly. */
 internal class NotePdf(private val context: Context, private val title: String, private val doc: RichDoc, private val files: List<AttachmentItem>, private val exports: Exports) {
     private val pics = HashMap<String, Bitmap>()
@@ -203,12 +213,19 @@ internal class NotePdf(private val context: Context, private val title: String, 
         if (title.isNotBlank()) { text(layout(title.trim(), paint(21f, true), w)); y += 8f }
         val density = context.resources.displayMetrics.density
         val e = RichEditText(context).apply { look.run { accent = 0xFF7A5B00.toInt(); muted = 0xFF6A6D72.toInt(); error = 0xFFB3261E.toInt(); line = 0xFFC9CBCF.toInt(); mono = 0xFFF2F3F5.toInt(); colors = textColors(false); highlights = markColors(false); width = (w * density).toInt() } ; typeface = face; setDoc(doc.copy(blocks = doc.blocks.map { if (it.folded) it.copy(folded = false) else it })); settle() }
-        val t = e.text!!; var at = 0; val k = 1 / density
-        for (b in doc.blocks.ifEmpty { emptyList() }) {
+        val t = e.text!!; var at = 0
+        // Laid out exactly as large as on the screen and then scaled down, so that ticks and margins fit the letters.
+        val k = 11.5f / SCREEN_TEXT / density; val maths = NoteMath.solve(doc.blocks.map { if (it.type.hasText && it.type != BlockType.MONO) it.text else "" })
+        for ((i, b) in doc.blocks.withIndex()) {
             val len = if (b.type.hasText) b.text.length else 1
             if (b.type.hasText) {
-                // The spans measure in screen pixels, so text is laid out at that size and scaled down.
-                val p = paint(11.5f * density); val l = layout(t.subSequence(at, (at + len).coerceAtMost(t.length)), p, (w * density).toInt())
+                val s = SpannableStringBuilder(t, at, (at + len).coerceAtMost(t.length))
+                (maths[i] as? MathLine.Result)?.let { m ->
+                    val lines = s.getSpans(0, s.length, LineSpan::class.java); val a = s.length; s.append(' ').append(m.value)
+                    lines.forEach { x -> s.setSpan(x, 0, s.length, s.getSpanFlags(x)) }
+                    s.setSpan(ForegroundColorSpan(0xFF7A5B00.toInt()), a, s.length, 0); s.setSpan(StyleSpan(Typeface.BOLD), a, s.length, 0)
+                }
+                val l = layout(s, paint(SCREEN_TEXT * density), (w / k).toInt())
                 var from = 0
                 while (from < l.lineCount) {
                     val top = l.getLineTop(from); var to = from
@@ -225,7 +242,7 @@ internal class NotePdf(private val context: Context, private val title: String, 
                     o == null -> { if (y + 14 > bottom) c = next(); c.drawLine(m, y + 7, m + w, y + 7, Paint().apply { color = 0xFFC9CBCF.toInt() }); y += 14 }
                     pic != null -> { var pw2 = w.toFloat().coerceAtMost(pic.width * 0.75f); var h = pw2 * pic.height / pic.width; val max = (bottom - m) * 0.9f; if (h > max) { pw2 *= max / h; h = max }; if (y + h > bottom) c = next(); c.drawBitmap(pic, null, RectF(m, y + 4, m + pw2, y + 4 + h), Paint(Paint.FILTER_BITMAP_FLAG)); y += h + 10 }
                     o.graph != null -> { val g = GraphView(context); g.colors = textColors(false); g.text = 0xFF1B1C1E.toInt(); g.axis = 0xFFC9CBCF.toInt(); g.page = -1; g.show(o.graph, doc.blocks.map { if (it.type.hasText) it.text else "" }); val gw = (w * density).toInt(); val gh = (220 * density).toInt()
-                        g.measure(View.MeasureSpec.makeMeasureSpec(gw, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(gh, View.MeasureSpec.EXACTLY)); g.layout(0, 0, gw, gh); if (y + 230 > bottom) c = next(); c.save(); c.translate(m, y + 4); c.scale(k, k); g.draw(c); c.restore(); y += 232 }
+                        g.measure(View.MeasureSpec.makeMeasureSpec(gw, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(gh, View.MeasureSpec.EXACTLY)); g.layout(0, 0, gw, gh); if (y + 230 > bottom) c = next(); c.save(); c.translate(m, y + 4); c.scale(1 / density, 1 / density); g.draw(c); c.restore(); y += 232 }
                     o.table != null -> { val tb = o.table.normalized(); val sum = (0 until tb.columns).sumOf { (tb.widths.getOrElse(it) { 0 }.takeIf { x -> x > 0 } ?: 120) }.toFloat(); val ws = List(tb.columns) { (tb.widths.getOrElse(it) { 0 }.takeIf { x -> x > 0 } ?: 120) / sum * w }; val line = Paint().apply { style = Paint.Style.STROKE; color = 0xFFB9BCC1.toInt(); strokeWidth = 0.7f }
                         y += 4; for (r in tb.rows) { val ls = r.mapIndexed { i, s -> layout(s, paint(10.5f), (ws[i] - 10).toInt().coerceAtLeast(10)) }; val h = (ls.maxOfOrNull { it.height } ?: 12) + 8f; if (y + h > bottom && y > m) c = next(); var x = m; ls.forEachIndexed { i, l -> c.drawRect(x, y, x + ws[i], y + h, line); c.save(); c.clipRect(x, y, x + ws[i], y + h); c.translate(x + 5, y + 4); l.draw(c); c.restore(); x += ws[i] }; y += h }; y += 6 }
                     else -> { text(layout("📎 " + (o.name.ifBlank { o.url ?: "" }), paint(10.5f), w)); y += 3 }

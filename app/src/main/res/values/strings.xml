@@ -203,7 +203,7 @@
     <string name="import_clipboard_empty">There is no text to paste</string>
     <string name="import_reading">Reading…</string>
     <string name="import_nothing">There is nothing here that MyNotes can import</string>
-    <string name="import_skipped">Not supported and left out: %1$s</string>
+    <string name="import_skipped">Could not be read, so left out: %1$s</string>
     <string name="import_duplicate">You already imported this</string>
     <string name="import_anyway">Import again</string>
     <string name="import_action">Import</string>
