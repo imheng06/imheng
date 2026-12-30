@@ -319,12 +319,13 @@ class EyeFlowTest {
         val title = app.getSystemService(NotificationManager::class.java).activeNotifications
             .first { it.id == EyeService.RUNNING_ID }.notification.extras.getCharSequence("android.title").toString()
         val row = waitFor(title, 10, By.text(title)).visibleCenter.y
-        val label = Pattern.compile(button, Pattern.CASE_INSENSITIVE)
-        if (!device.hasObject(By.text(label))) {
+        // Not just the text: the card next to the eye has buttons with the same names.
+        val action = By.res("android", "action0").text(Pattern.compile(button, Pattern.CASE_INSENSITIVE))
+        if (!device.hasObject(action)) {
             // Android folds notifications that are not the first one. The arrow in the same row opens this one.
             device.findObjects(By.res("android", "expand_button")).minByOrNull { abs(it.visibleCenter.y - row) }?.click()
         }
-        waitFor(button, 10, By.text(label)).also { shot("notification_$button") }.click()
+        waitFor(button, 10, action).also { shot("notification_$button") }.click()
         device.executeShellCommand("cmd statusbar collapse")
     }
 
