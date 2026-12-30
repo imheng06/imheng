@@ -176,8 +176,9 @@ class EyeFlowTest {
 
         // Paused: no picture, whatever the user taps. The card next to the eye resumes and stops.
         tapInNotification("Pause")
-        waitForText("I take no pictures")
+        waitUntil("it does not pause") { EyeService.state.value.paused }
         find("eye").click()
+        waitForText("I take no pictures")
         shot("eye_4_paused")
         Thread.sleep(3_000 * slow)
         assertTrue("a picture was taken while paused", !device.hasObject(By.textStartsWith("Fake Claude")))
