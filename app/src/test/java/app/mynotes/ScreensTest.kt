@@ -95,23 +95,25 @@ class ScreensTest {
     @Test fun emptyApp() { start(); shot("empty_home"); ui.onAllNodesWithText("Study").assertCountEquals(0) }
 
     @Test fun writeANoteFromScratch() {
-        start(); icon(R.string.new_note)
+        start(); icon(R.string.new_note); fields()
         s.onActivity { a -> val f = find(a.window.decorView)!!; assertTrue("ready to type", f.body.isFocused); f.title.setText("My first note"); f.body.text.insert(0, "- buy milk\nand eggs") }
         icon(R.string.back); see("My first note")
         val n = runBlocking { c.notes.active.first().single() }; assertEquals("My first note", n.title); assertTrue(n.preview.contains("eggs"))
         // The app is closed and opened again.
-        s.close(); start(); tap("My first note"); s.onActivity { a -> assertTrue(find(a.window.decorView)!!.doc().plainText.contains("eggs")) }
-        icon(R.string.more); tap(str(R.string.delete)); ui.waitUntil(5000) { runBlocking { c.notes.trash.first().size == 1 } }
+        s.close(); start(); tap("My first note"); fields(); s.onActivity { a -> assertTrue(find(a.window.decorView)!!.doc().plainText.contains("eggs")) }
+        icon(R.string.more); tap(str(R.string.move_to_trash)); ui.waitUntil(5000) { runBlocking { c.notes.trash.first().size == 1 } }
         icon(R.string.settings); tapScroll(str(R.string.trash)); tap(str(R.string.restore)); ui.waitUntil(5000) { runBlocking { c.notes.active.first().size == 1 } }
     }
 
     @Test fun foldersFromTheUi() {
         // The dialog itself is checked on a device: a focused field in a dialog never counts as idle in Robolectric.
-        runBlocking { c.folders.create("សាលារៀន") }; start(); tap("សាលារៀន"); icon(R.string.new_note)
+        runBlocking { c.folders.create("សាលារៀន") }; start(); tap("សាលារៀន"); icon(R.string.new_note); fields()
         s.onActivity { find(it.window.decorView)!!.title.setText("Inside") }; icon(R.string.back); see("Inside")
         val f = runBlocking { c.folders.currentTree().folders.single() }; assertEquals(f.id, runBlocking { c.notes.active.first().single().folderId })
     }
 
 
+    /** Waits until the note is loaded. */
+    private fun fields() = ui.waitUntil(5000) { var f = false; s.onActivity { f = find(it.window.decorView) != null }; f }
     private fun find(v: android.view.View): EditorFields? { if (v is EditorFields) return v; if (v is android.view.ViewGroup) for (i in 0 until v.childCount) find(v.getChildAt(i))?.let { return it }; return null }
 }

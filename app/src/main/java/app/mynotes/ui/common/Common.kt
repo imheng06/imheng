@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import app.mynotes.R
 import app.mynotes.container
 import app.mynotes.data.FolderTree
+import app.mynotes.ui.theme.LocalDark
 import app.mynotes.ui.theme.folderColor
 import java.time.Instant
 import java.time.ZoneId
@@ -214,10 +215,11 @@ fun EmptyState(@DrawableRes icon: Int, title: String, body: String? = null, modi
 
 /** A picture or first PDF page, decoded at [px] pixels. */
 @Composable
-fun Thumbnail(id: String, px: Int, label: String?, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Crop) {
+fun Thumbnail(id: String, px: Int, label: String?, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Crop, key: Any? = null) {
     val t = LocalContext.current.container.thumbnails
-    val b by produceState<Bitmap?>(t.cached(id, px), id, px) { if (value == null) value = t.load(id, px) }
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) { b?.let { Image(it.asImageBitmap(), label, Modifier.fillMaxSize(), contentScale = scale) } }
+    val dark = LocalDark.current
+    val b by produceState<Bitmap?>(t.cached(id, px, dark, key), id, px, dark, key) { value = t.load(id, px, dark, key) }
+    Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (b == null) 1f else 0f))) { b?.let { Image(it.asImageBitmap(), label, Modifier.fillMaxSize(), contentScale = scale) } }
 }
 
 /** "14:05" today, otherwise a short date, in the app's language. */
@@ -238,3 +240,6 @@ fun longDate(at: Long): String {
 }
 
 @Composable fun fileSize(b: Long): String = Formatter.formatShortFileSize(LocalContext.current, b)
+
+/** Date and time for names of photos and recordings, short and without characters that file names cannot hold. */
+fun stamp(context: Context, at: Long): String = java.text.SimpleDateFormat("yyyy-MM-dd HH.mm", java.util.Locale.ROOT).format(java.util.Date(at))

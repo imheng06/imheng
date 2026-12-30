@@ -1,5 +1,12 @@
 package app.mynotes.ui.editor
 
+import java.io.File
+import app.mynotes.domain.FileKind
+import app.mynotes.domain.Ink
+import app.mynotes.domain.Embed
+import app.mynotes.domain.Block
+import app.mynotes.data.NoteRepository
+import app.mynotes.data.AppSettings
 import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +75,7 @@ class EditorViewModel(private val c: AppContainer, val noteId: String, private v
 
     init {
         viewModelScope.launch { load() }
+        viewModelScope.launch { c.recorder.done.collect { d -> if (d.noteId != noteId) return@collect; if (d.text != null) textChannel.send(d.text) else { seen.add(d.ref); insertChannel.send(listOf(Embed(file = d.ref, name = d.name))) } } }
         viewModelScope.launch { c.notes.revisions(noteId).collect { r -> if (r != null && rev != 0 && r > rev && !dirty) writing.withLock { if (r > rev && !dirty) reload() } } }
         viewModelScope.launch {
             c.vault.state.collect { s ->
@@ -82,14 +90,32 @@ class EditorViewModel(private val c: AppContainer, val noteId: String, private v
         phase = try {
             val n = c.notes.load(noteId)
             when {
-                n != null -> { isNew = false; show(n) }
+                n != null -> { isNew = false; c.notes.viewed(noteId); show(n) }
                 isNew -> EditorPhase.Ready("", RichDoc.EMPTY, ++version)
                 else -> EditorPhase.Gone
             }
         } catch (e: VaultLockedException) { EditorPhase.Locked } catch (e: DamagedDataException) { messageChannel.send(UiMessage(R.string.open_failed)); EditorPhase.Gone }
     }
 
-    private fun show(n: NoteContent): EditorPhase { meta = n; rev = n.rev; return EditorPhase.Ready(n.title, n.doc, ++version) }
+    private suspend fun show(n: NoteContent): EditorPhase {
+        meta = n; rev = n.rev
+        // A file that the text does not mention, for example one added by the assistant, is shown at the end.
+        val known = n.doc.fileIds.toSet()
+        val loose = c.notes.attachmentsNow(noteId).filter { it.parentId == null && it.ref !in known }
+        val doc = if (loose.isEmpty()) n.doc else n.doc.copy(blocks = n.doc.blocks + loose.map { Block.of(Embed(file = it.ref, name = it.name, small = it.kind == FileKind.FILE)) } + Block())
+        seen += doc.fileIds
+        return EditorPhase.Ready(n.title, doc, ++version)
+    }
+
+    /** Files that were part of the text while this screen was open. Those taken out are deleted when it closes, so undo can bring them back. */
+    private val seen = HashSet<String>()
+    private val insertChannel = Channel<List<Embed>>(Channel.UNLIMITED)
+    private val textChannel = Channel<String>(Channel.UNLIMITED)
+    val texts = textChannel.receiveAsFlow()
+    /** Objects that belong at the cursor. */
+    val inserts = insertChannel.receiveAsFlow()
+    val noteItems = c.notes.active.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val settings = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
     private suspend fun reload() {
         val old = meta
@@ -126,7 +152,7 @@ class EditorViewModel(private val c: AppContainer, val noteId: String, private v
     private suspend fun write(title: String, doc: RichDoc) = writing.withLock {
         val result: SaveState = try {
             if (isNew) {
-                if (title.isNotBlank() || !doc.isBlank) { val n = c.notes.create(title, doc, newInFolder, noteId); onMain { isNew = false; rev = n.rev; meta = n } }
+                if (title.isNotBlank() || !doc.isBlank) { val n = c.notes.create(title, doc, newInFolder, noteId); if (settings.value.paper != 0) c.notes.setPaper(noteId, settings.value.paper); onMain { isNew = false; rev = n.rev; meta = n } }
                 SaveState.Clean
             } else {
                 val r = c.notes.save(noteId, rev, title, doc)
@@ -161,19 +187,48 @@ class EditorViewModel(private val c: AppContainer, val noteId: String, private v
 
     fun addFiles(uris: List<Uri>) = act {
         if (uris.isEmpty()) return@act
+        val bad = ArrayList<String>()
+        add(uris.size) { i ->
+            val u = uris[i]
+            val f = try { c.importer.stageAttachment(u, meta?.isPrivate == true, settings.value.shrinkPhotos) } catch (e: LowStorageException) { throw e } catch (e: IOException) { null } catch (e: SecurityException) { null }
+            if (f == null) bad.add(u.lastPathSegment?.substringAfterLast('/') ?: "?")
+            f
+        }
+        if (bad.isNotEmpty()) messageChannel.send(UiMessage(R.string.attach_unsupported, bad.joinToString()))
+    }
+
+    /** Stores files made by the app: photos, scans, recordings, drawings. */
+    fun addFile(file: File, name: String, mime: String, extra: String = "", text: String = "") = act { add(1) { c.importer.stageFile(file, name, mime, meta?.isPrivate == true, false, extra, text) } }
+
+    private suspend fun add(n: Int, stage: suspend (Int) -> NoteRepository.NewFile?) {
         busy = true
         try {
             ensure()
-            val bad = ArrayList<String>()
-            for (u in uris) {
-                val f = try { c.importer.stageAttachment(u, meta?.isPrivate == true) } catch (e: LowStorageException) { throw e } catch (e: IOException) { null } catch (e: SecurityException) { null }
-                if (f == null) bad.add(u.lastPathSegment?.substringAfterLast('/') ?: "?") else c.notes.attach(noteId, f.staged, f.name, f.mime, f.width, f.height)
+            for (i in 0 until n) {
+                val f = stage(i) ?: continue
+                val a = c.notes.attach(noteId, f.staged, f.name, f.mime, f.width, f.height, text = f.text, extra = f.extra)
+                seen.add(a.ref)
+                val kind = FileKind.of(f.mime)
+                insertChannel.send(listOf(Embed(file = a.ref, name = a.name, small = kind == FileKind.FILE)))
             }
-            if (bad.isNotEmpty()) messageChannel.send(UiMessage(R.string.attach_unsupported, bad.joinToString()))
         } finally { busy = false }
     }
 
-    fun removeAttachment(id: String) = act { c.notes.removeAttachment(id) }
+    /** An empty sheet is part of the note at once; one that stays empty is still a drawing the user can open again. */
+    fun newDrawing(name: String, open: (String) -> Unit) = act {
+        ensure()
+        val i = Ink(); val s = c.files.stage(i.toJson().byteInputStream(), meta?.isPrivate == true)
+        val a = c.notes.attach(noteId, s, name, FileKind.INK, Ink.WIDTH.toInt(), i.height.toInt())
+        seen.add(a.ref); insertChannel.send(listOf(Embed(file = a.ref, name = a.name))); open(a.id)
+    }
+
+    fun rename(id: String, name: String) = act { c.notes.describe(id, name = name) }
+    fun setText(id: String, text: String) = act { c.notes.describe(id, text = text) }
+    /** Runs [f] with a note that surely exists. */
+    fun withNote(f: () -> Unit) = act { ensure(); f() }
+    fun setPaper(p: Int) = act { ensure(); c.notes.setPaper(noteId, p); meta = meta?.copy(paper = p) }
+    fun archive(v: Boolean) = act { ensure(); c.notes.archive(listOf(noteId), v); meta = meta?.copy(archived = v); messageChannel.send(UiMessage(if (v) R.string.archived_done else R.string.unarchived_done)) }
+    fun duplicate(done: (String) -> Unit) = act { ensure(); c.notes.duplicate(noteId)?.let(done) }
     fun setPinned(v: Boolean) = act { ensure(); c.notes.setPinned(listOf(noteId), v); meta = meta?.copy(pinned = v) }
     fun move(folder: String?) = act { ensure(); c.notes.move(listOf(noteId), folder); meta = meta?.copy(folderId = folder) }
 
@@ -189,7 +244,9 @@ class EditorViewModel(private val c: AppContainer, val noteId: String, private v
     fun trash(done: () -> Unit) = act { flush()?.join(); if (!isNew) c.notes.trash(listOf(noteId)); done() }
 
     override fun onCleared() {
-        flush()
+        val last = (phase as? EditorPhase.Ready)?.doc?.fileIds
+        val saving = flush()
+        if (last != null) { val gone = seen - last.toSet(); if (gone.isNotEmpty()) c.scope.launch { saving?.join(); writing.withLock { if (!dirty) c.notes.removeRefs(noteId, gone) } } }
         // A new note that was left empty is not worth keeping. An older one stays, even if it was emptied.
         if (startedNew) c.scope.launch { writing.withLock { if (!isNew && c.notes.isEmpty(noteId)) c.notes.deleteForever(listOf(noteId)) } }
     }

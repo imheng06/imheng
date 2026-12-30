@@ -26,10 +26,15 @@ import androidx.navigation.compose.rememberNavController
 import app.mynotes.importer.ImportScreen
 import app.mynotes.importer.ImportViewModel
 import app.mynotes.ui.AppFrame
+import app.mynotes.ui.camera.CameraScreen
+import app.mynotes.ui.camera.CameraUse
+import app.mynotes.ui.editor.EditorNav
 import app.mynotes.ui.editor.EditorScreen
 import app.mynotes.ui.editor.EditorViewModel
 import app.mynotes.ui.home.NotesScreen
 import app.mynotes.ui.home.NotesViewModel
+import app.mynotes.ui.ink.InkScreen
+import app.mynotes.ui.ink.InkViewModel
 import app.mynotes.ui.search.SearchScreen
 import app.mynotes.ui.search.SearchViewModel
 import app.mynotes.ui.settings.ActivityLogScreen
@@ -84,11 +89,13 @@ private fun Navigation(target: String?, consumed: () -> Unit) {
     ) {
         composable("home") { NotesScreen(viewModel { NotesViewModel(c, null) }, null, note, { new(null) }, folder, { go("search") }, { go("settings") }, back) }
         composable("folder/{id}") { e -> val id = e.arguments!!.getString("id")!!; NotesScreen(viewModel { NotesViewModel(c, id) }, id, note, { new(id) }, folder, { go("search") }, { go("settings") }, back) }
-        composable("note/{id}?new={new}&folder={folder}") { e ->
+        composable("note/{id}?new={new}&folder={folder}&start={start}") { e ->
             val a = e.arguments!!; val isNew = a.getString("new") == "true"
-            EditorScreen(viewModel { EditorViewModel(c, a.getString("id")!!, a.getString("folder"), isNew) }, isNew, back) { go("file/$it") }
+            EditorScreen(viewModel { EditorViewModel(c, a.getString("id")!!, a.getString("folder"), isNew) }, isNew, EditorNav(back, { go("file/$it") }, note, { }, { go("camera/$it/PHOTO") }, { go("camera/$it/SCAN") }, { go("camera/$it/TEXT") }, { go("ink/$it") }), a.getString("start"))
         }
-        composable("file/{id}") { e -> ViewerScreen(e.arguments!!.getString("id")!!, back) }
+        composable("file/{id}") { e -> ViewerScreen(e.arguments!!.getString("id")!!, back) { go("ink/$it") } }
+        composable("ink/{id}") { e -> InkScreen(viewModel { InkViewModel(c, e.arguments!!.getString("id")!!) }, back) }
+        composable("camera/{note}/{use}") { e -> CameraScreen(e.arguments!!.getString("note")!!, CameraUse.valueOf(e.arguments!!.getString("use")!!), back) }
         composable("search") { SearchScreen(viewModel { SearchViewModel(c, createSavedStateHandle()) }, back, note, folder) }
         composable("trash") { TrashScreen(back) }
         composable("settings") { SettingsScreen(back, ::go) }

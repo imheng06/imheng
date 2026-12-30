@@ -51,6 +51,7 @@ data class AttachmentItem(
     val id: String, val noteId: String, val name: String, val mime: String, val size: Long,
     val width: Int, val height: Int, val isPrivate: Boolean,
     val parentId: String? = null, val text: String = "", val extra: String = "", val createdAt: Long = 0, val ref: String = id,
+    /** Changes whenever the file or a drawing on it changes. */ val version: String = "",
 ) {
     val kind get() = FileKind.of(mime)
     val isImage get() = mime.startsWith("image/")

@@ -1,5 +1,14 @@
 package app.mynotes.importer
 
+import java.io.File
+import app.mynotes.domain.FileInfo
+import android.webkit.MimeTypeMap
+import android.os.ParcelFileDescriptor
+import android.media.MediaMetadataRetriever
+import android.media.ExifInterface
+import android.graphics.pdf.PdfRenderer
+import android.graphics.ImageDecoder
+import android.graphics.Bitmap
 import android.content.ContentResolver
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -168,23 +177,73 @@ class ImportManager(private val resolver: ContentResolver, private val repo: Not
         return (name ?: uri.lastPathSegment ?: "file").substringAfterLast('/').take(120) to resolver.getType(uri).orEmpty()
     }
 
-    /** Copies one file chosen in the editor. Null if it is neither a picture nor a PDF. */
-    suspend fun stageAttachment(uri: Uri, encrypt: Boolean): NoteRepository.NewFile? = withContext(Dispatchers.IO) {
+    /** Copies one file chosen in the editor. With [shrink], large photos are stored smaller. */
+    suspend fun stageAttachment(uri: Uri, encrypt: Boolean, shrink: Boolean = false): NoteRepository.NewFile? = withContext(Dispatchers.IO) {
         val (name, mime) = describe(uri)
         val plain = open(uri).use { store.stage(it) }
         val f = attachment(plain, name, mime) ?: return@withContext null
-        if (!encrypt) return@withContext f
-        try { NoteRepository.NewFile(plain.file.inputStream().use { store.stage(it, encrypt = true) }, f.name, f.mime, f.width, f.height) } finally { plain.file.delete() }
+        seal(if (shrink) shrink(f) else f, encrypt)
     }
 
-    /** Looks at the content, not at the claimed type, and drops the copy if it cannot be shown. */
+    /** A file made by the app itself, such as a photo or a recording. The original is deleted. */
+    suspend fun stageFile(file: File, name: String, mime: String, encrypt: Boolean, shrink: Boolean = false, extra: String = "", text: String = ""): NoteRepository.NewFile? = withContext(Dispatchers.IO) {
+        val f = try { attachment(file.inputStream().use { store.stage(it) }, name, mime) } finally { file.delete() } ?: return@withContext null
+        val g = if (shrink) shrink(f) else f
+        seal(NoteRepository.NewFile(g.staged, g.name, g.mime, g.width, g.height, extra.ifEmpty { g.extra }, text), encrypt)
+    }
+
+    private fun seal(f: NoteRepository.NewFile, encrypt: Boolean): NoteRepository.NewFile {
+        if (!encrypt) return f
+        return try { NoteRepository.NewFile(f.staged.file.inputStream().use { store.stage(it, encrypt = true) }, f.name, f.mime, f.width, f.height, f.extra, f.text) } finally { f.staged.file.delete() }
+    }
+
+    /** Stores a photo with at most [MAX_SIDE] pixels per side, if that really saves space. */
+    private fun shrink(f: NoteRepository.NewFile): NoteRepository.NewFile {
+        val side = maxOf(f.width, f.height)
+        if (f.mime !in PHOTO || side <= MAX_SIDE && f.staged.size < 3L shl 20) return f
+        var small: StagedFile? = null
+        try {
+            var w = 0; var h = 0
+            val b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(f.staged.file)) { d, i, _ ->
+                d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE; val s = MAX_SIDE.toFloat() / maxOf(i.size.width, i.size.height); if (s < 1) d.setTargetSize((i.size.width * s).toInt(), (i.size.height * s).toInt())
+            }
+            w = b.width; h = b.height
+            val t = File.createTempFile("photo", null, f.staged.file.parentFile)
+            try { t.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 88, it) }; if (t.length() < f.staged.size * 0.8) small = t.inputStream().use { store.stage(it) } } finally { t.delete(); b.recycle() }
+            val s = small ?: return f
+            f.staged.file.delete()
+            return NoteRepository.NewFile(s, f.name.substringBeforeLast('.') + ".jpg", "image/jpeg", w, h, f.extra)
+        } catch (e: IOException) { small?.file?.delete(); return f }
+    }
+
+    /** Looks at the content, not only at the claimed type. */
     private fun attachment(s: StagedFile, name: String, declared: String): NoteRepository.NewFile? {
-        if (isPdf(s)) return NoteRepository.NewFile(s, if (name.contains('.')) name else "$name.pdf", "application/pdf")
+        if (s.size == 0L) { s.file.delete(); return null }
+        if (isPdf(s)) {
+            // A PDF that Android cannot show is still kept as it is.
+            val pages = runCatching { ParcelFileDescriptor.open(s.file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd -> PdfRenderer(fd).use { r -> r.openPage(0).use { Triple(r.pageCount, it.width, it.height) } } } }.getOrDefault(Triple(0, 0, 0))
+            return NoteRepository.NewFile(s, if (name.contains('.')) name else "$name.pdf", "application/pdf", pages.second, pages.third, FileInfo(pages = pages.first).toJson())
+        }
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(s.file.path, o)
-        if (o.outWidth > 0 && o.outHeight > 0) return NoteRepository.NewFile(s, name, o.outMimeType ?: declared, o.outWidth, o.outHeight)
-        s.file.delete()
-        return null
+        if (o.outWidth > 0 && o.outHeight > 0) {
+            // Phones store upright photos lying down, together with a note on how to turn them.
+            val turned = try { ExifInterface(s.file).getAttributeInt(ExifInterface.TAG_ORIENTATION, 0) in 5..8 } catch (e: IOException) { false }
+            return NoteRepository.NewFile(s, name, o.outMimeType ?: declared, if (turned) o.outHeight else o.outWidth, if (turned) o.outWidth else o.outHeight)
+        }
+        val type = declared.takeIf { '/' in it && !it.contains('*') && it != "application/octet-stream" } ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
+        // A file that only pretends to be a PDF, a picture or one of the app's own drawings is stored as an ordinary file.
+        if (type.startsWith("application/vnd.mynotes") || type == "application/pdf" || type.startsWith("image/")) return NoteRepository.NewFile(s, name, "application/octet-stream")
+        if (type.startsWith("video/") || type.startsWith("audio/")) try {
+            MediaMetadataRetriever().use { m ->
+                m.setDataSource(s.file.path)
+                fun n(k: Int) = m.extractMetadata(k)?.toLongOrNull() ?: 0
+                val side = n(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) % 180 != 0L
+                val w = n(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH).toInt(); val h = n(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT).toInt()
+                return NoteRepository.NewFile(s, name, type, if (side) h else w, if (side) w else h, FileInfo(duration = n(MediaMetadataRetriever.METADATA_KEY_DURATION)).toJson())
+            }
+        } catch (e: RuntimeException) { return NoteRepository.NewFile(s, name, type) }
+        return NoteRepository.NewFile(s, name, type)
     }
 
     private fun isPdf(s: StagedFile) = s.file.inputStream().use { it.readNBytes(1024) }.toString(Charsets.ISO_8859_1).contains("%PDF-")
@@ -192,6 +251,8 @@ class ImportManager(private val resolver: ContentResolver, private val repo: Not
     companion object {
         const val WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         private const val MAX_TEXT = 8 shl 20
+        private const val MAX_SIDE = 3000
+        private val PHOTO = setOf("image/jpeg", "image/heic", "image/heif", "image/avif")
         /** Types offered in the "import files" picker. */
         val PICKER = arrayOf("text/*", "image/*", "application/pdf", WORD)
     }

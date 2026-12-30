@@ -12,3 +12,6 @@ keystore.properties
 node_modules/
 .wrangler/
 .dev.vars
+# Downloaded by tools/fetch-libs.sh
+app/libs/
+app/src/main/assets/speech/

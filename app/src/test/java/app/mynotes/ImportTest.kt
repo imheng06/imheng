@@ -53,9 +53,9 @@ class ImportTest {
 
     @Test fun imagesAndPdfsTogether() = test {
         val i = Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*").putExtra(Intent.EXTRA_TEXT, "Trip").putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(file("a.png", png()), file("b.png", png(20, 20)), file("c.pdf", pdf), file("v.mp4", ByteArray(50))))
-        val p = c.importer.fromIntent(i); assertEquals(listOf("v.mp4"), p.skipped); assertEquals(3, p.drafts.single().files.size)
+        val p = c.importer.fromIntent(i); assertTrue(p.skipped.isEmpty()); assertEquals(4, p.drafts.single().files.size)
         val id = commit(p).single(); val a = c.notes.attachmentsNow(id)
-        assertEquals(listOf("a.png", "b.png", "c.pdf"), a.map { it.name }); assertEquals(40 to 30, a[0].width to a[0].height); assertTrue(a[2].isPdf)
+        assertEquals(listOf("a.png", "b.png", "c.pdf", "v.mp4"), a.map { it.name }); assertEquals(40 to 30, a[0].width to a[0].height); assertTrue(a[2].isPdf)
         assertNotNull(c.notes.active.first().single().firstImageId); assertEquals(0, staged())
     }
 
@@ -78,7 +78,9 @@ class ImportTest {
     @Test fun hostileAndBrokenInput() = test {
         val own = Uri.fromFile(app.getDatabasePath("mynotes.db"))
         val p = c.importer.fromIntent(Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, own)); assertTrue(p.drafts.isEmpty()); assertEquals(1, p.skipped.size)
-        assertTrue(c.importer.prepare(null, "  ", null, listOf(file("x.docx", "no zip".toByteArray()), file("fake.pdf", "text".toByteArray()), file("empty.png", ByteArray(0)))).drafts.isEmpty())
+        // Broken files are kept as they are, but nothing trusts what they claim to be. Empty ones are left out.
+        val b = c.importer.prepare(null, "  ", null, listOf(file("x.docx", "no zip".toByteArray()), file("fake.pdf", "text".toByteArray()), file("fake.png", "text".toByteArray()), file("empty.png", ByteArray(0))))
+        assertEquals(setOf("x.docx", "empty.png"), b.skipped.toSet()); val f = b.drafts.flatMap { it.files }; assertEquals(2, f.size); assertTrue(f.none { it.mime == "application/pdf" || it.mime.startsWith("image/") }); b.drafts.forEach(c.importer::discard)
         assertTrue(c.importer.fromIntent(Intent(Intent.ACTION_SEND)).drafts.isEmpty()); assertEquals(0, staged())
     }
 

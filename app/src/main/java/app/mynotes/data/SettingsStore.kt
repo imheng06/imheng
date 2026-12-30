@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.mynotes.security.SecretBox
@@ -29,6 +30,19 @@ data class AppSettings(
     val lockAfterMs: Long = 30_000,
     val recentSearches: List<String> = emptyList(),
     val lastBackupAt: Long = 0,
+    val groupByDate: Boolean = true,
+    /** Ticked checklist items move below the open ones. */
+    val sortChecked: Boolean = false,
+    /** Large photos are stored with at most 3000 pixels per side. */
+    val shrinkPhotos: Boolean = true,
+    /** Photos taken in the app are also put into the phone's gallery. */
+    val savePhotos: Boolean = false,
+    /** Background of new notes: 0 plain, 1 lines, 2 grid. */
+    val paper: Int = 0,
+    /** Language of new transcripts and scans: "en" or "km". */
+    val speech: String = "en",
+    /** The keyboard opens right away in an existing note. */
+    val openEditing: Boolean = false,
 )
 
 /** One Claude account that was allowed to connect. */
@@ -52,6 +66,9 @@ class SettingsStore(private val store: DataStore<Preferences>, private val box: 
         val sort = stringPreferencesKey("sort"); val view = stringPreferencesKey("view")
         val lock = booleanPreferencesKey("app_lock"); val lockAfter = longPreferencesKey("lock_after")
         val recent = stringPreferencesKey("recent"); val lastBackup = longPreferencesKey("last_backup")
+        val signature = stringPreferencesKey("signature")
+        val group = booleanPreferencesKey("group_date"); val sortChecked = booleanPreferencesKey("sort_checked"); val shrink = booleanPreferencesKey("shrink_photos")
+        val savePhotos = booleanPreferencesKey("save_photos"); val paper = intPreferencesKey("paper"); val speech = stringPreferencesKey("speech"); val openEditing = booleanPreferencesKey("open_editing")
         val ai = booleanPreferencesKey("ai_on"); val aiRead = booleanPreferencesKey("ai_read"); val aiWrite = booleanPreferencesKey("ai_write")
         val aiUrl = stringPreferencesKey("ai_url"); val aiKey = stringPreferencesKey("ai_key"); val aiGrants = stringPreferencesKey("ai_grants")
     }
@@ -62,6 +79,7 @@ class SettingsStore(private val store: DataStore<Preferences>, private val box: 
         AppSettings(
             pick(p[K.theme], ThemeMode.SYSTEM), (p[K.font] ?: 1f).coerceIn(MIN_FONT, MAX_FONT), pick(p[K.sort], SortOrder.EDITED), pick(p[K.view], ViewMode.LIST),
             p[K.lock] ?: false, p[K.lockAfter] ?: 30_000, strings(p[K.recent]), p[K.lastBackup] ?: 0,
+            p[K.group] ?: true, p[K.sortChecked] ?: false, p[K.shrink] ?: true, p[K.savePhotos] ?: false, p[K.paper] ?: 0, p[K.speech] ?: "en", p[K.openEditing] ?: false,
         )
     }.distinctUntilChanged()
 
@@ -79,6 +97,15 @@ class SettingsStore(private val store: DataStore<Preferences>, private val box: 
     suspend fun setFontScale(v: Float) { store.edit { it[K.font] = v } }
     suspend fun setSort(v: SortOrder) { store.edit { it[K.sort] = v.name } }
     suspend fun setView(v: ViewMode) { store.edit { it[K.view] = v.name } }
+    suspend fun signature(): String? = store.data.first()[K.signature]?.let(box::open)
+    suspend fun setSignature(ink: String?) { store.edit { if (ink == null) it.remove(K.signature) else it[K.signature] = box.seal(ink) } }
+    suspend fun setGroupByDate(v: Boolean) { store.edit { it[K.group] = v } }
+    suspend fun setSortChecked(v: Boolean) { store.edit { it[K.sortChecked] = v } }
+    suspend fun setShrinkPhotos(v: Boolean) { store.edit { it[K.shrink] = v } }
+    suspend fun setSavePhotos(v: Boolean) { store.edit { it[K.savePhotos] = v } }
+    suspend fun setPaper(v: Int) { store.edit { it[K.paper] = v } }
+    suspend fun setSpeech(v: String) { store.edit { it[K.speech] = v } }
+    suspend fun setOpenEditing(v: Boolean) { store.edit { it[K.openEditing] = v } }
     suspend fun setAppLock(v: Boolean) { store.edit { it[K.lock] = v } }
     suspend fun setLockAfter(ms: Long) { store.edit { it[K.lockAfter] = ms } }
     suspend fun setLastBackup(at: Long) { store.edit { it[K.lastBackup] = at } }

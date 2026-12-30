@@ -12,6 +12,8 @@ import app.mynotes.data.files.StagedFile
 import app.mynotes.domain.Block
 import app.mynotes.domain.Embed
 import app.mynotes.domain.FileKind
+import app.mynotes.domain.Ink
+import app.mynotes.domain.Markup
 import app.mynotes.domain.RichDoc
 import app.mynotes.domain.SearchText
 import app.mynotes.domain.Tags
@@ -238,16 +240,21 @@ class NoteRepository(
     ) else AttachmentEntity(id, noteId, fileName, name, SearchText.normalize(name), mime, size, sha, w, h, false, null, createdAt, ref, parentId, text, SearchText.normalize(text), extra)
 
     fun attachments(noteId: String): Flow<List<AttachmentItem>> =
-        combine(att.observe(noteId), vault.state) { l, _ -> l.map(::toItem) }.flowOn(Dispatchers.IO)
+        combine(att.observe(noteId), vault.state) { l, _ -> val i = l.map(::toItem); i.map { x -> i.filter { it.parentId == x.ref }.let { k -> if (k.isEmpty()) x else x.copy(version = x.version + k.joinToString("") { it.version }) } } }.flowOn(Dispatchers.IO)
 
     suspend fun attachmentsNow(noteId: String): List<AttachmentItem> = withContext(Dispatchers.IO) { att.forNote(noteId).map(::toItem) }
 
     private fun toItem(a: AttachmentEntity): AttachmentItem {
         val m = try { meta(a) } catch (e: VaultLockedException) { PrivateFileMeta("", "") } catch (e: DamagedDataException) { PrivateFileMeta("", "") }
-        return AttachmentItem(a.id, a.noteId, m.name, a.mime, a.size, a.width, a.height, a.isPrivate, a.parentId, m.text, m.extra, a.createdAt, a.ref)
+        return AttachmentItem(a.id, a.noteId, m.name, a.mime, a.size, a.width, a.height, a.isPrivate, a.parentId, m.text, m.extra, a.createdAt, a.ref, a.fileName)
     }
 
     suspend fun attachmentEntity(id: String): AttachmentEntity? = att.get(id)
+
+    /** Drawings that lie on top of a file. */
+    suspend fun layersOf(a: AttachmentEntity): List<AttachmentEntity> = if (a.isImage || a.isPdf) att.children(a.noteId, a.ref).filter { it.mime == FileKind.MARKUP } else emptyList()
+    fun ink(a: AttachmentEntity): Ink = Ink.fromJson(files.open(a).use { it.readBytes() }.decodeToString())
+    fun markup(a: AttachmentEntity): Markup = Markup.fromJson(files.open(a).use { it.readBytes() }.decodeToString())
 
     /** Attaches a completely copied file. The note must exist; a private note needs a file staged encrypted. */
     suspend fun attach(
@@ -301,7 +308,7 @@ class NoteRepository(
     val allFiles: Flow<List<AttachmentItem>> = att.observeAll().map { l -> l.map(::toItem) }.flowOn(Dispatchers.IO)
 
     /** A file ready to be stored together with a new note. */
-    class NewFile(val staged: StagedFile, val name: String, val mime: String, val width: Int = 0, val height: Int = 0)
+    class NewFile(val staged: StagedFile, val name: String, val mime: String, val width: Int = 0, val height: Int = 0, val extra: String = "", val text: String = "")
 
     /** Creates a note with all its files in one step: either everything is stored or nothing. */
     suspend fun createWithFiles(title: String, doc: RichDoc, folderId: String?, list: List<NewFile>, importHash: String? = null): String = withContext(Dispatchers.IO) {
@@ -314,7 +321,7 @@ class NoteRepository(
                 val placed = list.mapIndexed { i, f -> Block.of(Embed(file = ids[i], name = f.name, small = !(f.mime.startsWith("image/") || f.mime.startsWith("video/")))) }
                 val id = create(title, if (placed.isEmpty()) doc else doc.copy(blocks = (if (doc.isBlank) emptyList() else doc.blocks) + placed + Block()), folderId).id
                 list.forEachIndexed { i, f ->
-                    att.insert(attachment(ids[i], id, names[i], f.name, f.staged.sha256, f.mime, f.staged.size, f.width, f.height, false, now() + i))
+                    att.insert(attachment(ids[i], id, names[i], f.name, f.staged.sha256, f.mime, f.staged.size, f.width, f.height, false, now() + i, null, f.text, f.extra))
                 }
                 if (importHash != null) db.misc().putImport(ImportRecord(importHash, id, now()))
                 id
@@ -324,6 +331,9 @@ class NoteRepository(
 
     /** The note that an identical earlier import created, if it still exists. */
     suspend fun importedBefore(hash: String): Boolean = db.misc().importRecord(hash)?.let { dao.get(it.noteId) != null } ?: false
+
+    /** Deletes files that were taken out of a note's text while it was open. */
+    suspend fun removeRefs(noteId: String, refs: Collection<String>) = withContext(Dispatchers.IO) { att.forNote(noteId).filter { it.ref in refs }.forEach { removeAttachment(it.id) } }
 
     suspend fun removeAttachment(id: String) = withContext(Dispatchers.IO) {
         val a = att.get(id) ?: return@withContext

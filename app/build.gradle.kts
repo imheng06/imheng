@@ -26,7 +26,8 @@ android {
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    androidResources { localeFilters += listOf("en", "km") }
+    // Speech models are read straight from the APK, which only works uncompressed.
+    androidResources { localeFilters += listOf("en", "km"); noCompress += listOf("onnx", "ort", "traineddata") }
 
     signingConfigs {
         if (signing.containsKey("storeFile")) create("release") {
@@ -42,8 +43,9 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
+            ndk { abiFilters += "arm64-v8a" }
         }
-        debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-debug" }
+        debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-debug"; ndk { abiFilters += listOf("arm64-v8a", "x86_64") } }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -88,6 +90,15 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.serialization)
     implementation(libs.coroutines)
+    implementation(libs.camera.core)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.video)
+    implementation(libs.camera.view)
+    implementation(libs.pdfbox)
+    implementation(libs.compress)
+    // Fetched by tools/fetch-libs.sh, which checks its fingerprint.
+    implementation(files("libs/sherpa-onnx.aar"))
 
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.junit)

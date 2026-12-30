@@ -26,25 +26,37 @@ import androidx.compose.ui.unit.sp
 import app.mynotes.R
 import app.mynotes.data.ThemeMode
 
+// White and soft neutral greys; colour is kept for things that can be tapped or that matter.
 private val Light = lightColorScheme(
-    primary = Color(0xFF1F6F5C), onPrimary = Color.White, primaryContainer = Color(0xFFD3EBE2), onPrimaryContainer = Color(0xFF07382C),
-    secondary = Color(0xFF4A635A), onSecondary = Color.White, secondaryContainer = Color(0xFFDDE8E3), onSecondaryContainer = Color(0xFF14231D),
-    tertiary = Color(0xFF8A5F00), onTertiary = Color.White, tertiaryContainer = Color(0xFFFFE6AE), onTertiaryContainer = Color(0xFF3A2700),
-    background = Color(0xFFF5F8F6), onBackground = Color(0xFF14201C), surface = Color(0xFFF5F8F6), onSurface = Color(0xFF14201C),
-    surfaceVariant = Color(0xFFE4EBE7), onSurfaceVariant = Color(0xFF52625B), outline = Color(0xFF7D8D86), outlineVariant = Color(0xFFD3DCD7),
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White, surfaceContainer = Color(0xFFECF1EE), surfaceContainerHigh = Color(0xFFE6ECE9), surfaceContainerHighest = Color(0xFFDFE7E3),
-    error = Color(0xFFB3261E), errorContainer = Color(0xFFF9DEDC), onErrorContainer = Color(0xFF410E0B),
+    primary = Color(0xFF1B6E5A), onPrimary = Color.White, primaryContainer = Color(0xFFDDEFE9), onPrimaryContainer = Color(0xFF0B3E31),
+    secondary = Color(0xFF5B5F63), onSecondary = Color.White, secondaryContainer = Color(0xFFEDEEF0), onSecondaryContainer = Color(0xFF1C1E20),
+    tertiary = Color(0xFF8F6200), onTertiary = Color.White, tertiaryContainer = Color(0xFFFFEDC2), onTertiaryContainer = Color(0xFF3A2700),
+    background = Color(0xFFF6F6F7), onBackground = Color(0xFF1B1C1E), surface = Color(0xFFF6F6F7), onSurface = Color(0xFF1B1C1E),
+    surfaceVariant = Color(0xFFECEDEF), onSurfaceVariant = Color(0xFF64676C), outline = Color(0xFF8D9095), outlineVariant = Color(0xFFE3E4E7),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White, surfaceContainer = Color(0xFFFBFBFC), surfaceContainerHigh = Color(0xFFECEDEF), surfaceContainerHighest = Color(0xFFE6E7EA),
+    error = Color(0xFFBA2A20), errorContainer = Color(0xFFFBE4E1), onErrorContainer = Color(0xFF410E0B),
 )
 
 private val Dark = darkColorScheme(
-    primary = Color(0xFF86D3BB), onPrimary = Color(0xFF00382B), primaryContainer = Color(0xFF16513F), onPrimaryContainer = Color(0xFFBCEBDB),
-    secondary = Color(0xFFB2CCC1), onSecondary = Color(0xFF1D352C), secondaryContainer = Color(0xFF2B3F37), onSecondaryContainer = Color(0xFFD3E5DD),
-    tertiary = Color(0xFFF2C25C), onTertiary = Color(0xFF402D00), tertiaryContainer = Color(0xFF5A4200), onTertiaryContainer = Color(0xFFFFE1A0),
-    background = Color(0xFF0E1412), onBackground = Color(0xFFE1E8E4), surface = Color(0xFF0E1412), onSurface = Color(0xFFE1E8E4),
-    surfaceVariant = Color(0xFF26302C), onSurfaceVariant = Color(0xFFA6B5AE), outline = Color(0xFF7B8A83), outlineVariant = Color(0xFF2F3A35),
-    surfaceContainerLowest = Color(0xFF0A0F0D), surfaceContainerLow = Color(0xFF18201D), surfaceContainer = Color(0xFF1B2421), surfaceContainerHigh = Color(0xFF232D29), surfaceContainerHighest = Color(0xFF2C3733),
-    error = Color(0xFFF2B8B5), errorContainer = Color(0xFF8C1D18), onErrorContainer = Color(0xFFF9DEDC),
+    primary = Color(0xFF7FD1B9), onPrimary = Color(0xFF00382B), primaryContainer = Color(0xFF1D4A3D), onPrimaryContainer = Color(0xFFC2EDDF),
+    secondary = Color(0xFFC3C6CA), onSecondary = Color(0xFF2B2D30), secondaryContainer = Color(0xFF34363A), onSecondaryContainer = Color(0xFFE4E5E8),
+    tertiary = Color(0xFFF0C264), onTertiary = Color(0xFF402D00), tertiaryContainer = Color(0xFF54400F), onTertiaryContainer = Color(0xFFFFE5AE),
+    background = Color(0xFF121314), onBackground = Color(0xFFE9EAEC), surface = Color(0xFF121314), onSurface = Color(0xFFE9EAEC),
+    surfaceVariant = Color(0xFF2A2C2F), onSurfaceVariant = Color(0xFFA5A8AD), outline = Color(0xFF7E8186), outlineVariant = Color(0xFF2E3033),
+    surfaceContainerLowest = Color(0xFF0E0F10), surfaceContainerLow = Color(0xFF1D1E20), surfaceContainer = Color(0xFF1A1B1D), surfaceContainerHigh = Color(0xFF26282B), surfaceContainerHighest = Color(0xFF303236),
+    error = Color(0xFFF2A9A2), errorContainer = Color(0xFF7A221B), onErrorContainer = Color(0xFFFBE0DD),
 )
+
+/** The page one writes on. */
+val ColorScheme.page: Color @Composable get() = if (LocalDark.current) Color(0xFF121314) else Color.White
+
+/** Text colours and highlighters. A note stores only their number, so both themes stay readable. */
+private val InkLight = intArrayOf(0, 0xFFC0291F.toInt(), 0xFFAD5700.toInt(), 0xFF1D7440.toInt(), 0xFF1D5FBE.toInt(), 0xFF7A3FB8.toInt(), 0xFF71757A.toInt())
+private val InkDark = intArrayOf(0, 0xFFFF9A91.toInt(), 0xFFFFB76B.toInt(), 0xFF86D9A2.toInt(), 0xFF97BEFF.toInt(), 0xFFD3AEFA.toInt(), 0xFF9FA3A9.toInt())
+private val MarkLight = intArrayOf(0, 0xFFFFF0A3.toInt(), 0xFFFFD5DC.toInt(), 0xFFCDEFD3.toInt(), 0xFFCFE4FF.toInt(), 0xFFE7D8FB.toInt())
+private val MarkDark = intArrayOf(0, 0xFF5E5210.toInt(), 0xFF6B2D3A.toInt(), 0xFF24542F.toInt(), 0xFF21476E.toInt(), 0xFF4B3569.toInt())
+fun textColors(dark: Boolean) = if (dark) InkDark else InkLight
+fun markColors(dark: Boolean) = if (dark) MarkDark else MarkLight
 
 /** Folder colours, chosen to stay apart from each other in both themes. The database stores the index. */
 private val FolderLight = listOf(0xFF1F6F5C, 0xFF2F62B5, 0xFF7A4BB0, 0xFFB43A6B, 0xFFC2491D, 0xFF9A6A00, 0xFF56761B, 0xFF5C6A66).map { Color(it) }
@@ -72,7 +84,7 @@ private val Type = Typography(
     labelLarge = style(14, 22, 600), labelMedium = style(12, 19, 500), labelSmall = style(11, 18, 500),
 )
 
-private val Corners = Shapes(small = RoundedCornerShape(8.dp), medium = RoundedCornerShape(14.dp), large = RoundedCornerShape(20.dp), extraLarge = RoundedCornerShape(26.dp))
+private val Corners = Shapes(small = RoundedCornerShape(8.dp), medium = RoundedCornerShape(12.dp), large = RoundedCornerShape(16.dp), extraLarge = RoundedCornerShape(22.dp))
 
 @Composable
 fun MyNotesTheme(mode: ThemeMode = ThemeMode.SYSTEM, fontScale: Float = 1f, content: @Composable () -> Unit) {

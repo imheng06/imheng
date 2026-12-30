@@ -221,6 +221,30 @@ class RichEditText(context: Context) : EditText(context) {
     /** Ticks or unticks every selected item. */
     fun checkAll(on: Boolean) = edit { selectedLines { s, e, k -> if (k.type == BlockType.CHECK) setLine(text, s, e, k.copy(checked = on)) } }
 
+    fun checkEvery(on: Boolean) = edit { val t = text; forLines(t, 0, t.length) { s, e -> val k = lineSpan(t, s, e)?.k; if (k?.type == BlockType.CHECK) setLine(t, s, e, k.copy(checked = on)) } }
+    fun deleteChecked() = applyDoc(toDoc().let { d -> d.copy(blocks = d.blocks.filterNot { it.type == BlockType.CHECK && it.checked }.ifEmpty { listOf(PLAIN) }) }, 0)
+    /** Puts ticked items below the open ones in every checklist of the note. */
+    fun sortCheckedNow() {
+        val l = toDoc().blocks; val out = ArrayList<Block>(); var i = 0
+        while (i < l.size) {
+            if (l[i].type != BlockType.CHECK) { out.add(l[i++]); continue }
+            val groups = ArrayList<List<Block>>(); val level = l[i].indent
+            while (i < l.size && l[i].type == BlockType.CHECK) { val f = family(l, i).let { r -> if (l[i].indent < level) i..i else r }; groups.add(l.slice(f)); i = f.last + 1 }
+            groups.sortedBy { it[0].checked }.forEach(out::addAll)
+        }
+        applyDoc(RichDoc(blocks = out), 0)
+    }
+
+    /** Writes a result behind the line it belongs to. */
+    fun insertAfter(line: String, what: String) {
+        val t = text; var end = -1
+        forLines(t, 0, t.length) { s, e -> if (end < 0 && t.substring(s, e) == line) end = e }
+        if (end >= 0) { setSelection(end); insert(RichDoc(blocks = listOf(Block(runs = listOf(Run((if (line.endsWith(' ')) "" else " ") + what)))))) }
+    }
+
+    /** Works out numbers and results at once, for a view that is only used to print. */
+    internal fun settle() { quietly { renumber() }; solve() }
+
     fun toggleCheckAt(offset: Int): Boolean {
         val t = text
         val s = lineStart(t, offset); val e = lineEnd(t, offset)
