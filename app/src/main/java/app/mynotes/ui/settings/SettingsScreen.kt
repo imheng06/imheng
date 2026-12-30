@@ -119,7 +119,7 @@ fun SettingsScreen(back: (() -> Unit)?, go: (String) -> Unit) {
         }
         SectionTitle(stringResource(R.string.data))
         Group {
-            SettingRow(stringResource(R.string.backup), R.drawable.ic_upload, if (s.lastBackupAt == 0L) stringResource(R.string.backup_never) else stringResource(R.string.backup_last, app.mynotes.ui.common.longDate(s.lastBackupAt))) { go("backup") }
+            SettingRow(stringResource(R.string.backup), R.drawable.ic_upload, if (s.lastBackupAt == 0L) stringResource(if ((account?.lastSync ?: 0) > 0) R.string.backup_never_cloud else R.string.backup_never) else stringResource(R.string.backup_last, app.mynotes.ui.common.longDate(s.lastBackupAt))) { go("backup") }
             SettingRow(stringResource(R.string.import_title), R.drawable.ic_download, "Vivo Notes, ${stringResource(R.string.import_files_body)}") { go("import") }
             SettingRow(stringResource(R.string.storage), R.drawable.ic_storage) { go("storage") }
             SettingRow(stringResource(R.string.trash), R.drawable.ic_trash) { go("trash") }

@@ -114,7 +114,7 @@ export class Workspace extends DurableObject {
 
     if (is("GET", "account")) return json({
       seq: this.seq(), bytes: this.db.databaseSize, notes: this.one("SELECT COUNT(*) AS c FROM items WHERE key >= 'n:' AND key < 'n;' AND data IS NOT NULL").c,
-      files: this.one("SELECT COUNT(*) AS c, COALESCE(SUM(size), 0) AS s FROM files").s,
+      files: this.one("SELECT COUNT(*) AS c FROM items WHERE key >= 'a:' AND key < 'a;' AND data IS NOT NULL").c,
       devices: this.all("SELECT id, name, created, seen FROM devices ORDER BY seen DESC").map((d) => ({ ...d, current: d.id === me.id })),
     });
     if (is("POST", "password")) {

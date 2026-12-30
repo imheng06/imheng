@@ -67,6 +67,7 @@ test("files arrive complete, once, and only then may a note use them", async () 
   const parts = []; for (let i = 0, n = 1; i < n; i++) { const r = await b.raw("GET", `file/${h}/${i}`); n = +r.headers.get("x-parts"); parts.push(Buffer.from(await r.arrayBuffer())); }
   assert.equal(sha(Buffer.concat(parts)), h);
   await assert.rejects(a.call("PUT", `file/${"b".repeat(64)}/0?parts=1&size=5`, new Uint8Array(3)), { code: "damaged" });
+  { const i = await (await a.raw("GET", "account")).json(); assert.ok(i.files < 100, "a number of files, not of bytes"); }
   const empty = await a.upload(new Uint8Array(0)); assert.equal((await b.raw("GET", `file/${empty}/0`)).status, 200);
 });
 

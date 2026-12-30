@@ -38,8 +38,8 @@ data class CloudFile(
     val ref: String? = null, val parentId: String? = null, val text: String = "", val extra: String = "",
 )
 
-/** [waiting] files wait for Wi-Fi, [failed] items could not be sent, [copies] notes were kept twice because both sides changed them. */
-data class SyncReport(val received: Int = 0, val sent: Int = 0, val copies: Int = 0, val waiting: Int = 0, val failed: Int = 0, val otherVault: Boolean = false)
+/** [waiting] files wait for Wi-Fi ([held] of them to be sent), [failed] items could not be sent, [copies] notes were kept twice because both sides changed them. */
+data class SyncReport(val received: Int = 0, val sent: Int = 0, val copies: Int = 0, val waiting: Int = 0, val failed: Int = 0, val otherVault: Boolean = false, val held: Int = 0)
 
 /**
  * Keeps this phone and the cloud the same. The phone's database is always the one the app works with; this
@@ -71,7 +71,10 @@ class SyncEngine(private val db: AppDatabase, private val files: AttachmentStore
         var received = 0; var sent = 0; var copies = 0; var locked = false
         val failed = HashSet<String>(); var otherVault = false
 
-        suspend fun report() = SyncReport(received, sent, copies, dao.pending().count { it.key !in failed } + dao.dirty().count { it.key.startsWith("a:") && it.key !in failed && !withFiles }, failed.size, otherVault)
+        suspend fun report(): SyncReport {
+            val held = if (withFiles) 0 else dao.dirty().count { it.key.startsWith("a:") && it.key !in failed }
+            return SyncReport(received, sent, copies, dao.pending().count { it.key !in failed } + held, failed.size, otherVault, held)
+        }
 
         // --- From the cloud ------------------------------------------------------------------------------
 

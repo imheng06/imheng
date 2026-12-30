@@ -76,7 +76,7 @@ internal fun cloudLine(a: CloudAccount?, s: CloudState): String = when {
     s.status == CloudStatus.FULL -> stringResource(R.string.cloud_full)
     s.status == CloudStatus.PHONE_FULL -> stringResource(R.string.err_storage)
     s.status == CloudStatus.FAILED -> stringResource(R.string.cloud_failed)
-    a.lastSync == 0L || s.dirty > 0 -> stringResource(R.string.cloud_waiting)
+    a.lastSync == 0L || s.toSend > 0 -> stringResource(R.string.cloud_waiting)
     else -> stringResource(R.string.cloud_done, longDate(a.lastSync))
 }
 
@@ -158,7 +158,7 @@ private fun Account(a: CloudAccount) {
     }
     val r = s.report
     val notes = buildList {
-        if (s.dirty > 0) add(pluralStringResource(R.plurals.cloud_dirty, s.dirty, s.dirty))
+        if (s.toSend > 0) add(pluralStringResource(R.plurals.cloud_dirty, s.toSend, s.toSend))
         if (r.waiting > 0) add(pluralStringResource(R.plurals.cloud_wifi_waiting, r.waiting, r.waiting))
         if (r.copies > 0) add(pluralStringResource(R.plurals.cloud_copies, r.copies, r.copies))
         if (r.failed > 0) add(pluralStringResource(R.plurals.cloud_not_sent, r.failed, r.failed))

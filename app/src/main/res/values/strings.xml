@@ -698,4 +698,5 @@
     <string name="loose_notes">Notes without a folder</string>
     <string name="backup_some_hint">Folders inside a chosen folder are included.</string>
     <string name="err_files_coming">Some files of this note are still being downloaded. Try again in a moment.</string>
+    <string name="backup_never_cloud">No backup yet. Your notes are in your cloud account, but whatever is deleted or changed by mistake changes there too. A backup protects you from that too.</string>
 </resources>

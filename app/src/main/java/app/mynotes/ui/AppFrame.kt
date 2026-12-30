@@ -71,7 +71,7 @@ private fun LockScreen() {
     val res = LocalResources.current
     suspend fun ask() {
         // If the user removed the phone's screen lock there is nothing left to check against.
-        if (!Fingerprint.lockAvailable(activity) || Fingerprint.confirm(activity, res.getString(R.string.app_locked))) c.lock.unlocked()
+        if (!activity.getSystemService(android.app.KeyguardManager::class.java).isDeviceSecure || Fingerprint.confirm(activity, res.getString(R.string.app_locked))) c.lock.unlocked()
     }
     LaunchedEffect(Unit) { ask() }
     Box(Modifier.fillMaxSize(), Alignment.Center) {

@@ -38,7 +38,10 @@ import java.io.IOException
 
 enum class CloudStatus { OFF, WAITING, SYNCING, DONE, OFFLINE, SIGNED_OUT, FULL, PHONE_FULL, FAILED }
 
-data class CloudState(val status: CloudStatus = CloudStatus.OFF, val report: SyncReport = SyncReport(), /** Changes still to be sent. */ val dirty: Int = 0, val done: Int = 0, val total: Int = 0)
+data class CloudState(val status: CloudStatus = CloudStatus.OFF, val report: SyncReport = SyncReport(), /** Changes still to be sent. */ val dirty: Int = 0, val done: Int = 0, val total: Int = 0) {
+    /** Without the files that wait for Wi-Fi. */
+    val toSend get() = (dirty - report.held).coerceAtLeast(0)
+}
 
 /**
  * Decides when to synchronise: soon after a change, at once when the cloud reports something while the app is
