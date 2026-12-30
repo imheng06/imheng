@@ -3,6 +3,7 @@ package com.imheng.screencoach
 import android.app.ActivityManager
 import android.app.NotificationManager
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.os.Debug
 import android.os.Process
 import android.util.Log
@@ -150,8 +151,7 @@ class EyeFlowTest {
             device.swipe(it.centerX(), it.centerY(), device.displayWidth - 1, device.displayHeight * 2 / 3, 20)
         }
         waitUntil("it does not move") { find("eye").visibleBounds.right > device.displayWidth * 9 / 10 }
-        find("eye").longClick()
-        find("stop")
+        openControls()
         shot("eye_2_moved")
         val place = find("eye").visibleBounds
         // Many home screens do not turn, but apps and games do.
@@ -159,8 +159,7 @@ class EyeFlowTest {
         find("goal")
         turnPhone(landscape = true)
         waitUntil("it left its edge") { find("eye").visibleBounds.right > device.displayWidth * 9 / 10 }
-        find("eye").longClick()
-        find("stop")
+        openControls()
         shot("eye_3_turned")
         turnPhone(landscape = false)
 
@@ -259,6 +258,11 @@ class EyeFlowTest {
     }
 
     private fun find(id: String) = waitFor(id, 10, By.res(app.packageName, id))
+
+    private fun openControls() {
+        if (!isOnScreen("card")) find("eye").longClick()
+        waitUntil("the controls cover the eye") { !Rect.intersects(find("card").visibleBounds, find("eye").visibleBounds) }
+    }
 
     /** Presses one of the eye's controls. They close by themselves, so on a slow phone they may have to be opened again. */
     private fun control(id: String) {

@@ -16,6 +16,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.TextView
 import androidx.core.view.isVisible
@@ -184,22 +185,32 @@ class Overlay(private val context: Context, private val actions: Actions) {
             View.MeasureSpec.makeMeasureSpec(cardParams.width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(screen.y, View.MeasureSpec.AT_MOST),
         )
-        val gap = (6 * density).toInt()
-        val bars = (96 * density).toInt()
-        fun next(eyeAt: Int, room: Int, cardSize: Int) =
-            if (eyeAt + size + gap + cardSize <= room) eyeAt + size + gap else maxOf(0, eyeAt - gap - cardSize)
+        val room = withoutBars(screen)
+        fun next(eyeWanted: Int, room: Int, cardSize: Int): Int {
+            val gap = (6 * density).toInt()
+            // Android keeps the eye out of the bars, so it can be less far than wanted.
+            val eyeAt = minOf(eyeWanted, room - size)
+            return if (eyeAt + size + gap + cardSize <= room) eyeAt + size + gap else maxOf(0, eyeAt - gap - cardSize)
+        }
         // Beside the eye when the phone is turned, otherwise below or above it.
         if (screen.x > screen.y) {
-            cardParams.x = next(eyeParams.x, screen.x - bars, cardParams.width)
+            cardParams.x = next(eyeParams.x, room.x, cardParams.width)
             cardParams.y = eyeParams.y
         } else {
             cardParams.x = eyeParams.x
-            cardParams.y = next(eyeParams.y, screen.y - bars, card.measuredHeight)
+            cardParams.y = next(eyeParams.y, room.y, card.measuredHeight)
         }
         if (card.isAttachedToWindow) windows.updateViewLayout(card, cardParams)
     }
 
     private fun screen() = screenSize(context)
+
+    /** Width and height that these windows can use while the status and navigation bars are showing. */
+    private fun withoutBars(screen: Point): Point {
+        if (Build.VERSION.SDK_INT < 30) return screen
+        val bars = windows.maximumWindowMetrics.windowInsets.getInsets(WindowInsets.Type.systemBars())
+        return Point(screen.x - bars.left - bars.right, screen.y - bars.top - bars.bottom)
+    }
 
     companion object {
         const val CONTROLS_MS = 20_000L
