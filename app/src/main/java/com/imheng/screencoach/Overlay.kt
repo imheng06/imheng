@@ -101,13 +101,13 @@ class Overlay(private val context: Context, private val actions: Actions) {
         listOf(eye, card).filter { it.isAttachedToWindow }.forEach(windows::removeViewImmediate)
     }
 
-    /** The card closes by itself when there was time to read it. */
-    fun showText(text: String) {
+    /** The card closes by itself when there was time to read it, or to use the controls. */
+    fun showText(text: String, stayMs: Long = 6_000 + text.length * 70L) {
         message.text = text
         card.isVisible = true
         place()
         handler.removeCallbacks(closeCard)
-        handler.postDelayed(closeCard, 6_000 + text.length * 70L)
+        handler.postDelayed(closeCard, stayMs)
     }
 
     /** A grey eye means that no pictures are taken. */
@@ -124,7 +124,7 @@ class Overlay(private val context: Context, private val actions: Actions) {
 
     private fun resize(steps: Int) {
         settings.eyeSizeDp = EyePlace.resize(settings.eyeSizeDp, steps)
-        showText(message.text.toString())
+        showText(message.text.toString(), CONTROLS_MS)
     }
 
     @SuppressLint("ClickableViewAccessibility") // performClick and performLongClick are called below.
@@ -201,8 +201,9 @@ class Overlay(private val context: Context, private val actions: Actions) {
 
     private fun screen() = screenSize(context)
 
-    private companion object {
-        const val CARD_DP = 288
+    companion object {
+        const val CONTROLS_MS = 20_000L
+        private const val CARD_DP = 288
     }
 }
 

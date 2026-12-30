@@ -141,11 +141,10 @@ class EyeFlowTest {
 
         // Hold the eye for its controls: bigger, smaller, and dragged to the right edge, where it stays when turned.
         val normal = find("eye").visibleBounds.width()
-        find("eye").longClick()
-        repeat(2) { find("bigger").click() }
+        repeat(2) { control("bigger") }
         waitUntil("it does not grow") { find("eye").visibleBounds.width() > normal * 5 / 4 }
         shot("eye_1_bigger")
-        repeat(8) { find("smaller").click() }
+        repeat(8) { control("smaller") }
         waitUntil("it does not shrink") { find("eye").visibleBounds.width() < normal * 3 / 4 }
         find("eye").visibleBounds.let {
             device.swipe(it.centerX(), it.centerY(), device.displayWidth - 1, device.displayHeight * 2 / 3, 20)
@@ -155,6 +154,9 @@ class EyeFlowTest {
         find("stop")
         shot("eye_2_moved")
         val place = find("eye").visibleBounds
+        // Many home screens do not turn, but apps and games do.
+        openApp()
+        find("goal")
         turnPhone(landscape = true)
         waitUntil("it left its edge") { find("eye").visibleBounds.right > device.displayWidth * 9 / 10 }
         find("eye").longClick()
@@ -163,8 +165,7 @@ class EyeFlowTest {
         turnPhone(landscape = false)
 
         // Hidden: only the eye is gone. The notification still asks Claude, and brings the eye back to its place.
-        find("eye").longClick()
-        find("hide").click()
+        control("hide")
         waitUntil("the eye is still there") { !isOnScreen("eye") }
         assertEquals(EyeState(running = true), EyeService.state.value)
         device.openNotification()
@@ -181,13 +182,11 @@ class EyeFlowTest {
         shot("eye_4_paused")
         Thread.sleep(3_000 * slow)
         assertTrue("a picture was taken while paused", !device.hasObject(By.textStartsWith("Fake Claude")))
-        find("eye").longClick()
-        find("pause").click()
+        control("pause")
         waitUntil("it does not resume") { !EyeService.state.value.paused }
         find("eye").click()
         arrivedInClaudeApp("portrait")
-        find("eye").longClick()
-        find("stop").click()
+        control("stop")
         waitUntil("Stop next to the eye does nothing") { !EyeService.state.value.running }
         waitUntil("the eye is still there") { !isOnScreen("eye") }
     }
@@ -260,6 +259,12 @@ class EyeFlowTest {
     }
 
     private fun find(id: String) = waitFor(id, 10, By.res(app.packageName, id))
+
+    /** Presses one of the eye's controls. They close by themselves, so on a slow phone they may have to be opened again. */
+    private fun control(id: String) {
+        if (!isOnScreen("card")) find("eye").longClick()
+        find(id).click()
+    }
 
     private fun waitForText(text: String) =
         waitFor("text", 15, By.text(Pattern.compile(".*" + Pattern.quote(text) + ".*", Pattern.CASE_INSENSITIVE or Pattern.DOTALL)))

@@ -115,7 +115,9 @@ class EyeService : Service(), Overlay.Actions {
 
     override fun onHideClicked() = showOrHideEye()
 
-    override fun onEyeHeld() = say(getString(if (state.value.paused) R.string.paused else R.string.controls))
+    override fun onEyeHeld() {
+        overlay?.showText(getString(if (state.value.paused) R.string.paused else R.string.controls), Overlay.CONTROLS_MS)
+    }
 
     /** While paused no picture can be taken, whatever the user taps. */
     override fun onPauseClicked() {
