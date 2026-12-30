@@ -20,7 +20,7 @@ class NoteBody(context: Context, val edit: RichEditText, private val make: (Embe
     var paper = 0; set(v) { if (field != v) { field = v; invalidate() } }
     private val ink = Paint()
 
-    init { setWillNotDraw(false); addView(edit); edit.onObjects = ::sync }
+    init { setWillNotDraw(false); addView(edit); edit.onObjects = ::sync; edit.onFind = { q, now, r, c, at -> for (s in slots) (s.item.view as? TableView)?.find(q, if (s.span === now) Triple(r, c, at) else null) } }
 
     /** Matches views to the objects in the text again, keeping as many views as possible. */
     fun sync() {

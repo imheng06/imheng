@@ -27,6 +27,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import app.mynotes.domain.SearchText
 import androidx.compose.ui.unit.dp
 import app.mynotes.R
 import app.mynotes.data.NoteItem
@@ -39,7 +44,7 @@ import app.mynotes.ui.theme.pin
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun NoteCard(n: NoteItem, grid: Boolean, picked: Boolean, folder: FolderEntity?, modifier: Modifier = Modifier, snippet: String? = null, longClick: (() -> Unit)? = null, simple: Boolean = false, last: Boolean = true, click: () -> Unit) = Surface(
+fun NoteCard(n: NoteItem, grid: Boolean, picked: Boolean, folder: FolderEntity?, modifier: Modifier = Modifier, snippet: String? = null, find: List<String> = emptyList(), longClick: (() -> Unit)? = null, simple: Boolean = false, last: Boolean = true, click: () -> Unit) = Surface(
     modifier.fillMaxWidth().clip(if (simple) RectangleShape else MaterialTheme.shapes.medium).combinedClickable(onLongClick = longClick, onClick = click).semantics { selected = picked },
     shape = if (simple) RectangleShape else MaterialTheme.shapes.medium, color = if (picked) MaterialTheme.colorScheme.primaryContainer else if (simple) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surfaceContainerLow,
     border = if (picked && !simple) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
@@ -51,12 +56,12 @@ fun NoteCard(n: NoteItem, grid: Boolean, picked: Boolean, folder: FolderEntity?,
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val untitled = stringResource(if (n.locked) R.string.locked_note else R.string.untitled)
                     if (n.icon.isNotEmpty()) Text(n.icon, Modifier.padding(end = 8.dp), style = MaterialTheme.typography.titleMedium)
-                    Text(n.heading.ifBlank { untitled }, Modifier.weight(1f), if (n.heading.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface, maxLines = if (grid) 2 else 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                    Text(marked(n.heading.ifBlank { untitled }, find, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)), Modifier.weight(1f), if (n.heading.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface, maxLines = if (grid) 2 else 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
                     if (n.isPrivate) AppIcon(if (n.locked) R.drawable.ic_lock else R.drawable.ic_unlock, stringResource(R.string.locked_note), Modifier.padding(start = 6.dp).size(17.dp), MaterialTheme.colorScheme.onSurfaceVariant)
                     if (n.pinned) AppIcon(R.drawable.ic_pin, stringResource(R.string.pinned), Modifier.padding(start = 6.dp).size(17.dp), MaterialTheme.colorScheme.pin)
                 }
                 val text = if (n.locked) stringResource(R.string.locked_hint) else snippet ?: n.below
-                if (text.isNotBlank()) Text(if (grid) text else text.replace('\n', ' '), Modifier.padding(top = 2.dp), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (grid) 6 else 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                if (text.isNotBlank()) Text(marked(if (grid) text else text.replace('\n', ' '), find, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)), Modifier.padding(top = 2.dp), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (grid) 6 else 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                 Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                     @Composable fun small(t: String, m: Modifier = Modifier) = Text(t, m, MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                     small(shortDate(n.updatedAt), if (simple) Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.extraSmall).padding(horizontal = 6.dp) else Modifier)
@@ -69,4 +74,10 @@ fun NoteCard(n: NoteItem, grid: Boolean, picked: Boolean, folder: FolderEntity?,
         }
         if (simple && !last) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
+}
+
+/** Puts a colour behind every word that was searched for. */
+private fun marked(s: String, find: List<String>, color: Color): AnnotatedString = if (find.isEmpty()) AnnotatedString(s) else buildAnnotatedString {
+    append(s)
+    for (t in find) { var from = 0; while (true) { val r = SearchText.find(s, t, from) ?: break; addStyle(SpanStyle(background = color), r.first, r.last + 1); from = r.last + 1 } }
 }

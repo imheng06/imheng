@@ -48,7 +48,7 @@ enum class Inline { BOLD, ITALIC, UNDERLINE, STRIKE }
 data class EditorStatus(
     val type: BlockType = BlockType.PARAGRAPH, val inline: Set<Inline> = emptySet(), val canUndo: Boolean = false, val canRedo: Boolean = false,
     val highlight: Int = 0, val color: Int = 0, val align: Align = Align.START, val indent: Int = 0, val link: String? = null, val selecting: Boolean = false,
-    /** Characters in the text, without the objects. */ val characters: Int = 0,
+    /** Characters in the text, tables included. */ val characters: Int = 0,
 )
 
 /** Something in the text that was tapped. */
@@ -87,7 +87,7 @@ class RichEditText(context: Context) : EditText(context) {
 
     private var ready = false
     private var internal = 0
-    private var status = EditorStatus()
+    internal var status = EditorStatus(); private set
     /** Formatting chosen with the toolbar for the next typed character. */
     private var pending: Run? = null
 
@@ -704,9 +704,13 @@ class RichEditText(context: Context) : EditText(context) {
         val t = text; val s = t.getSpanStart(o)
         if (s < 0 || o.embed == e) return o
         remember()
+        return putObject(o, e).also { changed() }
+    }
+
+    private fun putObject(o: ObjectSpan, e: Embed): ObjectSpan {
+        val t = text; val s = t.getSpanStart(o)
         val n = ObjectSpan(e, look).also { it.height = o.height; it.hidden = o.hidden }
         quietly { t.removeSpan(o); t.setSpan(n, s, s + 1, INK); setLine(t, s, s + 1, Block.of(e)) }
-        changed()
         return n
     }
 
@@ -755,37 +759,48 @@ class RichEditText(context: Context) : EditText(context) {
 
     // --- Find --------------------------------------------------------------------------------------------
 
-    private var found: List<IntRange> = emptyList()
+    /** A match: [r] in the text, or [cell] in one field of the table that lies at [r]. */
+    private class Hit(val r: IntRange, val row: Int = 0, val col: Int = 0, val cell: IntRange? = null)
+    private var found: List<Hit> = emptyList()
     private var foundAt = -1
+
+    /** Shows matches inside tables: the text that is looked for, and the field of the current match, if it is in a table. */
+    internal var onFind: (query: String, now: ObjectSpan?, row: Int, col: Int, at: Int) -> Unit = { _, _, _, _, _ -> }
 
     /** Marks all places where [query] occurs and returns how many there are. */
     fun find(query: String): Int {
         val t = text
         t.getSpans(0, t.length, FindSpan::class.java).forEach { t.removeSpan(it) }
         val q = SearchText.normalize(query)
-        val l = ArrayList<IntRange>()
+        val l = ArrayList<Hit>()
+        fun all(s: String, add: (IntRange) -> Unit) { var from = 0; while (l.size < 2000) { val r = SearchText.find(s, q, from) ?: break; add(r); from = r.last + 1 } }
         if (q.isNotEmpty()) {
-            val s = t.toString(); var from = 0
-            while (l.size < 2000) { val r = SearchText.find(s, q, from) ?: break; l.add(r); from = r.last + 1 }
+            all(t.toString()) { l.add(Hit(it)) }
+            for (o in objects()) { val at = t.getSpanStart(o); o.embed?.table?.rows?.forEachIndexed { r, row -> row.forEachIndexed { c, s -> all(s) { l.add(Hit(at..at, r, c, it)) } } } }
+            l.sortBy { it.r.first }
         }
         found = l; foundAt = -1
-        l.forEach { t.setSpan(FindSpan(look, false), it.first, it.last + 1, INK) }
+        l.forEach { if (it.cell == null) t.setSpan(FindSpan(look, false), it.r.first, it.r.last + 1, INK) }
+        onFind(q, null, 0, 0, 0); this.query = q
         invalidate()
         return l.size
     }
+    private var query = ""
 
     /** Goes to the next or previous match and returns its number, starting at 1. */
     fun findStep(by: Int): Int {
         if (found.isEmpty()) return 0
         val from = selectionStart
-        foundAt = if (foundAt < 0) found.indexOfFirst { it.first >= from }.let { if (it < 0) 0 else it } else (foundAt + by).mod(found.size)
-        val r = found[foundAt]; val t = text
+        foundAt = if (foundAt < 0) found.indexOfFirst { it.r.first >= from }.let { if (it < 0) 0 else it } else (foundAt + by).mod(found.size)
+        val h = found[foundAt]; val t = text
         t.getSpans(0, t.length, FindSpan::class.java).filter { it.now }.forEach { t.removeSpan(it) }
-        reveal(r.first)
-        t.setSpan(FindSpan(look, true), r.first, r.last + 1, INK)
-        setSelection(r.first); invalidate()
+        reveal(h.r.first)
+        if (h.cell == null) { t.setSpan(FindSpan(look, true), h.r.first, h.r.last + 1, INK); onFind(query, null, 0, 0, 0) } else onFind(query, tableAt(h.r.first), h.row, h.col, h.cell.first)
+        setSelection(h.r.first); invalidate()
         return foundAt + 1
     }
+
+    private fun tableAt(at: Int) = text.getSpans(at, at + 1, ObjectSpan::class.java).firstOrNull { it.embed?.table != null }
 
     private fun reveal(at: Int) {
         // A match inside a collapsed section opens that section.
@@ -799,22 +814,30 @@ class RichEditText(context: Context) : EditText(context) {
     }
 
     fun replaceFound(query: String, with: String) {
-        val r = found.getOrNull(foundAt) ?: return
+        val h = found.getOrNull(foundAt) ?: return
         val keep = foundAt
-        edit { swap(r, with) }
-        setSelection((r.first + with.length).coerceAtMost(length()))
+        edit { swap(h, with) }
+        if (h.cell != null) onObjects()
+        setSelection((h.r.first + if (h.cell == null) with.length else 0).coerceAtMost(length()))
         if (find(query) > 0) { foundAt = -1; if (keep < found.size) { foundAt = keep - 1; findStep(1) } else findStep(1) }
     }
 
     fun replaceAll(query: String, with: String): Int {
         val l = found; if (l.isEmpty()) return 0
-        edit { for (r in l.asReversed()) swap(r, with) }
+        edit { for (h in l.asReversed()) swap(h, with) }
+        if (l.any { it.cell != null }) onObjects()
         find(query)
         return l.size
     }
 
-    private fun swap(r: IntRange, with: String) {
-        val t = text; val st = inkAt(t, r.first); val s = with.replace('\n', ' ')
+    private fun swap(h: Hit, with: String) {
+        val t = text; val r = h.r; val s = with.replace('\n', ' ')
+        if (h.cell != null) {
+            val o = tableAt(r.first) ?: return; val e = o.embed!!; val b = e.table!!
+            putObject(o, e.copy(table = b.copy(rows = b.rows.mapIndexed { i, x -> if (i != h.row) x else x.mapIndexed { j, y -> if (j == h.col) y.replaceRange(h.cell, s) else y } })))
+            return
+        }
+        val st = inkAt(t, r.first)
         t.replace(r.first, r.last + 1, s); restyle(t, r.first, r.first + s.length) { st }
         retag(t, lineStart(t, r.first), lineEnd(t, r.first))
     }
@@ -983,7 +1006,8 @@ class RichEditText(context: Context) : EditText(context) {
         if (n != status) { status = n; onStatus(n) }
     }
 
-    private fun characters(t: CharSequence): Int { var n = 0; for (i in 0 until t.length) { val c = t[i]; if (c != OBJ && c != '\n' && !c.isLowSurrogate()) n++ }; return n }
+    private fun characters(t: CharSequence): Int = count(t) + objects().sumOf { o -> o.embed?.table?.rows?.sumOf { r -> r.sumOf(::count) } ?: 0 }
+    private fun count(t: CharSequence): Int { var n = 0; for (i in 0 until t.length) { val c = t[i]; if (c != OBJ && c != '\n' && !c.isLowSurrogate()) n++ }; return n }
 
     private companion object {
         const val LINE = Spanned.SPAN_INCLUSIVE_INCLUSIVE

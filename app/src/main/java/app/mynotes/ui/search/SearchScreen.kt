@@ -133,7 +133,7 @@ fun SearchScreen(vm: SearchViewModel, back: () -> Unit, openNote: (String) -> Un
                 }
             } else if (u.query == q) {
                 items(u.folders, { "f${it.id}" }) { f -> Suggestion(R.drawable.ic_folder, u.tree.pathName(f.id), folderColor(f.color)) { vm.remember(); openFolder(f.id) } }
-                items(u.results, { it.note.id }) { r -> NoteCard(r.note, false, false, u.tree.byId[r.note.folderId], snippet = r.snippet.ifBlank { null }) { vm.remember(); openNote(r.note.id) } }
+                items(u.results, { it.note.id }) { r -> NoteCard(r.note, false, false, u.tree.byId[r.note.folderId], snippet = r.snippet.ifBlank { null }, find = remember(u.query) { SearchText.terms(u.query) }) { vm.remember(); openNote(r.note.id) } }
                 if (u.results.isEmpty() && u.folders.isEmpty()) item { EmptyState(R.drawable.ic_search, if (q.isBlank()) stringResource(R.string.nothing_here) else stringResource(R.string.no_results, q)) }
                 if (u.hiddenPrivate) item { Body(stringResource(R.string.search_locked), Modifier.padding(8.dp)) }
             }

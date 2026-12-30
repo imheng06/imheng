@@ -1,5 +1,9 @@
 package app.mynotes
 
+import app.mynotes.domain.Run
+import app.mynotes.domain.BlockType
+import app.mynotes.domain.Block
+import app.mynotes.domain.RichDoc
 import androidx.room.withTransaction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.mynotes.data.FolderDeletion
@@ -137,6 +141,13 @@ class NotesTest {
         assertEquals("edited secret", c.notes.load(n.id)!!.doc.plainText)
         assertEquals("secretname.pdf", c.notes.attachmentsNow(n.id).single().name)
         assertEquals(file, c.files.open(c.notes.attachmentEntity(c.notes.attachmentsNow(n.id).single().id)!!).use { it.readBytes().decodeToString() })
+    }
+
+    @Test fun collapsingASectionIsKeptButIsNoEdit() = test {
+        fun doc(folded: Boolean) = RichDoc(blocks = listOf(Block(BlockType.HEADING, runs = listOf(Run("H")), folded = folded)) + text("below").blocks)
+        val n = c.notes.create("t", doc(false)); Thread.sleep(5)
+        val r = c.notes.save(n.id, n.rev, "t", doc(true))!!; assertEquals(n.updatedAt, r.updatedAt); assertTrue(c.notes.load(n.id)!!.doc.blocks[0].folded)
+        assertTrue(c.notes.save(n.id, r.rev, "t2", doc(true))!!.updatedAt > n.updatedAt)
     }
 
     @Test fun aNoteWithOnlyAFileIsCalledLikeTheFile() = test {

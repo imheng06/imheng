@@ -125,6 +125,15 @@ class EditorTest {
         e.setSelection(0); e.findStep(1); e.replaceFound("ខ្មែរ", "Y"); assertEquals(1, e.find("Y"))
     }
 
+    @Test fun findInTables() {
+        val t = Embed(table = Table(listOf(listOf("Item", "ខ្មែរ rice"), listOf("Rice rice", "4500"))))
+        load(b(PARAGRAPH, "rice first"), Block.of(t), b(PARAGRAPH, "last rice")); assertEquals(5, e.find("rice"))
+        assertEquals("text and table in reading order", listOf(1, 2, 3, 4, 5, 1), List(6) { e.findStep(1) })
+        e.findStep(1); e.replaceFound("rice", "corn"); assertEquals("ខ្មែរ corn", e.toDoc().blocks[1].embed!!.table!!.rows[0][1]); assertEquals(4, e.find("rice"))
+        assertEquals(4, e.replaceAll("rice", "egg")); assertEquals(listOf(listOf("Item", "ខ្មែរ corn"), listOf("egg egg", "4500")), e.toDoc().blocks[1].embed!!.table!!.rows); assertEquals(listOf("egg first", "last egg"), lines().let { listOf(it.first(), it.last()) })
+        e.undo(); assertEquals(4, e.find("rice"))
+    }
+
     @Test fun checklistOrder() {
         load(b(CHECK, "a"), b(CHECK, "a1").copy(indent = 1), b(CHECK, "b"), b(CHECK, "c", true), b(PARAGRAPH, "end")); e.sortChecked = true
         e.toggleCheckAt(0); assertEquals(listOf("b", "a", "a1", "c", "end"), lines()); assertEquals(listOf(false, true, true, true, false), e.toDoc().blocks.map { it.checked })

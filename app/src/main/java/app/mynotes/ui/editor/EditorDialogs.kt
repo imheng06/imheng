@@ -195,7 +195,7 @@ private fun MenuSheet(vm: EditorViewModel, fields: EditorFields, private: Boolea
         SheetRow(R.drawable.ic_archive, if (archived) R.string.unarchive else R.string.archive_note) { close(); vm.archive(!archived) }
         SheetRow(R.drawable.ic_trash, R.string.move_to_trash, true, click = trash)
         val b = remember { fields.doc().blocks }; val words = remember { b.sumOf { it.text.split(Regex("[\\s\u200B]+")).count(String::isNotBlank) } }
-        Text(stringResource(R.string.note_counts, words, b.sumOf { it.text.length }), Modifier.padding(20.dp, 10.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+        Text(stringResource(R.string.note_counts, words, fields.body.status.characters), Modifier.padding(20.dp, 10.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
     }
 }
 

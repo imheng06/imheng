@@ -120,7 +120,10 @@ class NoteRepository(
                 dao.insert(entity(old.copy(id = copy, title = (old.title + " (2)").trim(), pinned = false, rev = 1)))
                 att.forNote(id).forEach { att.insert(it.copyFor(UUID.randomUUID().toString(), copy)) }
             }
-            val new = old.copy(title = clean, doc = doc, updatedAt = now(), rev = e.rev + 1)
+            // Collapsing a section is remembered, but it is no change to what the note says.
+            fun open(d: RichDoc) = d.normalized().let { x -> x.copy(blocks = x.blocks.map { b -> if (b.folded) b.copy(folded = false) else b }) }
+            val same = old.title == clean && open(old.doc) == open(doc)
+            val new = old.copy(title = clean, doc = doc, updatedAt = if (same) e.updatedAt else now(), rev = e.rev + 1)
             dao.update(entity(new))
             SaveResult(new.rev, new.updatedAt, copy)
         }

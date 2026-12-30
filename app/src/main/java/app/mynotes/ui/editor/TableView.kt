@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.text.Editable
 import android.text.InputType
+import android.text.Spanned
 import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
@@ -22,6 +23,7 @@ import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.PopupMenu
 import app.mynotes.R
+import app.mynotes.domain.SearchText
 import app.mynotes.domain.Table
 import kotlin.math.abs
 
@@ -76,6 +78,16 @@ class TableView(context: Context, private val look: LineLook) : HorizontalScroll
             }
             return super.onTextContextMenuItem(id)
         }
+    }
+
+    /** Marks the text that is looked for. [now] is the row, column and place of the current match. */
+    fun find(query: String, now: Triple<Int, Int, Int>?) {
+        for (c in grid.cells) {
+            val t = c.text; t.getSpans(0, t.length, FindSpan::class.java).forEach { t.removeSpan(it) }
+            var from = 0
+            while (query.isNotEmpty()) { val r = SearchText.find(t.toString(), query, from) ?: break; t.setSpan(FindSpan(look, now == Triple(c.row, c.col, r.first)), r.first, r.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); from = r.last + 1 }
+        }
+        if (now != null) grid.cells.getOrNull(now.first * table.columns + now.second)?.let { c -> post { smoothScrollTo((c.left - width / 3).coerceAtLeast(0), 0) } }
     }
 
     private fun build() {
