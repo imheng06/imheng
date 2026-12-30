@@ -2,7 +2,7 @@
     <string name="app_name">Screen Coach</string>
     <string name="start">ចាប់ផ្ដើម</string>
     <string name="stop">ឈប់</string>
-    <string name="how">១. ចុច ចាប់ផ្ដើម រួចបើកហ្គេម ឬកម្មវិធីរបស់អ្នក។\n២. ចុចរូបភ្នែកពណ៌បៃតង ពេលអ្នកត្រូវការជំនួយ។\n៣. កម្មវិធី Claude របស់អ្នកនឹងបើកឡើង ជាមួយរូបអេក្រង់។ ចុច ផ្ញើ (Send) នៅទីនោះ រួចអានដំបូន្មាន។\n\nឥតគិតថ្លៃ៖ វាប្រើតែដែនកំណត់ប្រើប្រាស់ធម្មតានៃកម្មវិធី Claude របស់អ្នក។ រូបត្រូវបានថតតែពេលអ្នកចុច ហើយបញ្ជូនទៅតែកម្មវិធី Claude របស់អ្នកប៉ុណ្ណោះ។</string>
+    <string name="how">១. ចុច ចាប់ផ្ដើម រួចបើកហ្គេម ឬកម្មវិធីរបស់អ្នក។\n២. ចុចរូបភ្នែកពណ៌បៃតង ពេលអ្នកត្រូវការជំនួយ។\n៣. កម្មវិធី Claude របស់អ្នកនឹងបើកឡើង ជាមួយរូបអេក្រង់។ ចុច ផ្ញើ (Send) នៅទីនោះ រួចអានដំបូន្មាន។\n៤. ចុចរូបភ្នែកឱ្យជាប់ ដើម្បីប្ដូរទំហំ លាក់ ផ្អាក ឬឈប់។\n\nឥតគិតថ្លៃ៖ វាប្រើតែដែនកំណត់ប្រើប្រាស់ធម្មតានៃកម្មវិធី Claude របស់អ្នក។ រូបត្រូវបានថតតែពេលអ្នកចុច ហើយបញ្ជូនទៅតែកម្មវិធី Claude របស់អ្នកប៉ុណ្ណោះ។</string>
     <string name="goal_hint">តើអ្នកកំពុងធ្វើអ្វី? (មិនចាំបាច់)\nឧទាហរណ៍៖ Mobile Legends ខ្ញុំលេង tank</string>
     <string name="khmer">ឆ្លើយជាភាសាខ្មែរ</string>
     <string name="claude_app_title">សូមដំឡើងកម្មវិធី Claude ជាមុនសិន</string>
@@ -27,9 +27,20 @@
     <string name="open_blocked">ទូរស័ព្ទរបស់អ្នកមិនឱ្យខ្ញុំបើក Claude ទេ។ សូមចុចលើការជូនដំណឹងនៅខាងលើអេក្រង់។</string>
     <string name="eye">សួរ Claude អំពីអេក្រង់នេះ</string>
     <string name="close">បិទ</string>
-    <string name="ready">រួចរាល់ហើយ។ សូមបើកហ្គេមរបស់អ្នក រួចចុចរូបភ្នែកពណ៌បៃតង ពេលអ្នកត្រូវការជំនួយ។</string>
+    <string name="ready">រួចរាល់ហើយ។ ចុចរូបភ្នែកពណ៌បៃតង ពេលអ្នកត្រូវការជំនួយ។ ចុចឱ្យជាប់ ដើម្បីមើលប៊ូតុងបញ្ជា។</string>
     <string name="ready_no_eye">រួចរាល់ហើយ។ សូមបើកហ្គេមរបស់អ្នក។ ពេលអ្នកត្រូវការជំនួយ សូមចុច សួរ Claude ក្នុងការជូនដំណឹងនៅខាងលើ។</string>
     <string name="err_black">អេក្រង់ខ្មៅ។ កម្មវិធីនេះប្រហែលជាហាមថតអេក្រង់។</string>
     <string name="err_no_picture">ខ្ញុំមើលអេក្រង់មិនឃើញទេ។ សូមព្យាយាមម្ដងទៀត។</string>
     <string name="err_other">មានបញ្ហា៖ %1$s</string>
+    <string name="pause">ផ្អាក</string>
+    <string name="resume">បន្ត</string>
+    <string name="smaller">តូចជាង</string>
+    <string name="bigger">ធំជាង</string>
+    <string name="hide">លាក់</string>
+    <string name="hide_eye">លាក់រូបភ្នែក</string>
+    <string name="show_eye">បង្ហាញរូបភ្នែក</string>
+    <string name="controls">អូសរូបភ្នែក ដើម្បីផ្លាស់ទីវា។</string>
+    <string name="paused">បានផ្អាក។ ខ្ញុំមិនថតរូបទេ រហូតដល់អ្នកចុច បន្ត។</string>
+    <string name="running_paused">បានផ្អាក។ គ្មានការថតរូបទេ</string>
+    <string name="eye_hidden">រូបភ្នែកត្រូវបានលាក់ ប៉ុន្តែនៅតែរួចរាល់។ បង្ហាញវាវិញក្នុងការជូនដំណឹង ឬក្នុងកម្មវិធី។</string>
 </resources>

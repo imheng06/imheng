@@ -32,7 +32,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: ./gradlew connectedReleaseAndroidTest; code=$?; adb pull /sdcard/Download/shots shots || true; adb logcat -d > logcat.txt; exit $code
+          script: ./gradlew connectedReleaseAndroidTest; code=$?; adb pull /sdcard/Download/shots shots || true; adb logcat -d > logcat.txt; grep -E "Evidence|TestRunner|FATAL EXCEPTION" logcat.txt; exit $code
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -6,6 +6,17 @@
         android:orientation="vertical" android:padding="24dp">
         <com.google.android.material.button.MaterialButton android:id="@+id/start" style="@style/BigButton"
             android:text="@string/start" />
+        <LinearLayout android:id="@+id/app_controls" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="8dp" android:visibility="gone">
+            <com.google.android.material.button.MaterialButton android:id="@+id/app_pause"
+                style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp"
+                android:layout_height="60dp" android:layout_marginEnd="8dp" android:layout_weight="1"
+                android:text="@string/pause" android:textSize="16sp" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/app_eye"
+                style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp"
+                android:layout_height="60dp" android:layout_weight="1" android:text="@string/hide_eye"
+                android:textSize="16sp" />
+        </LinearLayout>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="24dp" android:layout_marginBottom="32dp" android:lineSpacingMultiplier="1.15"
             android:text="@string/how" android:textAppearance="?attr/textAppearanceBodyLarge" />

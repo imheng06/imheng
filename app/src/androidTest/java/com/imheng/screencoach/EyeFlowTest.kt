@@ -103,8 +103,8 @@ class EyeFlowTest {
         // Stop ends everything.
         openApp()
         find("start").click()
-        assertTrue("the eye is still there", device.wait(Until.gone(By.res(app.packageName, "eye")), 10_000 * slow))
-        assertEquals(false, EyeService.running.value)
+        waitUntil("Stop in the app does nothing") { !EyeService.state.value.running }
+        waitUntil("the eye is still there") { !isOnScreen("eye") }
         assertTrue("the notification is still there", !hasNotification(EyeService.RUNNING_ID, seconds = 1))
         assertTrue("screen sharing goes on", !device.executeShellCommand("dumpsys display").contains("\"ScreenCoach\""))
     }
@@ -122,7 +122,7 @@ class EyeFlowTest {
         arrivedInClaudeApp("portrait")
         shot("skip_3_claude_app")
         tapInNotification("Stop")
-        waitUntil("Stop in the notification does nothing") { !EyeService.running.value }
+        waitUntil("Stop in the notification does nothing") { !EyeService.state.value.running }
 
         // Android ends the sharing, as when the phone is locked: the user is told, with one tap to start again.
         openApp()
@@ -131,7 +131,65 @@ class EyeFlowTest {
         answerSharingQuestion()
         instrumentation.runOnMainSync { EyeService.current!!.grabber!!.projection.stop() }
         assertTrue("nobody told the user", hasNotification(EyeService.STOPPED_ID))
-        waitUntil("it goes on without screen sharing") { !EyeService.running.value }
+        waitUntil("it goes on without screen sharing") { !EyeService.state.value.running }
+    }
+
+    @Test fun controlTheEye() {
+        openApp()
+        start()
+        device.pressHome()
+
+        // Hold the eye for its controls: bigger, smaller, and dragged to the right edge, where it stays when turned.
+        val normal = find("eye").visibleBounds.width()
+        find("eye").longClick()
+        repeat(2) { find("bigger").click() }
+        waitUntil("it does not grow") { find("eye").visibleBounds.width() > normal * 5 / 4 }
+        shot("eye_1_bigger")
+        repeat(8) { find("smaller").click() }
+        waitUntil("it does not shrink") { find("eye").visibleBounds.width() < normal * 3 / 4 }
+        find("eye").visibleBounds.let {
+            device.swipe(it.centerX(), it.centerY(), device.displayWidth - 1, device.displayHeight * 2 / 3, 20)
+        }
+        waitUntil("it does not move") { find("eye").visibleBounds.right > device.displayWidth * 9 / 10 }
+        find("eye").longClick()
+        find("stop")
+        shot("eye_2_moved")
+        val place = find("eye").visibleBounds
+        turnPhone(landscape = true)
+        waitUntil("it left its edge") { find("eye").visibleBounds.right > device.displayWidth * 9 / 10 }
+        find("eye").longClick()
+        find("stop")
+        shot("eye_3_turned")
+        turnPhone(landscape = false)
+
+        // Hidden: only the eye is gone. The notification still asks Claude, and brings the eye back to its place.
+        find("eye").longClick()
+        find("hide").click()
+        waitUntil("the eye is still there") { !isOnScreen("eye") }
+        assertEquals(EyeState(running = true), EyeService.state.value)
+        device.openNotification()
+        waitForText("Tap here to ask Claude about your screen").click()
+        arrivedInClaudeApp("portrait")
+        device.pressHome()
+        tapInNotification("Show the eye")
+        assertEquals("it came back elsewhere", place, find("eye").visibleBounds)
+
+        // Paused: no picture, whatever the user taps. The card next to the eye resumes and stops.
+        tapInNotification("Pause")
+        waitForText("I take no pictures")
+        find("eye").click()
+        shot("eye_4_paused")
+        Thread.sleep(3_000 * slow)
+        assertTrue("a picture was taken while paused", !device.hasObject(By.textStartsWith("Fake Claude")))
+        find("eye").longClick()
+        find("pause").click()
+        waitUntil("it does not resume") { !EyeService.state.value.paused }
+        find("eye").click()
+        arrivedInClaudeApp("portrait")
+        find("eye").longClick()
+        find("stop").click()
+        waitUntil("Stop next to the eye does nothing") { !EyeService.state.value.running }
+        waitUntil("the eye is still there") { !isOnScreen("eye") }
     }
 
     @Test fun costsNothingAndStaysLight() {
@@ -142,7 +200,7 @@ class EyeFlowTest {
         openApp()
         start()
         find("eye")
-        device.wait(Until.gone(By.res(app.packageName, "card")), 30_000 * slow)
+        waitUntil("the message does not close") { !isOnScreen("card") }
 
         // Waiting for a tap takes no work.
         val cpuBefore = Process.getElapsedCpuTime()
@@ -180,11 +238,20 @@ class EyeFlowTest {
         device.executeShellCommand("screencap -p $SHOTS/$name.png")
     }
 
-    /** Polls with a fresh view of the screen: UiAutomator can keep an outdated copy of floating windows. */
+    /** UiAutomator can keep an outdated copy of floating windows, also of ones that are gone. This makes it forget. */
+    private fun lookAgain() {
+        instrumentation.uiAutomation.serviceInfo = instrumentation.uiAutomation.serviceInfo
+    }
+
+    private fun isOnScreen(id: String): Boolean {
+        lookAgain()
+        return device.hasObject(By.res(app.packageName, id))
+    }
+
     private fun waitFor(what: String, seconds: Int, selector: BySelector): UiObject2 {
         val end = System.currentTimeMillis() + seconds * 1000 * slow
         while (System.currentTimeMillis() < end) {
-            instrumentation.uiAutomation.serviceInfo = instrumentation.uiAutomation.serviceInfo
+            lookAgain()
             device.findObject(selector)?.let { return it }
             Thread.sleep(250)
         }
@@ -211,17 +278,17 @@ class EyeFlowTest {
         val button = device.wait(Until.findObject(By.pkg("com.android.systemui").clickable(true).text(allow)), 10_000 * slow)
         shot("consent")
         button?.click()
-        waitUntil("it did not start") { EyeService.running.value }
-        assertTrue("still in the way", device.wait(Until.gone(By.res(app.packageName, "goal")), 15_000 * slow))
+        waitUntil("it did not start") { EyeService.state.value.running }
+        waitUntil("still in the way") { !isOnScreen("goal") }
     }
 
     private fun stop() {
         EyeService.stop(app)
-        waitUntil("it did not stop") { !EyeService.running.value }
+        waitUntil("it did not stop") { !EyeService.state.value.running }
     }
 
     private fun waitUntil(otherwise: String, condition: () -> Boolean) {
-        val end = System.currentTimeMillis() + 15_000 * slow
+        val end = System.currentTimeMillis() + 20_000 * slow
         while (!condition()) {
             if (System.currentTimeMillis() > end) throw AssertionError(otherwise)
             Thread.sleep(250)

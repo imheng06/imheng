@@ -24,6 +24,7 @@ import androidx.activity.result.contract.ActivityResultContracts.StartActivityFo
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.net.toUri
+import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -62,11 +63,11 @@ class MainActivity : AppCompatActivity() {
         find<EditText>(R.id.goal).setText(settings.goal)
         find<CompoundButton>(R.id.khmer).isChecked = settings.inKhmer
 
-        find<View>(R.id.start).setOnClickListener { if (EyeService.running.value) EyeService.stop(this) else begin() }
+        find<View>(R.id.start).setOnClickListener { if (EyeService.state.value.running) EyeService.stop(this) else begin() }
+        find<View>(R.id.app_pause).setOnClickListener { EyeService.current?.onPauseClicked() }
+        find<View>(R.id.app_eye).setOnClickListener { EyeService.current?.showOrHideEye() }
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                EyeService.running.collect { find<TextView>(R.id.start).setText(if (it) R.string.stop else R.string.start) }
-            }
+            repeatOnLifecycle(Lifecycle.State.STARTED) { EyeService.state.collect(::showState) }
         }
         if (savedInstanceState == null) startIfAsked(intent)
     }
@@ -78,7 +79,15 @@ class MainActivity : AppCompatActivity() {
 
     /** Not in [onResume]: after the user declined something, the app must not ask again at once. */
     private fun startIfAsked(intent: Intent) {
-        if (intent.getBooleanExtra(START, false) && !EyeService.running.value) window.decorView.post { begin() }
+        if (intent.getBooleanExtra(START, false) && !EyeService.state.value.running) window.decorView.post { begin() }
+    }
+
+    private fun showState(state: EyeState) {
+        find<TextView>(R.id.start).setText(if (state.running) R.string.stop else R.string.start)
+        find<View>(R.id.app_controls).isVisible = state.running
+        find<TextView>(R.id.app_pause).setText(if (state.paused) R.string.resume else R.string.pause)
+        find<TextView>(R.id.app_eye).setText(if (state.eyeShown) R.string.hide_eye else R.string.show_eye)
+        find<View>(R.id.app_eye).isVisible = canDrawOverlays(this)
     }
 
     override fun onResume() {

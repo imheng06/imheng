@@ -23,13 +23,27 @@ In 2027 Google plans to [restrict apps installed from a file](https://developer.
 3. Your Claude app opens with a picture of the screen and the question. Tap **Send** and read the advice.
 4. Go back to your game.
 
-To finish, tap **Stop** in the app or in the notification.
+To finish, tap **Stop** in the app, in the notification or in the controls of the eye.
+
+### Controls of the eye
+
+Hold the eye to open them. The size and place are remembered.
+
+| | |
+|---|---|
+| **Drag the eye** | Moves it anywhere on the screen |
+| **Smaller**, **Bigger** | Changes its size |
+| **Hide** | The eye disappears, and Screen Coach stays ready. Tap **Show the eye** in the notification or in the app to bring it back. While it is hidden, a tap on the notification asks Claude. |
+| **Pause** | The eye turns grey, and no picture can be taken until you tap **Resume** |
+| **Stop** | Ends screen sharing |
+
+**Pause** and **Stop** are also in the notification and in the app.
 
 You leave the game for a few seconds. The best moments are while waiting to respawn, in a menu, or after a match.
 
 ### What it costs
 
-Nothing. Every question counts toward the normal limit of your Claude app. On the free plan this limit [resets every five hours](https://support.claude.com/en/articles/8602283-about-free-claude-usage), and then you can go on. If you have a paid Claude plan, leave [usage credits](https://support.claude.com/en/articles/12429409-extra-usage-for-paid-claude-plans) off in Claude's settings, so that nothing is charged beyond your plan.
+Nothing. Every question counts toward the normal limit of your Claude app. When the limit is used up, Claude tells you when you can go on. If you have a paid Claude plan, leave [usage credits](https://support.claude.com/en/articles/12429409-extra-usage-for-paid-claude-plans) off in Claude's settings, so that nothing is charged beyond your plan.
 
 ### Privacy
 
@@ -77,13 +91,27 @@ Screen Coach ជាកម្មវិធី Android ដែលដាក់រូ�
 3. កម្មវិធី Claude របស់អ្នកនឹងបើកឡើង ជាមួយរូបអេក្រង់ និងសំណួរ។ ចុច **ផ្ញើ (Send)** រួចអានដំបូន្មាន។
 4. ត្រឡប់ទៅហ្គេមរបស់អ្នកវិញ។
 
-ដើម្បីបញ្ចប់ ចុច **ឈប់** ក្នុងកម្មវិធី ឬក្នុងការជូនដំណឹង។
+ដើម្បីបញ្ចប់ ចុច **ឈប់** ក្នុងកម្មវិធី ក្នុងការជូនដំណឹង ឬក្នុងប៊ូតុងបញ្ជារបស់រូបភ្នែក។
+
+### ប៊ូតុងបញ្ជារបស់រូបភ្នែក
+
+ចុចរូបភ្នែកឱ្យជាប់ ដើម្បីបើកវា។ ទំហំ និងទីតាំងត្រូវបានចងចាំ។
+
+| | |
+|---|---|
+| **អូសរូបភ្នែក** | ផ្លាស់ទីវាទៅកន្លែងណាក៏បានលើអេក្រង់ |
+| **តូចជាង**, **ធំជាង** | ប្ដូរទំហំរបស់វា |
+| **លាក់** | រូបភ្នែកបាត់ ប៉ុន្តែ Screen Coach នៅតែរួចរាល់។ ចុច **បង្ហាញរូបភ្នែក** ក្នុងការជូនដំណឹង ឬក្នុងកម្មវិធី ដើម្បីបង្ហាញវាវិញ។ ពេលវាត្រូវបានលាក់ ការចុចលើការជូនដំណឹងគឺសួរ Claude។ |
+| **ផ្អាក** | រូបភ្នែកប្រែពណ៌ប្រផេះ ហើយមិនអាចថតរូបបានទេ រហូតដល់អ្នកចុច **បន្ត** |
+| **ឈប់** | បញ្ចប់ការចែករំលែកអេក្រង់ |
+
+**ផ្អាក** និង **ឈប់** ក៏មានក្នុងការជូនដំណឹង និងក្នុងកម្មវិធីដែរ។
 
 អ្នកចាកចេញពីហ្គេមពីរបីវិនាទី។ ពេលល្អបំផុតគឺ ពេលរង់ចាំកើតឡើងវិញ (respawn) ពេលនៅក្នុងម៉ឺនុយ ឬក្រោយពេលប្រកួតចប់។
 
 ### តម្លៃ
 
-ឥតគិតថ្លៃ។ សំណួរនីមួយៗរាប់ចូលក្នុងដែនកំណត់ប្រើប្រាស់ធម្មតានៃកម្មវិធី Claude របស់អ្នក។ ក្នុងគម្រោងឥតគិតថ្លៃ ដែនកំណត់នេះ[ចាប់ផ្ដើមឡើងវិញរៀងរាល់ ៥ ម៉ោង](https://support.claude.com/en/articles/8602283-about-free-claude-usage) រួចអ្នកអាចបន្តបាន។ បើអ្នកមានគម្រោង Claude បង់លុយ សូមទុក [usage credits](https://support.claude.com/en/articles/12429409-extra-usage-for-paid-claude-plans) ឱ្យបិទក្នុងការកំណត់របស់ Claude ដើម្បីកុំឱ្យគិតលុយលើសពីគម្រោងរបស់អ្នក។
+ឥតគិតថ្លៃ។ សំណួរនីមួយៗរាប់ចូលក្នុងដែនកំណត់ប្រើប្រាស់ធម្មតានៃកម្មវិធី Claude របស់អ្នក។ ពេលអស់ដែនកំណត់ Claude នឹងប្រាប់អ្នកថាពេលណាអាចបន្តបាន។ បើអ្នកមានគម្រោង Claude បង់លុយ សូមទុក [usage credits](https://support.claude.com/en/articles/12429409-extra-usage-for-paid-claude-plans) ឱ្យបិទក្នុងការកំណត់របស់ Claude ដើម្បីកុំឱ្យគិតលុយលើសពីគម្រោងរបស់អ្នក។
 
 ### ភាពឯកជន
 

@@ -2,7 +2,7 @@
     <string name="app_name">Screen Coach</string>
     <string name="start">Start</string>
     <string name="stop">Stop</string>
-    <string name="how">1. Tap Start, then open your game or app.\n2. Tap the green eye when you want help.\n3. Your Claude app opens with a picture of the screen. Tap Send there and read the advice.\n\nFree: it uses only the normal limit of your Claude app. A picture is taken only when you tap, and it goes only to your Claude app.</string>
+    <string name="how">1. Tap Start, then open your game or app.\n2. Tap the green eye when you want help.\n3. Your Claude app opens with a picture of the screen. Tap Send there and read the advice.\n4. Hold the eye to change its size, hide it, pause or stop.\n\nFree: it uses only the normal limit of your Claude app. A picture is taken only when you tap, and it goes only to your Claude app.</string>
     <string name="goal_hint">What are you doing? (optional)\nExample: Mobile Legends, I play tank</string>
     <string name="khmer">Answer in Khmer</string>
     <string name="claude_app_title">Install the Claude app first</string>
@@ -27,9 +27,20 @@
     <string name="open_blocked">Your phone did not let me open Claude. Tap the notification at the top of the screen.</string>
     <string name="eye">Ask Claude about this screen</string>
     <string name="close">Close</string>
-    <string name="ready">Ready. Open your game, then tap the green eye when you want help.</string>
+    <string name="ready">Ready. Tap the green eye when you want help. Hold it for its controls.</string>
     <string name="ready_no_eye">Ready. Open your game. When you want help, tap Ask Claude in the notification at the top.</string>
     <string name="err_black">The screen is black. This app may block screen pictures.</string>
     <string name="err_no_picture">I could not see the screen. Try again.</string>
     <string name="err_other">Something went wrong: %1$s</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="smaller">Smaller</string>
+    <string name="bigger">Bigger</string>
+    <string name="hide">Hide</string>
+    <string name="hide_eye">Hide the eye</string>
+    <string name="show_eye">Show the eye</string>
+    <string name="controls">Drag the eye to move it.</string>
+    <string name="paused">Paused. I take no pictures until you tap Resume.</string>
+    <string name="running_paused">Paused. No pictures are taken</string>
+    <string name="eye_hidden">The eye is hidden, but still ready. Bring it back in the notification or in the app.</string>
 </resources>

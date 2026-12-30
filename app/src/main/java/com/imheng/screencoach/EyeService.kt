@@ -12,13 +12,10 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
-import android.graphics.Point
-import android.hardware.display.DisplayManager
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.IBinder
 import android.provider.Settings.canDrawOverlays
-import android.view.Display
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -36,8 +33,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** What the main screen, the eye and the notification show. */
+data class EyeState(val running: Boolean = false, val paused: Boolean = false, val eyeShown: Boolean = false)
+
 /**
- * Keeps the green eye on top of other apps from Start to Stop, and shows the notification that Android requires.
+ * Keeps the green eye on top of other apps from Start to Stop, and shows the notification that Android requires. It goes
+ * on while the eye is hidden.
  *
  * It waits without doing anything until the user taps. Then it takes one picture of the screen and hands it to the
  * user's Claude app.
@@ -46,7 +47,7 @@ class EyeService : Service(), Overlay.Actions {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     internal var grabber: ScreenGrabber? = null
 
-    /** Null when the user skipped the eye and uses the notification. */
+    /** Null until the user allows it. Without the eye, the notification is the place to tap. */
     private var overlay: Overlay? = null
     private var asking: Job? = null
 
@@ -58,13 +59,16 @@ class EyeService : Service(), Overlay.Actions {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_START) {
-            if (grabber == null) start(intent)
-        } else {
-            // Stop, or Android ended the app to free memory and now starts it again. The eye cannot simply come back
-            // then: Android wants a new permission to see the screen, so the user is told.
-            if (intent == null) tellStopped()
-            stopSelf()
+        when {
+            intent?.action == ACTION_START -> if (grabber == null) start(intent)
+            intent?.action == ACTION_PAUSE && grabber != null -> onPauseClicked()
+            intent?.action == ACTION_EYE && grabber != null -> showOrHideEye()
+            else -> {
+                // Stop, or Android ended the app to free memory and now starts it again. The eye cannot simply come
+                // back then: Android wants a new permission to see the screen, so the user is told.
+                if (intent == null) tellStopped()
+                stopSelf()
+            }
         }
         return START_STICKY
     }
@@ -89,8 +93,8 @@ class EyeService : Service(), Overlay.Actions {
 
         if (canDrawOverlays(this)) overlay = Overlay(this, this).apply { show() }
         current = this
-        _running.value = true
-        say(getString(if (overlay == null) R.string.ready_no_eye else R.string.ready))
+        change(EyeState(running = true, eyeShown = overlay != null))
+        say(readyText())
     } catch (e: RuntimeException) {
         Toast.makeText(this, getString(R.string.err_other, e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
         stopSelf()
@@ -98,19 +102,51 @@ class EyeService : Service(), Overlay.Actions {
 
     override fun onDestroy() {
         current = null
-        _running.value = false
+        _state.value = EyeState()
         scope.cancel()
         overlay?.remove()
         grabber?.stop()
         super.onDestroy()
     }
 
+    // Controls, from the card next to the eye, the notification and the main screen.
+
     override fun onStopClicked() = stopSelf()
+
+    override fun onHideClicked() = showOrHideEye()
+
+    override fun onEyeHeld() = say(getString(if (state.value.paused) R.string.paused else R.string.controls))
+
+    /** While paused no picture can be taken, whatever the user taps. */
+    override fun onPauseClicked() {
+        val paused = !state.value.paused
+        if (paused) asking?.cancel()
+        change(state.value.copy(paused = paused))
+        say(if (paused) getString(R.string.paused) else readyText())
+    }
+
+    fun showOrHideEye() {
+        if (state.value.eyeShown) {
+            overlay?.remove()
+            change(state.value.copy(eyeShown = false))
+            say(getString(R.string.eye_hidden))
+        } else if (canDrawOverlays(this)) {
+            (overlay ?: Overlay(this, this).also { overlay = it }).show()
+            change(state.value.copy(eyeShown = true))
+            say(if (state.value.paused) getString(R.string.paused) else readyText())
+        }
+    }
+
+    private fun change(new: EyeState) {
+        _state.value = new
+        overlay?.setPaused(new.paused)
+        notifications().notify(RUNNING_ID, runningNotification())
+    }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         // Pictures need nothing here: each one takes the size that the screen has at that moment.
-        overlay?.keepOnScreen()
+        overlay?.place()
     }
 
     // One tap, one picture.
@@ -150,19 +186,19 @@ class EyeService : Service(), Overlay.Actions {
         }
     }
 
-    /** The only place that takes pictures, and it runs only after a tap. */
+    /** The only place that takes pictures. It runs only after a tap, and never while paused. */
     private suspend fun takePicture(): Bitmap? {
-        val size = Point()
-        // The replacement needs an Activity; this works from a service on every version.
-        @Suppress("DEPRECATION")
-        getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).getRealSize(size)
-        // Without the eye and its message in the picture.
-        overlay?.setHidden(true)
+        if (state.value.paused) {
+            say(getString(R.string.paused))
+            return null
+        }
+        overlay?.setInvisible(true)
         val picture = try {
             delay(300)
+            val size = screenSize(this)
             grabber?.grab(size.x, size.y)
         } finally {
-            overlay?.setHidden(false)
+            overlay?.setInvisible(false)
         }
         val problem = when {
             picture == null -> R.string.err_no_picture
@@ -178,8 +214,11 @@ class EyeService : Service(), Overlay.Actions {
     // What the user sees.
 
     private fun say(text: String) {
-        overlay?.showText(text) ?: Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+        val o = overlay
+        if (o != null && o.isShown) o.showText(text) else Toast.makeText(this, text, Toast.LENGTH_LONG).show()
     }
+
+    private fun readyText() = getString(if (state.value.eyeShown) R.string.ready else R.string.ready_no_eye)
 
     private fun notifications() = getSystemService(NotificationManager::class.java)
 
@@ -200,21 +239,34 @@ class EyeService : Service(), Overlay.Actions {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
 
     private fun runningNotification(): Notification {
+        val now = state.value
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val ask = PendingIntent.getActivity(
             this, 2, SendToClaudeActivity.intent(this, picture = null), PendingIntent.FLAG_IMMUTABLE,
         )
-        val stop = PendingIntent.getService(
-            this, 1, Intent(this, EyeService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
+        fun control(request: Int, action: String) = PendingIntent.getService(
+            this, request, Intent(this, EyeService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE,
         )
-        // Without the eye, the notification itself is the place to tap.
-        val hasEye = canDrawOverlays(this)
-        return builder(if (hasEye) R.string.running else R.string.running_no_eye, CHANNEL)
-            .setContentText(getString(R.string.only_when_tapped))
+        val title = when {
+            now.paused -> R.string.running_paused
+            now.eyeShown -> R.string.running
+            // Without the eye, the notification itself is the place to tap.
+            else -> R.string.running_no_eye
+        }
+        return builder(title, CHANNEL)
+            .setContentText(getString(R.string.only_when_tapped).takeUnless { now.paused })
             .setOngoing(true)
-            .setContentIntent(if (hasEye) open else ask)
-            .addAction(0, getString(R.string.ask_claude), ask)
-            .addAction(0, getString(R.string.stop), stop)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(if (title == R.string.running_no_eye) ask else open)
+            .apply {
+                if (canDrawOverlays(this@EyeService)) {
+                    addAction(0, getString(if (now.eyeShown) R.string.hide_eye else R.string.show_eye), control(5, ACTION_EYE))
+                } else {
+                    addAction(0, getString(R.string.ask_claude), ask)
+                }
+            }
+            .addAction(0, getString(if (now.paused) R.string.resume else R.string.pause), control(6, ACTION_PAUSE))
+            .addAction(0, getString(R.string.stop), control(1, ACTION_STOP))
             .build()
     }
 
@@ -232,10 +284,12 @@ class EyeService : Service(), Overlay.Actions {
         internal const val SEND_ID = 3
         private const val ACTION_START = "start"
         private const val ACTION_STOP = "stop"
+        private const val ACTION_PAUSE = "pause"
+        private const val ACTION_EYE = "eye"
         private const val EXTRA_CONSENT = "consent"
 
-        private val _running = MutableStateFlow(false)
-        val running: StateFlow<Boolean> = _running.asStateFlow()
+        private val _state = MutableStateFlow(EyeState())
+        val state: StateFlow<EyeState> = _state.asStateFlow()
 
         /** The running service. Main thread only. Cleared when it stops. */
         @SuppressLint("StaticFieldLeak")
