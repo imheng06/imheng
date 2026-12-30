@@ -1,0 +1,9 @@
+{
+  "name": "mynotes-relay",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-11-01",
+  // Requests can contain note text, so nothing is logged.
+  "observability": { "enabled": false },
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }]
+}

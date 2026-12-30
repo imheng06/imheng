@@ -1,0 +1,109 @@
+package app.mynotes.ui.common
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import app.mynotes.R
+import app.mynotes.data.FolderDeletion
+import app.mynotes.data.FolderRepository
+import app.mynotes.data.FolderTree
+import app.mynotes.data.db.FolderEntity
+import app.mynotes.ui.theme.FOLDER_COLORS
+import app.mynotes.ui.theme.folderColor
+
+/** Creates a folder, or edits [folder]. */
+@Composable
+fun FolderDialog(folder: FolderEntity?, dismiss: () -> Unit, save: (name: String, color: Int) -> Unit) {
+    var name by rememberSaveable { mutableStateOf(folder?.name.orEmpty()) }
+    var color by rememberSaveable { mutableIntStateOf(folder?.color ?: 0) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val done = { if (name.isNotBlank()) { save(name, color); dismiss() } }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(stringResource(if (folder == null) R.string.new_folder else R.string.edit_folder)) },
+        confirmButton = { TextButton(done, enabled = name.isNotBlank()) { Text(stringResource(R.string.save)) } },
+        dismissButton = { TextButton(dismiss) { Text(stringResource(R.string.cancel)) } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) {
+                OutlinedTextField(
+                    name, { name = it.take(FolderRepository.MAX_NAME) }, Modifier.fillMaxWidth().focusRequester(focus), label = { Text(stringResource(R.string.folder_name)) }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions { done() },
+                )
+                val label = stringResource(R.string.color)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    repeat(FOLDER_COLORS) { i ->
+                        Box(Modifier.size(48.dp).clip(CircleShape).selectable(i == color, role = Role.RadioButton) { color = i }.semantics { contentDescription = "$label ${i + 1}" }, Alignment.Center) {
+                            Box(Modifier.size(if (i == color) 38.dp else 0.dp).border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape))
+                            Box(Modifier.size(28.dp).background(folderColor(i), CircleShape))
+                        }
+                    }
+                }
+            }
+        },
+    )
+}
+
+/** Never deletes notes without asking what should happen to them. */
+@Composable
+fun DeleteFolderDialog(folder: FolderEntity, tree: FolderTree, notes: Int, dismiss: () -> Unit, delete: (FolderDeletion) -> Unit) {
+    var target by remember { mutableStateOf<FolderDeletion>(FolderDeletion.MoveNotes(folder.parentId)) }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(stringResource(R.string.delete_folder_title, folder.name)) },
+        confirmButton = { TextButton({ dismiss(); delete(target) }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.delete)) } },
+        dismissButton = { TextButton(dismiss) { Text(stringResource(R.string.cancel)) } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (notes == 0 && tree.childrenOf(folder.id).isEmpty()) Text(stringResource(R.string.delete_folder_empty))
+                else {
+                    Text(stringResource(R.string.delete_folder_body))
+                    Text(stringResource(R.string.delete_folder_move), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleSmall)
+                    RadioRow(stringResource(R.string.no_folder), target == FolderDeletion.MoveNotes(null)) { target = FolderDeletion.MoveNotes(null) }
+                    tree.flattened().filter { it.first.id != folder.id }.forEach { (f, _) ->
+                        RadioRow(tree.pathName(f.id), target == FolderDeletion.MoveNotes(f.id)) { target = FolderDeletion.MoveNotes(f.id) }
+                    }
+                    RadioRow(stringResource(R.string.delete_folder_trash), target == FolderDeletion.TrashNotes) { target = FolderDeletion.TrashNotes }
+                }
+            }
+        },
+    )
+}

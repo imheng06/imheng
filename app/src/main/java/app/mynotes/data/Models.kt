@@ -1,0 +1,94 @@
+package app.mynotes.data
+
+import app.mynotes.data.db.FolderEntity
+import app.mynotes.domain.RichDoc
+import kotlinx.serialization.Serializable
+
+/** A note as lists show it. [locked] means its title and preview are encrypted and cannot be read now. */
+data class NoteItem(
+    val id: String,
+    val folderId: String?,
+    val title: String,
+    val preview: String,
+    val checkTotal: Int,
+    val checkDone: Int,
+    val pinned: Boolean,
+    val isPrivate: Boolean,
+    val locked: Boolean,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val deletedAt: Long?,
+    val attachmentCount: Int,
+    val firstImageId: String?,
+)
+
+data class NoteContent(
+    val id: String,
+    val folderId: String?,
+    val title: String,
+    val doc: RichDoc,
+    val pinned: Boolean,
+    val isPrivate: Boolean,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val deletedAt: Long?,
+    val rev: Int,
+)
+
+data class AttachmentItem(
+    val id: String, val noteId: String, val name: String, val mime: String, val size: Long,
+    val width: Int, val height: Int, val isPrivate: Boolean,
+) {
+    val isImage get() = mime.startsWith("image/")
+    val isPdf get() = mime == "application/pdf"
+}
+
+/** [conflictCopyId] is set when somebody else changed the note; their version was kept under that id. */
+data class SaveResult(val rev: Int, val updatedAt: Long, val conflictCopyId: String? = null)
+
+@Serializable internal data class PrivateHead(val title: String, val preview: String)
+@Serializable internal data class PrivateBody(val title: String, val doc: RichDoc)
+@Serializable internal data class PrivateFileMeta(val name: String, val sha256: String)
+
+enum class SortOrder { EDITED, CREATED, TITLE }
+enum class ViewMode { LIST, GRID }
+
+/** Read-only view of the folder hierarchy. Tolerates damaged data such as loops or missing parents. */
+class FolderTree(val folders: List<FolderEntity>) {
+    val byId = folders.associateBy { it.id }
+    private val children = folders.groupBy { f -> f.parentId?.takeIf { it in byId } }
+
+    fun childrenOf(id: String?): List<FolderEntity> = children[id].orEmpty()
+
+    /** The folder itself and everything below it. */
+    fun subtree(id: String): Set<String> {
+        val out = LinkedHashSet<String>()
+        val todo = ArrayDeque(listOf(id))
+        while (todo.isNotEmpty()) { val f = todo.removeFirst(); if (out.add(f)) children[f]?.forEach { todo.add(it.id) } }
+        return out
+    }
+
+    fun path(id: String?): List<FolderEntity> {
+        val out = ArrayDeque<FolderEntity>()
+        val seen = HashSet<String>()
+        var f = byId[id]
+        while (f != null && seen.add(f.id)) { out.addFirst(f); f = byId[f.parentId] }
+        return out
+    }
+
+    fun pathName(id: String?): String = path(id).joinToString(" / ") { it.name }
+
+    /** All folders in display order with their depth. */
+    fun flattened(): List<Pair<FolderEntity, Int>> {
+        val out = ArrayList<Pair<FolderEntity, Int>>()
+        val seen = HashSet<String>()
+        fun walk(parent: String?, depth: Int) {
+            for (f in childrenOf(parent)) if (seen.add(f.id)) { out.add(f to depth); walk(f.id, depth + 1) }
+        }
+        walk(null, 0)
+        folders.filter { it.id !in seen }.forEach { out.add(it to 0) }
+        return out
+    }
+
+    val aiHidden: Set<String> by lazy { folders.filter { it.aiHidden }.flatMap { subtree(it.id) }.toSet() }
+}
