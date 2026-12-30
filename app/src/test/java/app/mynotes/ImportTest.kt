@@ -13,6 +13,9 @@ import app.mynotes.importer.ImportPlan
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
 import org.junit.Test
+import app.mynotes.importer.ImportUi
+import app.mynotes.importer.ImportViewModel
+import kotlinx.coroutines.flow.first
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import java.io.ByteArrayOutputStream
@@ -94,5 +97,11 @@ class ImportTest {
         val p = c.importer.prepare(null, null, null, listOf(file("a.png", png()))); assertEquals(1, staged()); p.drafts.forEach(c.importer::discard); assertEquals(0, staged())
     }
 
-    @Test fun pickerTypes() = assertTrue(ImportManager.PICKER.contains("application/pdf"))
+    @Test fun aSecondShareJoinsTheOpenOne() {
+        fun share(t: String) = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, t)
+        val vm = ImportViewModel(c); vm.receive(share("first")); vm.more(share("second"))
+        waitUntil { org.robolectric.shadows.ShadowLooper.idleMainLooper(); (vm.ui as? ImportUi.Ready)?.plan?.drafts?.size == 2 }
+        vm.commit(); waitUntil { org.robolectric.shadows.ShadowLooper.idleMainLooper(); vm.ui is ImportUi.Done }
+        assertEquals(setOf("first", "second"), kotlinx.coroutines.runBlocking { c.notes.active.first() }.map { it.heading }.toSet())
+    }
 }

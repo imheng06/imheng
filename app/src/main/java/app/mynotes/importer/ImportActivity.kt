@@ -82,19 +82,30 @@ class ImportViewModel(private val c: AppContainer) : ViewModel() {
         if (text.isNullOrBlank()) ui = ImportUi.Failed(R.string.import_clipboard_empty) else read { c.importer.prepare(null, text, item.htmlText, emptyList()) }
     }
 
-    private fun read(f: suspend () -> ImportPlan) = viewModelScope.launch {
+    /** Something else was shared while this screen is open. It joins what is not saved yet. */
+    fun more(i: Intent) {
+        val before = reading; val open = (ui as? ImportUi.Ready)?.plan; val names = titles
+        read {
+            before?.join(); val old = open ?: (ui as? ImportUi.Ready)?.plan
+            val new = c.importer.fromIntent(i)
+            if (old == null) new else ImportPlan(old.drafts.mapIndexed { n, d -> d.copy(title = (if (open != null) names else titles).getOrElse(n) { d.title }) } + new.drafts, old.skipped + new.skipped)
+        }
+    }
+
+    private var reading: kotlinx.coroutines.Job? = null
+    private fun read(f: suspend () -> ImportPlan) { reading = viewModelScope.launch {
         ui = ImportUi.Reading
         ui = try { val p = f(); titles = p.drafts.map { it.title }; ImportUi.Ready(p)
         } catch (e: CancellationException) { throw e } catch (e: LowStorageException) { ImportUi.Failed(R.string.err_storage) } catch (e: Exception) { ImportUi.Failed(R.string.import_nothing) }
-    }
+    } }
 
     fun commit() {
         val p = (ui as? ImportUi.Ready)?.plan ?: return
         // Leaves the Ready state at once, so that a double tap cannot import twice.
-        ui = ImportUi.Reading
+        ui = ImportUi.Reading; val mine = reading
         c.scope.launch {
             val r = try { ImportUi.Done(p.drafts.mapIndexed { i, d -> c.importer.commit(d.copy(title = titles.getOrElse(i) { d.title }), folder) }) } catch (e: LowStorageException) { ImportUi.Failed(R.string.err_storage) } catch (e: Exception) { ImportUi.Failed(R.string.err_general) }
-            viewModelScope.launch { ui = r }
+            viewModelScope.launch { if (reading == mine) ui = r }
         }
     }
 
@@ -113,6 +124,7 @@ class ImportActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         vm.receive(intent)
+        addOnNewIntentListener { vm.more(it) }
         setContent { AppFrame { ImportScreen(vm, shared = true, ::finish) { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_NOTE, it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish() } } }
     }
 }

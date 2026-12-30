@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
@@ -109,7 +110,9 @@ class Recorder(private val app: Context, private val notes: NoteRepository, priv
         private val wave = ArrayList<Int>()
         private var samples = 0L
         /** Sound on its way to speech recognition, which may be slower than the microphone and must not hold it up. */
-        private val heard = Channel<FloatArray>(Channel.UNLIMITED)
+        private val heard = Channel<FloatArray>(BACKLOG)
+        /** Recognition fell minutes behind. It is done from the finished file instead, before the waiting sound fills the memory. */
+        private var behind = false
         private val writer = if (!transcribe) null else scope.async(Dispatchers.Default) {
             val l = speech.live() ?: return@async null
             try { val rs = Resampler(RATE, Pcm.RATE); for (x in heard) { l.accept(rs.add(x)); flow.value = flow.value.let { if (it.live == null) it else it.copy(live = l.spoken) } }; l.finish() } catch (e: Exception) { null } finally { l.close() }
@@ -141,7 +144,7 @@ class Recorder(private val app: Context, private val notes: NoteRepository, priv
                     // Android hands out silence while a call or another app holds the microphone.
                     val muted = rec.activeRecordingConfiguration?.isClientSilenced == true
                     level(pcm, n, muted)
-                    if (writer != null) heard.trySend(FloatArray(n) { pcm[it] / 32768f })
+                    if (writer != null && !behind && !heard.trySend(FloatArray(n) { pcm[it] / 32768f }).isSuccess) { behind = true; writer.cancel(); flow.value = flow.value.copy(live = null) }
                     bytes.clear(); bytes.asShortBuffer().put(pcm, 0, n); bytes.limit(n * 2)
                     feed(codec, bytes, n, info, out)
                     samples += n
@@ -187,8 +190,13 @@ class Recorder(private val app: Context, private val notes: NoteRepository, priv
             flow.value = s.copy(phase = Phase.SAVING)
             scope.launch(Dispatchers.IO) {
                 try {
-                    val spoken = writer?.await().orEmpty()
-                    while (true) try { store(file, memory, noteId, flow.value.name, wave, spoken); break } catch (e: VaultLockedException) {
+                    // The sound is saved at once. Text that is not ready within a moment is added to it later.
+                    val spoken = if (writer == null || behind) null else withTimeoutOrNull(2_000) { writer.await().orEmpty() }
+                    while (true) try {
+                        val id = store(file, memory, noteId, flow.value.name, wave, spoken.orEmpty())
+                        if (behind) speech.start(id, "en") {} else if (writer != null && spoken == null) speech.follow(id, writer)
+                        break
+                    } catch (e: VaultLockedException) {
                         // The private notes were locked meanwhile. The sound waits in memory until they are opened again.
                         flow.value = flow.value.copy(waiting = true); vault.state.first { it == VaultState.UNLOCKED }; flow.value = flow.value.copy(waiting = false)
                     }
@@ -201,7 +209,7 @@ class Recorder(private val app: Context, private val notes: NoteRepository, priv
     }
 
     /** Puts the stream into an ordinary .m4a file, without encoding it again, and attaches it. */
-    private suspend fun store(raw: File?, memory: FileDescriptor?, noteId: String, name: String, wave: List<Int>, spoken: List<Spoken> = emptyList()) = saving.withLock {
+    private suspend fun store(raw: File?, memory: FileDescriptor?, noteId: String, name: String, wave: List<Int>, spoken: List<Spoken> = emptyList()): String = saving.withLock {
         val note = notes.load(noteId) ?: throw IOException("note")
         val length: Long
         val f: NoteRepository.NewFile
@@ -220,6 +228,7 @@ class Recorder(private val app: Context, private val notes: NoteRepository, priv
         val a = notes.attach(noteId, f.staged, f.name, f.mime, text = Speech.text(spoken), extra = f.extra)
         raw?.let(::drop)
         doneChannel.send(Done(noteId, a.ref, a.name))
+        a.id
     }
 
     private fun info(ms: Long, wave: List<Int>, spoken: List<Spoken>) = FileInfo(duration = ms, wave = squeeze(wave, 240), spoken = spoken, language = if (spoken.isEmpty()) "" else "en").toJson()
@@ -242,6 +251,8 @@ class Recorder(private val app: Context, private val notes: NoteRepository, priv
     companion object {
         const val RATE = 44_100
         private const val STEP = 2048
+        /** About two minutes of sound. */
+        private const val BACKLOG = 120 * RATE / STEP
 
         private fun header(b: ByteArray, len: Int) {
             b[0] = 0xFF.toByte(); b[1] = 0xF1.toByte(); b[2] = ((1 shl 6) or (4 shl 2)).toByte(); b[3] = ((1 shl 6) or (len shr 11)).toByte(); b[4] = (len shr 3).toByte(); b[5] = (((len and 7) shl 5) or 0x1F).toByte(); b[6] = 0xFC.toByte()

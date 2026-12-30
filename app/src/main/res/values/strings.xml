@@ -197,7 +197,7 @@
     <string name="storage_free">Free on this phone</string>
     <string name="import_title">Import into MyNotes</string>
     <string name="import_files">Import files</string>
-    <string name="import_files_body">Text, Word, pictures and PDF</string>
+    <string name="import_files_body">Text, Word, pictures, PDF, sound and other files</string>
     <string name="import_vivo">Move notes from Vivo Notes</string>
     <string name="import_vivo_steps">1. Open a note in Vivo Notes and tap Share.\n2. Choose MyNotes. If you can choose a format, choose text; pictures and PDF work too.\n3. Check the preview here and tap Import.\n\nIf MyNotes is not in the list: save or export the note as a file and use “Import files”, or copy the text and use “Paste from clipboard”.\n\nVivo does not let other apps read its notes directly, so each note has to be shared once.</string>
     <string name="import_clipboard">Paste from clipboard</string>

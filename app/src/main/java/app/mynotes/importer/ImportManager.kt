@@ -254,6 +254,6 @@ class ImportManager(private val resolver: ContentResolver, private val repo: Not
         private const val MAX_SIDE = 3000
         private val PHOTO = setOf("image/jpeg", "image/heic", "image/heif", "image/avif")
         /** Types offered in the "import files" picker. */
-        val PICKER = arrayOf("text/*", "image/*", "application/pdf", WORD)
+        val PICKER = arrayOf("*/*")
     }
 }

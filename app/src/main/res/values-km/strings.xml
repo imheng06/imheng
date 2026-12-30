@@ -197,7 +197,7 @@
     <string name="storage_free">ទំនេរក្នុងទូរសព្ទនេះ</string>
     <string name="import_title">នាំចូលទៅ MyNotes</string>
     <string name="import_files">នាំចូលឯកសារ</string>
-    <string name="import_files_body">អត្ថបទ Word រូបភាព និង PDF</string>
+    <string name="import_files_body">អត្ថបទ Word រូបភាព PDF សំឡេង និងឯកសារផ្សេងទៀត</string>
     <string name="import_vivo">ផ្លាស់ទីកំណត់ត្រាពី Vivo Notes</string>
     <string name="import_vivo_steps">១. បើកកំណត់ត្រាក្នុង Vivo Notes ហើយចុចចែករំលែក។\n២. ជ្រើស MyNotes។ បើអាចជ្រើសទម្រង់ សូមជ្រើសអត្ថបទ។ រូបភាព និង PDF ក៏ប្រើបានដែរ។\n៣. ពិនិត្យមើលនៅទីនេះ ហើយចុចនាំចូល។\n\nបើ MyNotes មិនមានក្នុងបញ្ជី៖ សូមរក្សាទុកកំណត់ត្រាជាឯកសារ ហើយប្រើ “នាំចូលឯកសារ” ឬចម្លងអត្ថបទ ហើយប្រើ “បិទភ្ជាប់ពីក្តារតម្បៀតខ្ទាស់”។\n\nVivo មិនអនុញ្ញាតឱ្យកម្មវិធីផ្សេងអានកំណត់ត្រារបស់វាដោយផ្ទាល់ទេ ដូច្នេះត្រូវចែករំលែកម្តងមួយៗ។</string>
     <string name="import_clipboard">បិទភ្ជាប់ពីក្តារតម្បៀតខ្ទាស់</string>
