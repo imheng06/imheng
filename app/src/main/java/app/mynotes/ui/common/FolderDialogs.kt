@@ -147,7 +147,7 @@ fun DeleteFolderDialog(folder: FolderEntity, tree: FolderTree, notes: Int, dismi
 
 
 @Composable
-fun Sheet(close: () -> Unit, full: Boolean = false, content: @Composable ColumnScope.() -> Unit) = ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = full), containerColor = MaterialTheme.colorScheme.surface) { Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) { content() } }
+fun Sheet(close: () -> Unit, full: Boolean = false, content: @Composable ColumnScope.() -> Unit) = ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = full), containerColor = MaterialTheme.colorScheme.surfaceContainerLow) { Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) { content() } }
 
 /** All folders, or a choice of them. The answer is null for all; "" stands for notes without a folder. */
 @Composable

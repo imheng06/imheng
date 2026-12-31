@@ -40,14 +40,14 @@ private enum class Create(val start: String?, val icon: Int, val label: Int) {
     PHOTO("camera", R.drawable.ic_camera, R.string.photo), PICTURE("picture", R.drawable.ic_textscan, R.string.create_picture), SCAN("scan", R.drawable.ic_scan, R.string.create_scan), DRAWING("drawing", R.drawable.ic_pen, R.string.drawing),
 }
 
-/** The + button. It shows the ways to begin a note; holding it starts an empty note at once. */
+/** The pencil button. It shows the ways to begin a note; holding it starts an empty note at once. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CreateButton(new: (String?) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current; val fill = LocalFill.current; val shape = MaterialTheme.shapes.large
     Surface(shape = shape, color = fill.first, shadowElevation = 6.dp) {
-        Box(Modifier.clip(shape).combinedClickable(role = Role.Button, onLongClickLabel = stringResource(R.string.create_text), onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); new(null) }) { open = true }.size(56.dp), Alignment.Center) { AppIcon(R.drawable.ic_add, stringResource(R.string.new_note), tint = fill.second) }
+        Box(Modifier.clip(shape).combinedClickable(role = Role.Button, onLongClickLabel = stringResource(R.string.create_text), onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); new(null) }) { open = true }.size(56.dp), Alignment.Center) { AppIcon(R.drawable.ic_edit, stringResource(R.string.new_note), tint = fill.second) }
     }
     if (open) Sheet({ open = false }, true) {
         Column(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(14.dp)) {

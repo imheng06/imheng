@@ -48,7 +48,7 @@ data class AppSettings(
     /** Text appears in the font chosen in the phone's settings, not in the font of the app. */
     val phoneFont: Boolean = true,
     /** Pure black background in the dark theme. */
-    val black: Boolean = false,
+    val black: Boolean = true,
     /** Position in the list of theme colours. */
     val accent: Int = 0,
     /** Folders whose subfolders are shown in the folder list. */
@@ -85,7 +85,7 @@ class SettingsStore(private val store: DataStore<Preferences>, private val box: 
             pick(p[K.theme], ThemeMode.SYSTEM), (p[K.font] ?: 1f).coerceIn(MIN_FONT, MAX_FONT), pick(p[K.sort], SortOrder.EDITED), pick(p[K.view], ViewMode.LIST),
             p[K.lock] ?: false, p[K.lockAfter] ?: 30_000, strings(p[K.recent]), p[K.lastBackup] ?: 0,
             p[K.group] ?: true, p[K.sortChecked] ?: false, p[K.shrink] ?: true, p[K.savePhotos] ?: false, p[K.paper] ?: 0, p[K.speech] ?: "en", p[K.openEditing] ?: false,
-            p[K.simple] ?: true, p[K.phoneFont] ?: true, p[K.black] ?: false, p[K.accent] ?: 0, strings(p[K.openFolders]).toSet(), p[K.todoNote].orEmpty(), p[K.readPictures] ?: true, p[K.assistant] ?: false,
+            p[K.simple] ?: true, p[K.phoneFont] ?: true, p[K.black] ?: true, p[K.accent] ?: 0, strings(p[K.openFolders]).toSet(), p[K.todoNote].orEmpty(), p[K.readPictures] ?: true, p[K.assistant] ?: false,
         )
     }.distinctUntilChanged()
 

@@ -693,7 +693,7 @@
     <string name="create_voice">ថតសំឡេង</string>
     <string name="create_picture">រូបភាពទៅជាកំណត់ត្រា</string>
     <string name="create_scan">ស្កេនជា PDF</string>
-    <string name="create_tip">ចុច + ឱ្យជាប់ ដើម្បីបើកកំណត់ត្រាទទេភ្លាម</string>
+    <string name="create_tip">ចុចប៊ូតុងខ្មៅដៃឱ្យជាប់ ដើម្បីបើកកំណត់ត្រាទទេភ្លាម</string>
     <string name="ask">សួរកំណត់ត្រារបស់អ្នក</string>
     <string name="ask_hint">សួរអ្វីក៏បាន…</string>
     <string name="ask_send">ផ្ញើសំណួរ</string>
@@ -728,10 +728,12 @@
     <string name="smart_read">អានដោយ AI (អក្សរដៃ)</string>
     <string name="smart_check">អានដោយ AI។ សូមប្រៀបធៀបជាមួយរូបភាព។</string>
     <string name="picture_make">បង្កើតកំណត់ត្រា</string>
-    <string name="picture_plain">អានលើទូរសព្ទ ព្រោះជំនួយការបិទ។ បើបើកវា អក្សរដៃ ចំណងជើង និងបញ្ជី នឹងបានល្អជាង។</string>
+    <string name="picture_plain">អានលើទូរសព្ទ។ ជំនួយការអានអក្សរដៃ ចំណងជើង និងបញ្ជីបានល្អជាង។ អ្នកអាចបើកវាក្នុងការកំណត់។</string>
     <string name="picture_name">រូបភាព %1$s</string>
     <string name="read_pictures">ស្វែងរកពាក្យក្នុងរូបភាព</string>
     <string name="read_pictures_body">រូបភាពថ្មីត្រូវបានអានលើទូរសព្ទនេះ ដើម្បីឱ្យការស្វែងរកឃើញពាក្យក្នុងនោះ។ គ្មានអ្វីត្រូវបានផ្ញើទេ។</string>
     <string name="dictate_title">និយាយទៅជាអក្សរ</string>
     <string name="dictate_hint">និយាយ រួចចុចបញ្ចប់។ អក្សរនឹងចូលក្នុងកំណត់ត្រា ហើយសំឡេងដើមនៅជាមួយវា។</string>
+    <string name="choose_picture">ជ្រើសរូបភាព</string>
+    <string name="picture_failed">មិនអាចបើករូបភាពនេះបានទេ។</string>
 </resources>

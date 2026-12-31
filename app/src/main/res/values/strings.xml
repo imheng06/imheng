@@ -704,7 +704,7 @@
     <string name="create_voice">Voice recording</string>
     <string name="create_picture">Picture to note</string>
     <string name="create_scan">Scan to PDF</string>
-    <string name="create_tip">Hold + to start an empty note at once</string>
+    <string name="create_tip">Hold the pencil button to start an empty note at once</string>
     <string name="ask">Ask your notes</string>
     <string name="ask_hint">Ask anything…</string>
     <string name="ask_send">Send question</string>
@@ -739,10 +739,12 @@
     <string name="smart_read">Read with AI (handwriting)</string>
     <string name="smart_check">Read by AI. Please compare it with the picture.</string>
     <string name="picture_make">Make a note</string>
-    <string name="picture_plain">Read on the phone, because the assistant is off. With it, handwriting, headings and lists come out better.</string>
+    <string name="picture_plain">Read on the phone. The assistant reads handwriting, headings and lists better; you can turn it on in Settings.</string>
     <string name="picture_name">Picture %1$s</string>
     <string name="read_pictures">Find words in pictures</string>
     <string name="read_pictures_body">New pictures are read on this phone, so search finds the words in them. Nothing is sent.</string>
     <string name="dictate_title">Speech to text</string>
     <string name="dictate_hint">Speak, then tap Finish. The text goes into the note, and the recording stays with it.</string>
+    <string name="choose_picture">Choose a picture</string>
+    <string name="picture_failed">This picture cannot be opened.</string>
 </resources>

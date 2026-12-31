@@ -1,5 +1,6 @@
 package app.mynotes.ui.camera
 
+import androidx.activity.result.PickVisualMediaRequest
 import kotlinx.coroutines.flow.first
 import app.mynotes.ui.ask.assistError
 import app.mynotes.domain.Embed
@@ -249,7 +250,11 @@ private fun Scanner(noteId: String, use: CameraUse, back: () -> Unit) {
     val lens = rememberLens(false, photo, look)
 
     fun shoot() = scope.launch { if (busy) return@launch; busy = true; val f = File(app.shots(), "${System.nanoTime()}.jpg")
-        try { photo.shoot(context, f); val p = withContext(Dispatchers.Default) { val b = decode(f); ScanPage(b, Paper.find(b) ?: Quad.FULL, if (use.single) Look.COLOR else Look.ENHANCED) }; pages.add(p); if (use == CameraUse.TEXT) open = pages.lastIndex } catch (e: Exception) { snackbar.showSnackbar(res.getString(R.string.camera_failed)) } finally { f.delete(); busy = false } }
+        try { photo.shoot(context, f); val p = withContext(Dispatchers.Default) { val b = decode(f); ScanPage(b, Paper.find(b) ?: Quad.FULL, if (use.single) Look.COLOR else Look.ENHANCED) }; pages.add(p); if (use.single) open = pages.lastIndex } catch (e: Exception) { snackbar.showSnackbar(res.getString(R.string.camera_failed)) } finally { f.delete(); busy = false } }
+    fun add(l: List<android.net.Uri>) = scope.launch { if (busy || l.isEmpty()) return@launch; busy = true
+        try { for (u in l) { val f = File(app.shots(), "${System.nanoTime()}.jpg"); try { pages.add(withContext(Dispatchers.IO) { (context.contentResolver.openInputStream(u) ?: throw java.io.IOException("gone")).use { i -> f.outputStream().use { i.copyTo(it) } }; val b = decode(f); ScanPage(b, (if (use.single) null else Paper.find(b)) ?: Quad.FULL, if (use.single) Look.COLOR else Look.ENHANCED) }) } finally { f.delete() } }; if (use.single) open = pages.lastIndex }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { snackbar.showSnackbar(res.getString(R.string.picture_failed)) } finally { busy = false } }
+    val one = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { add(listOfNotNull(it)) }; val many = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { add(it) }
     // Takes the picture by itself once the sheet has been still for a moment.
     val now by rememberUpdatedState(found)
     LaunchedEffect(auto, pages.size, open, busy, use) { if (!auto || use.single || open != null || busy) return@LaunchedEffect; if (pages.isNotEmpty()) delay(2200); var last: Quad? = null; var still = 0; while (true) { delay(200); val q = now; val l = last; still = if (q != null && l != null && q.far(l) < 0.025f && q.area > 0.2f) still + 1 else 0; last = q; if (still >= 6) { shoot(); break } } }
@@ -257,12 +262,16 @@ private fun Scanner(noteId: String, use: CameraUse, back: () -> Unit) {
     fun save() = scope.launch { busy = true
         try {
             if (use == CameraUse.NOTE) {
-                val b = withContext(Dispatchers.Default) { pages.last().result() }; val smart = app.assistant.state.first() == Assistant.State.ON
-                // The picture itself is kept, so nothing is lost if a word was read wrongly.
-                val (title, doc) = if (smart) Assistant.split(app.assistant.picture(noteId, b)) else "" to Inbox.lines(app.ocr.text(b))
+                val b = withContext(Dispatchers.Default) { pages.last().result() }
+                // Without the assistant, or if it cannot be reached, the phone reads the picture itself. The picture is kept
+                // in any case, so nothing is lost if a word was read wrongly.
+                var hint: Int? = R.string.picture_plain
+                val smart = if (app.assistant.mayRead(noteId)) try { app.assistant.picture(noteId, b).also { hint = null } } catch (e: java.io.IOException) { hint = assistError(e); null } else null
+                val (title, doc) = if (smart != null) Assistant.split(smart) else "" to Inbox.lines(app.ocr.text(b))
+                if (title.isBlank() && doc.isBlank) hint = R.string.ocr_nothing
                 val f = withContext(Dispatchers.Default) { File(app.shots(), "${System.nanoTime()}.jpg").also { f -> f.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 88, it) } } }
                 app.keep(noteId, f, res.getString(R.string.picture_name, stamp(context, System.currentTimeMillis())) + ".jpg", "image/jpeg", listOf(title, doc.plainText).filter { it.isNotBlank() }.joinToString("\n")) { e -> app.inbox.put(noteId, Inbox.Item(listOf(e), doc, title)) }
-                if (!smart) android.widget.Toast.makeText(context, R.string.picture_plain, android.widget.Toast.LENGTH_LONG).show()
+                hint?.let { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
             } else
             if (use == CameraUse.TEXT) { val t = app.ocr.text(withContext(Dispatchers.Default) { pages.last().result() }); if (t.isBlank()) { snackbar.showSnackbar(res.getString(R.string.ocr_nothing)); return@launch }; app.inbox.put(noteId, Inbox.Item(doc = Inbox.lines(t))) }
             else { val f = withContext(Dispatchers.Default) { File(app.shots(), "${System.nanoTime()}.pdf").also { writePdf(pages, it) } }; val id = app.keep(noteId, f, res.getString(R.string.scan_name, stamp(context, System.currentTimeMillis())) + ".pdf", "application/pdf")
@@ -289,7 +298,10 @@ private fun Scanner(noteId: String, use: CameraUse, back: () -> Unit) {
         }
         if (pages.isNotEmpty()) LazyRow(Modifier.height(92.dp).padding(vertical = 6.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { itemsIndexed(pages) { i, p -> val b by produceState<Bitmap?>(null, p) { value = withContext(Dispatchers.Default) { p.result(260) } }; val n = stringResource(R.string.page_n, i + 1); Box(Modifier.size(62.dp, 80.dp).clip(RoundedCornerShape(6.dp)).background(Color.DarkGray).clickable { open = i }.semantics { contentDescription = n }) { b?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) } } } }
         Row(Modifier.fillMaxWidth().padding(20.dp, 8.dp, 20.dp, 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (pages.isEmpty()) "" else stringResource(R.string.n_pages, pages.size), Modifier.weight(1f), Color.White)
+            Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                BarButton(R.drawable.ic_image, R.string.choose_picture, tint = Color.White) { if (!busy) { app.lock.expectResult(); PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly).let { if (use.single) one.launch(it) else many.launch(it) } } }
+                if (pages.isNotEmpty()) Text(stringResource(R.string.n_pages, pages.size), color = Color.White, maxLines = 1)
+            }
             val label = stringResource(R.string.take_photo)
             Box(Modifier.size(76.dp).border(4.dp, Color.White, CircleShape).padding(8.dp).clip(CircleShape).background(Color.White).clickable(!busy && lens.camera != null) { shoot() }.semantics { contentDescription = label }, Alignment.Center) { if (busy) CircularProgressIndicator(Modifier.size(28.dp), Color.DarkGray) }
             Box(Modifier.weight(1f), Alignment.CenterEnd) { if (pages.isNotEmpty()) TextButton({ save() }, enabled = !busy) { Text(stringResource(R.string.save), color = Color.White) } }

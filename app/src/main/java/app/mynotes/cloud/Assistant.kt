@@ -84,6 +84,9 @@ class Assistant(private val notes: NoteRepository, private val folders: FolderRe
         return tidy(Markdown.parse(plain(api.assist("meeting", buildJsonObject { put("text", transcript) }).text)))
     }
 
+    /** Whether the assistant is on and allowed to see things of this note. */
+    suspend fun mayRead(noteId: String): Boolean = state.first() == State.ON && try { allowed(noteId); true } catch (e: CloudException) { false }
+
     /** Checked here for everything that belongs to one note, so that no screen can forget it. */
     private suspend fun allowed(noteId: String) {
         val n = notes.head(noteId) ?: throw CloudException("missing")
