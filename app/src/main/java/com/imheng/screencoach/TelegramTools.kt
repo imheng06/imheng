@@ -66,7 +66,8 @@ class TelegramTools(private val context: Context, private val showControl: () ->
     private suspend fun searchField(hands: Hands): Hands.Item? {
         var opened = false
         repeat(7) {
-            if (!Telegram.isIt(hands.appInFront)) return null
+            // Going back can also leave Telegram, for example from a chat that was opened by a notification.
+            if (!bringToFront(hands)) return null
             val items = hands.read()
             if (hands.header() == null) {
                 val field = items.firstOrNull { it.kind == "field" && Telegram.isSearch(it.hint) }
