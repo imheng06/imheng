@@ -62,7 +62,7 @@ import app.mynotes.ui.common.BarButton
 import app.mynotes.ui.common.Thumbnail
 import app.mynotes.ui.common.fileSize
 
-enum class FileAction { OPEN, SIZE, RENAME, SHARE, SAVE, TEXT, MARKUP, DELETE, ALL_SMALL, ALL_LARGE }
+enum class FileAction { SUMMARY, OPEN, SIZE, RENAME, SHARE, SAVE, TEXT, MARKUP, DELETE, ALL_SMALL, ALL_LARGE }
 
 fun FileKind.icon() = when (this) { FileKind.IMAGE -> R.drawable.ic_image; FileKind.VIDEO -> R.drawable.ic_video; FileKind.AUDIO -> R.drawable.ic_mic; FileKind.PDF -> R.drawable.ic_pdf; FileKind.DRAWING -> R.drawable.ic_pen; FileKind.FILE -> R.drawable.ic_file }
 
@@ -83,7 +83,7 @@ fun FileCard(e: Embed, f: AttachmentItem?, act: (AttachmentItem?, FileAction) ->
                 BarButton(R.drawable.ic_close, R.string.delete) { act(null, FileAction.DELETE) }
             }
         }
-        f.kind == FileKind.AUDIO -> Surface(Modifier.fillMaxWidth(), shape, MaterialTheme.colorScheme.surfaceContainerLow, border = border) { AudioCard(f, info, { act(f, FileAction.OPEN) }) { menu = true } }
+        f.kind == FileKind.AUDIO -> Surface(Modifier.fillMaxWidth(), shape, MaterialTheme.colorScheme.surfaceContainerLow, border = border) { AudioCard(f, info, { act(f, FileAction.OPEN) }, { act(f, FileAction.SUMMARY) }) { menu = true } }
         e.small || f.kind == FileKind.FILE -> Surface(Modifier.fillMaxWidth().then(click), shape, MaterialTheme.colorScheme.surfaceContainerLow, border = border) {
             Row(Modifier.heightIn(min = 60.dp).padding(8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 if (f.kind == FileKind.FILE) Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.small), Alignment.Center) { AppIcon(f.kind.icon(), null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -110,8 +110,8 @@ fun FileCard(e: Embed, f: AttachmentItem?, act: (AttachmentItem?, FileAction) ->
         @Composable fun row(icon: Int, label: Int, a: FileAction, danger: Boolean = false) { val c = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface; DropdownMenuItem({ Text(stringResource(label), color = c) }, { menu = false; act(f, a) }, leadingIcon = { AppIcon(icon, null, tint = c) }) }
         row(f.kind.icon(), R.string.open, FileAction.OPEN)
         if (f.kind == FileKind.IMAGE || f.kind == FileKind.PDF) row(R.drawable.ic_pen, R.string.markup, FileAction.MARKUP)
-        if (f.kind == FileKind.IMAGE || f.kind == FileKind.PDF) row(R.drawable.ic_textscan, R.string.extract_text, FileAction.TEXT)
-        if (f.kind == FileKind.AUDIO) row(R.drawable.ic_text, R.string.transcript, FileAction.TEXT)
+        if (f.kind == FileKind.IMAGE || f.kind == FileKind.PDF || f.kind == FileKind.DRAWING) row(R.drawable.ic_textscan, R.string.extract_text, FileAction.TEXT)
+        if (f.kind == FileKind.AUDIO) { row(R.drawable.ic_text, R.string.transcript, FileAction.TEXT); if (f.text.isNotBlank() && !f.isPrivate) row(R.drawable.ic_spark, R.string.summarize, FileAction.SUMMARY) }
         if (f.kind != FileKind.AUDIO && f.kind != FileKind.FILE) row(if (e.small) R.drawable.ic_image else R.drawable.ic_list, if (e.small) R.string.view_large else R.string.view_small, FileAction.SIZE)
         row(R.drawable.ic_edit, R.string.rename, FileAction.RENAME)
         row(R.drawable.ic_share, R.string.share, FileAction.SHARE)
@@ -129,7 +129,7 @@ private fun Names(f: AttachmentItem, info: FileInfo, m: Modifier) = Column(m) {
 }
 
 @Composable
-private fun AudioCard(f: AttachmentItem, info: FileInfo, open: () -> Unit, menu: () -> Unit) {
+private fun AudioCard(f: AttachmentItem, info: FileInfo, open: () -> Unit, sum: () -> Unit, menu: () -> Unit) {
     val player = LocalContext.current.container.player
     val s by player.state.collectAsStateWithLifecycle()
     val mine = s.id == f.id
@@ -146,6 +146,8 @@ private fun AudioCard(f: AttachmentItem, info: FileInfo, open: () -> Unit, menu:
             BarButton(R.drawable.ic_more, R.string.more, onClick = menu)
         }
         Wave(info.wave, if (mine && total > 0) s.position.toFloat() / total else 0f, Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(34.dp)) { player.seek(f.id, (it * total).toLong()) }
+        // Offered once there are words to work with. Locked notes never go to an AI.
+        if (f.text.length > 40 && !info.summed && !f.isPrivate) TextButton(sum, Modifier.padding(start = 4.dp)) { AppIcon(R.drawable.ic_spark, null, Modifier.size(18.dp), MaterialTheme.colorScheme.primary); Text(stringResource(R.string.summarize), Modifier.padding(start = 8.dp)) }
     }
 }
 

@@ -76,7 +76,7 @@ class Speech(private val app: Context, private val notes: NoteRepository, privat
     fun cancel() { job?.cancel() }
 
     /** Adds the text of a recording that was already saved, as soon as [text] is ready. */
-    fun follow(id: String, text: Deferred<List<Spoken>?>) {
+    fun follow(id: String, text: Deferred<List<Spoken>?>, then: () -> Unit = {}) {
         val show = job?.isActive != true
         if (show) workFlow.value = Work(id, 0f)
         val j = scope.launch(Dispatchers.Default) {
@@ -85,6 +85,7 @@ class Speech(private val app: Context, private val notes: NoteRepository, privat
                 val a = notes.attachmentEntity(id) ?: return@launch
                 val item = notes.attachmentsNow(a.noteId).first { it.id == id }
                 if (spoken.isNotEmpty()) notes.describe(id, text = text(spoken), extra = FileInfo.of(item.extra).copy(spoken = spoken, language = "en").toJson())
+                then()
             } catch (e: CancellationException) { text.cancel() } catch (e: Exception) { /* The recording stays, and its text can be asked for again. */
             } finally { if (show) workFlow.value = null }
         }

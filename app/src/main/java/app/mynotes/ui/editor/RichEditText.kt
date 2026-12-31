@@ -682,6 +682,8 @@ class RichEditText(context: Context) : EditText(context) {
     override fun onFocusChanged(on: Boolean, direction: Int, from: android.graphics.Rect?) { super.onFocusChanged(on, direction, from); if (on) touched = true }
     /** Without a cursor chosen by the user, new things go below the text and not above it. */
     fun endIfUntouched() { if (!touched && !isFocused) setSelection(length()) }
+    /** Puts the cursor on the line below a file that this note shows. */
+    fun goBelow(ref: String) { val t = text ?: return; objects().firstOrNull { it.embed?.file == ref }?.let { setSelection((t.getSpanEnd(it) + 1).coerceAtMost(t.length)) } }
     fun insertObject(e: Embed) = insert(RichDoc(blocks = listOf(Block.of(e))))
     fun insertDivider() = insert(RichDoc(blocks = listOf(Block(BlockType.DIVIDER))))
 

@@ -1,5 +1,8 @@
 package app.mynotes.ui.home
 
+import app.mynotes.ui.editor.icon
+import app.mynotes.data.AttachmentItem
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -44,7 +47,7 @@ import app.mynotes.ui.theme.pin
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun NoteCard(n: NoteItem, grid: Boolean, picked: Boolean, folder: FolderEntity?, modifier: Modifier = Modifier, snippet: String? = null, find: List<String> = emptyList(), longClick: (() -> Unit)? = null, simple: Boolean = false, last: Boolean = true, click: () -> Unit) = Surface(
+fun NoteCard(n: NoteItem, grid: Boolean, picked: Boolean, folder: FolderEntity?, modifier: Modifier = Modifier, snippet: String? = null, find: List<String> = emptyList(), longClick: (() -> Unit)? = null, simple: Boolean = false, last: Boolean = true, /** The file in which the search words are. */ hit: AttachmentItem? = null, click: () -> Unit) = Surface(
     modifier.fillMaxWidth().clip(if (simple) RectangleShape else MaterialTheme.shapes.medium).combinedClickable(onLongClick = longClick, onClick = click).semantics { selected = picked },
     shape = if (simple) RectangleShape else MaterialTheme.shapes.medium, color = if (picked) MaterialTheme.colorScheme.primaryContainer else if (simple) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surfaceContainerLow,
     border = if (picked && !simple) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
@@ -62,6 +65,10 @@ fun NoteCard(n: NoteItem, grid: Boolean, picked: Boolean, folder: FolderEntity?,
                 }
                 val text = if (n.locked) stringResource(R.string.locked_hint) else snippet ?: n.below
                 if (text.isNotBlank()) Text(marked(if (grid) text else text.replace('\n', ' '), find, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)), Modifier.padding(top = 2.dp), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (grid) 6 else 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                if (hit != null && !n.locked) Row(Modifier.padding(top = 6.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape).padding(10.dp, 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                    AppIcon(hit.kind.icon(), null, Modifier.size(15.dp), MaterialTheme.colorScheme.primary)
+                    Text(marked(hit.name, find, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                }
                 Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                     @Composable fun small(t: String, m: Modifier = Modifier) = Text(t, m, MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                     small(shortDate(n.updatedAt), if (simple) Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.extraSmall).padding(horizontal = 6.dp) else Modifier)

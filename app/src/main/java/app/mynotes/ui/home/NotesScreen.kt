@@ -39,7 +39,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -112,7 +111,7 @@ import app.mynotes.ui.theme.pin
 import kotlinx.coroutines.launch
 
 /** Where the home screen can lead. */
-class HomeNav(val note: (String) -> Unit, val new: () -> Unit, val folder: (String) -> Unit, val go: (String) -> Unit, val back: () -> Unit)
+class HomeNav(val note: (String) -> Unit, val new: (String?) -> Unit, val folder: (String) -> Unit, val go: (String) -> Unit, val back: () -> Unit)
 
 /** What the finger is carrying, and what lies below it. Positions are those of the whole window. */
 private class Carry {
@@ -163,9 +162,7 @@ fun NotesScreen(vm: NotesViewModel, nav: HomeNav) {
         contentWindowInsets = WindowInsets.safeDrawing, containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            if (!selecting && u != null && (home || folder != null || place == Place.Loose)) FloatingActionButton(nav.new, containerColor = LocalFill.current.first, contentColor = LocalFill.current.second, shape = MaterialTheme.shapes.large) {
-                AppIcon(R.drawable.ic_edit, stringResource(R.string.new_note), tint = LocalFill.current.second)
-            }
+            if (!selecting && u != null && (home || folder != null || place == Place.Loose)) CreateButton(nav.new)
         },
         topBar = {
             val colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.background)
@@ -200,6 +197,7 @@ fun NotesScreen(vm: NotesViewModel, nav: HomeNav) {
                 },
                 navigationIcon = { if (!home) BarButton(R.drawable.ic_back, R.string.back, onClick = nav.back) },
                 actions = {
+                    if (home) BarButton(R.drawable.ic_spark, R.string.ask) { nav.go("ask") }
                     if (folder != null) Box { BarButton(R.drawable.ic_more, R.string.more) { menuFor = folder.id }; FolderMenu(menuFor == folder.id, folder, null, { menuFor = null }, vm) { if (it == "smart") nav.go("smart/${folder.id}") else dialog = it } }
                     else if (place is Place.Tag && u != null && u.filter.names.size == 1) Box {
                         BarButton(R.drawable.ic_more, R.string.more) { dialog = "tagmenu" }

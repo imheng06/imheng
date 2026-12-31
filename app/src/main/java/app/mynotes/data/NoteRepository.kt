@@ -31,9 +31,11 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import app.mynotes.importer.FileText
 import java.util.UUID
 
-data class SearchResult(val note: NoteItem, val snippet: String)
+/** A note that was found. If the words are in one of its files, [file] tells which, and [snippet] is from there. */
+data class SearchResult(val note: NoteItem, val snippet: String, val file: AttachmentItem? = null)
 
 /** A note cannot be locked while some of its files have not arrived yet. */
 class FilesOnTheirWayException : IOException()
@@ -69,6 +71,8 @@ class NoteRepository(
 
     /** Throws [VaultLockedException] for a private note while locked. */
     suspend fun item(id: String): NoteItem? = active.first().firstOrNull { it.id == id }
+    /** Where a note is and whether it is private, without its content. */
+    suspend fun head(id: String): NoteEntity? = withContext(Dispatchers.IO) { dao.get(id) }
     suspend fun load(id: String): NoteContent? = withContext(Dispatchers.IO) { dao.get(id)?.let(::content) }
 
     private fun content(n: NoteEntity): NoteContent {
@@ -307,7 +311,7 @@ class NoteRepository(
         val private = dao.get(noteId)?.isPrivate ?: throw IllegalStateException("Note does not exist")
         val fileName = store(staged, private)
         try {
-            val a = attachment(id, noteId, fileName, name, staged.sha256, mime, staged.size, w, h, private, now(), parentId, text, extra)
+            val a = attachment(id, noteId, fileName, name, staged.sha256, mime, staged.size, w, h, private, now(), parentId, text.take(MAX_FILE_TEXT), extra)
             db.withTransaction { att.insert(a); touch(noteId) }
             toItem(a)
         } catch (t: Throwable) { removeFiles(listOf(fileName)); throw t }
@@ -344,7 +348,7 @@ class NoteRepository(
         db.withTransaction {
             val a = att.get(id) ?: return@withTransaction
             val m = meta(a)
-            att.update(attachment(a.id, a.noteId, a.fileName, name?.trim()?.take(200)?.ifEmpty { null } ?: m.name, m.sha256, a.mime, a.size, a.width, a.height, a.isPrivate, a.createdAt, a.parentId, text ?: m.text, extra ?: m.extra, a.ref))
+            att.update(attachment(a.id, a.noteId, a.fileName, name?.trim()?.take(200)?.ifEmpty { null } ?: m.name, m.sha256, a.mime, a.size, a.width, a.height, a.isPrivate, a.createdAt, a.parentId, text?.take(MAX_FILE_TEXT) ?: m.text, extra ?: m.extra, a.ref))
         }
     }
 
@@ -416,25 +420,62 @@ class NoteRepository(
         args.add(limit)
         val hits = dao.searchIds(SimpleSQLiteQuery("SELECT id, ($score) AS score FROM notes WHERE deletedAt IS NULL AND isPrivate = 0 AND $where ORDER BY score DESC, updatedAt DESC LIMIT ?", args.toTypedArray()))
         val rows = hits.map { it.id }.chunked(500).flatMap { dao.rows(it) }.associateBy { it.id }
-        val open = hits.mapNotNull { h -> rows[h.id]?.let { SearchResult(toItem(it), found(h.id, terms)) } }
+        val open = hits.mapNotNull { h -> rows[h.id]?.let { val n = toItem(it); found(n, dao.plainText(h.id).orEmpty(), att.forNote(h.id).map(::toItem), terms) } }
 
         if (!includePrivate || !vault.isUnlocked) return@withContext open
         val secret = dao.privateIds().mapNotNull { id ->
             val c = try { load(id) } catch (e: VaultLockedException) { null } catch (e: DamagedDataException) { null } ?: return@mapNotNull null
             val text = c.doc.plainText
-            val hay = listOf(SearchText.normalize(c.title), SearchText.normalize(text), folderNames[c.folderId].orEmpty()) +
-                att.forNote(id).map { a -> toItem(a).let { SearchText.normalize(it.name + " " + it.text) } }
-            if (terms.all { t -> hay.any { t in it } }) dao.rows(listOf(id)).firstOrNull()?.let { SearchResult(toItem(it), SearchText.snippet(text, terms)) } else null
+            val f = att.forNote(id).map(::toItem)
+            val hay = listOf(SearchText.normalize(c.title), SearchText.normalize(text), folderNames[c.folderId].orEmpty()) + f.map { SearchText.normalize(it.name + " " + it.text) }
+            if (terms.all { t -> hay.any { t in it } }) dao.rows(listOf(id)).firstOrNull()?.let { found(toItem(it), text, f, terms) } else null
         }
         (secret + open).take(limit)
     }
 
-    /** Shows where the words are: in the note itself or, if not there, in one of its files. */
-    private suspend fun found(id: String, terms: List<String>): String {
-        val text = dao.plainText(id).orEmpty()
-        if (terms.any { SearchText.find(text, it) != null }) return SearchText.snippet(text, terms)
-        val f = att.forNote(id).firstOrNull { a -> terms.any { it in a.searchText || it in a.searchName } } ?: return SearchText.snippet(text, terms)
-        return if (terms.any { it in f.searchText }) f.name + ": " + SearchText.snippet(f.text, terms) else f.name
+    /** Shows where the words are: in the note itself or, if one of them is not there, in the file that has it. */
+    private fun found(n: NoteItem, text: String, files: List<AttachmentItem>, terms: List<String>): SearchResult {
+        val title = SearchText.normalize(n.title + " " + n.tags.joinToString(" ")); val body = SearchText.normalize(text)
+        val missing = terms.filter { it !in title && it !in body }
+        val f = if (missing.isEmpty()) null else files.maxByOrNull { a -> SearchText.normalize(a.text).let { t -> missing.count { it in t } * 2 } + SearchText.normalize(a.name).let { t -> missing.count { it in t } } }
+            ?.takeIf { a -> SearchText.normalize(a.name + " " + a.text).let { t -> missing.any { it in t } } }
+        return if (f == null) SearchResult(n, SearchText.snippet(text, terms)) else SearchResult(n, if (f.text.isBlank()) "" else SearchText.snippet(f.text, missing + terms), f)
+    }
+
+    /** What the assistant may read: a note with its files. */
+    class Found(val note: NoteContent, val files: List<AttachmentItem>, val score: Double)
+
+    /**
+     * The notes that fit [terms] best. A word that few notes contain counts more than one that is everywhere.
+     * Locked notes, the Trash and [hidden] folders never take part, whatever the state of the lock is.
+     */
+    suspend fun relevant(terms: List<String>, hidden: Set<String>, limit: Int): List<Found> = withContext(Dispatchers.IO) {
+        val words = terms.map(SearchText::normalize).filter { it.isNotBlank() }.distinct().take(16)
+        if (words.isEmpty()) return@withContext emptyList()
+        val args = ArrayList<Any>()
+        val cols = words.joinToString(", ") { t ->
+            val p = SearchText.likePattern(t); repeat(4) { args.add(p) }
+            "(searchTitle LIKE ? ESCAPE '\\') * 3 + (tags LIKE ? ESCAPE '\\') * 2 + (searchText LIKE ? ESCAPE '\\') * 2 + (id IN (SELECT noteId FROM attachments WHERE searchText LIKE ? ESCAPE '\\'))"
+        }
+        class Row(val id: String, val folder: String?, val at: Long, val hits: IntArray)
+        val rows = ArrayList<Row>(); var all = 0
+        db.query(SimpleSQLiteQuery("SELECT id, folderId, updatedAt, $cols FROM notes WHERE deletedAt IS NULL AND isPrivate = 0", args.toTypedArray())).use { c ->
+            while (c.moveToNext()) { all++; val h = IntArray(words.size) { c.getInt(it + 3) }; if (h.any { it > 0 }) rows.add(Row(c.getString(0), if (c.isNull(1)) null else c.getString(1), c.getLong(2), h)) }
+        }
+        val rare = DoubleArray(words.size) { i -> kotlin.math.ln(1.0 + all.toDouble() / (1 + rows.count { it.hits[i] > 0 })) }
+        val newest = rows.maxOfOrNull { it.at } ?: 0
+        fun score(r: Row) = r.hits.withIndex().sumOf { (i, h) -> h * rare[i] } * (1 + 0.15 / (1 + (newest - r.at) / (30.0 * DAY)))
+        rows.filter { it.folder !in hidden }.map { it to score(it) }.sortedByDescending { it.second }.take(limit).mapNotNull { (r, s) -> readable(r.id, s) }
+    }
+
+    /** The notes changed last, under the same rules. */
+    suspend fun newest(hidden: Set<String>, limit: Int, except: Set<String>): List<Found> = withContext(Dispatchers.IO) {
+        active.first().filter { !it.isPrivate && it.folderId !in hidden && it.id !in except }.sortedByDescending { it.updatedAt }.take(limit).mapNotNull { readable(it.id, 0.0) }
+    }
+
+    private suspend fun readable(id: String, score: Double): Found? {
+        val e = dao.get(id)?.takeIf { !it.isPrivate && it.deletedAt == null } ?: return null
+        return Found(try { content(e) } catch (x: DamagedDataException) { return null }, att.forNote(id).map(::toItem), score)
     }
 
     companion object {
@@ -471,6 +512,8 @@ class NoteRepository(
             return sb.substring(0, end)
         }
 
+        /** Longest text kept for one file, see [FileText.MAX]. */
+        const val MAX_FILE_TEXT = FileText.MAX
         const val TRASH_DAYS = 30L
         const val DAY = 86_400_000L
         const val MAX_TITLE = 300

@@ -1,5 +1,7 @@
 package app.mynotes
 
+import app.mynotes.ui.ask.AskViewModel
+import app.mynotes.ui.ask.AskScreen
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -96,7 +98,7 @@ class MainActivity : ComponentActivity() {
             open == "new" -> "note/${UUID.randomUUID()}?new=true"
             note != null -> "note/$note"
             // Widget and shortcuts: a new note that starts with this.
-            open in setOf("checklist", "audio", "scan", "camera") -> "note/${UUID.randomUUID()}?new=true&start=$open"
+            open in setOf("checklist", "audio", "scan", "camera", "dictate", "picture", "drawing") -> "note/${UUID.randomUUID()}?new=true&start=$open"
             else -> null
         }
     }
@@ -116,7 +118,7 @@ private fun Navigation(target: String?, consumed: () -> Unit) {
     fun goNote(id: String, rest: String = "") { val e = nav.currentBackStackEntry; if (e?.destination?.route?.startsWith("note/") != true || e.arguments?.getString("id") != id) nav.navigate("note/$id$rest") }
     LaunchedEffect(target) { if (target != null) { goNote(target.removePrefix("note/").substringBefore('?'), target.dropWhile { it != '?' }); consumed() } }
     val note = { id: String -> goNote(id) }
-    val new = { folder: String? -> go("note/${UUID.randomUUID()}?new=true" + (folder?.let { "&folder=$it" } ?: "")) }
+    val new = { folder: String?, start: String? -> go("note/${UUID.randomUUID()}?new=true" + (folder?.let { "&folder=$it" } ?: "") + (start?.let { "&start=$it" } ?: "")) }
     val folder = { id: String -> nav.navigate("folder/$id") }
 
     val at by nav.currentBackStackEntryAsState()
@@ -126,7 +128,7 @@ private fun Navigation(target: String?, consumed: () -> Unit) {
         enterTransition = { slideInHorizontally(tween(220)) { it / 8 } + fadeIn(tween(180)) }, exitTransition = { fadeOut(tween(120)) },
         popEnterTransition = { fadeIn(tween(180)) }, popExitTransition = { slideOutHorizontally(tween(200)) { it / 8 } + fadeOut(tween(140)) },
     ) {
-        @Composable fun list(p: Place) { val smart = (p as? Place.Folder)?.id; NotesScreen(viewModel { NotesViewModel(c, p) }, HomeNav(note, { new(smart) }, folder, ::go, back)) }
+        @Composable fun list(p: Place) { val smart = (p as? Place.Folder)?.id; NotesScreen(viewModel { NotesViewModel(c, p) }, HomeNav(note, { new(smart, it) }, folder, ::go, back)) }
         composable("home") { list(Place.Home) }
         composable("folder/{id}") { e -> list(Place.Folder(e.arguments!!.getString("id")!!)) }
         composable("tag/{name}") { e -> list(Place.Tag(e.arguments!!.getString("name")!!)) }
@@ -134,7 +136,7 @@ private fun Navigation(target: String?, consumed: () -> Unit) {
         composable("tagged") { list(Place.Tagged) }
         composable("loose") { list(Place.Loose) }
         composable("locked") { list(Place.Private) }
-        composable("folders") { FoldersScreen(viewModel { NotesViewModel(c, Place.Home) }, folder, ::go) { go("note/${java.util.UUID.randomUUID()}?new=true") } }
+        composable("folders") { FoldersScreen(viewModel { NotesViewModel(c, Place.Home) }, folder, ::go) { new(null, it) } }
         composable("todo") { TodoScreen(viewModel { TodoViewModel(c) }, note) }
         composable("viewed") { list(Place.Viewed) }
         composable("archive") { list(Place.Archive) }
@@ -143,12 +145,13 @@ private fun Navigation(target: String?, consumed: () -> Unit) {
         composable("note/{id}?new={new}&folder={folder}&start={start}") { e ->
             // A page exists already when it opens, and it stays even if nothing is written in it.
             val a = e.arguments!!; val isNew = a.getString("new") != null
-            EditorScreen(viewModel { EditorViewModel(c, a.getString("id")!!, a.getString("folder"), a.getString("new") == "true") }, isNew, EditorNav(back, { go("file/$it") }, note, { id -> goNote(id, "?new=page") }, { go("tag/${Uri.encode(it)}") }, { go("camera/$it/PHOTO") }, { go("camera/$it/SCAN") }, { go("camera/$it/TEXT") }, { go("ink/$it") }), a.getString("start"))
+            EditorScreen(viewModel { EditorViewModel(c, a.getString("id")!!, a.getString("folder"), a.getString("new") == "true") }, isNew, EditorNav(back, { go("file/$it") }, note, { id -> goNote(id, "?new=page") }, { go("tag/${Uri.encode(it)}") }, { go("camera/$it/PHOTO") }, { go("camera/$it/SCAN") }, { go("camera/$it/TEXT") }, { go("camera/$it/NOTE") }, { go("ink/$it") }), a.getString("start"))
         }
         composable("file/{id}") { e -> ViewerScreen(e.arguments!!.getString("id")!!, back) { go("ink/$it") } }
         composable("ink/{id}") { e -> InkScreen(viewModel { InkViewModel(c, e.arguments!!.getString("id")!!) }, back) }
         composable("camera/{note}/{use}") { e -> CameraScreen(e.arguments!!.getString("note")!!, CameraUse.valueOf(e.arguments!!.getString("use")!!), back) }
-        composable("search") { SearchScreen(viewModel { SearchViewModel(c, createSavedStateHandle()) }, back, note, folder) }
+        composable("search") { SearchScreen(viewModel { SearchViewModel(c, createSavedStateHandle()) }, back, note, folder) { go("ask?q=${Uri.encode(it)}") } }
+        composable("ask?q={q}") { e -> AskScreen(viewModel { AskViewModel(c, e.arguments?.getString("q")) }, back, note, ::go) }
         composable("trash") { TrashScreen(back) }
         composable("settings") { SettingsScreen(null, ::go) }
         composable("private") { PrivateScreen(back) }

@@ -21,7 +21,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.semantics.heading
@@ -49,14 +48,14 @@ import app.mynotes.ui.common.ScrollPage
 /** All places where notes can be, with the folders as a tree that opens and closes. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FoldersScreen(vm: NotesViewModel, open: (String) -> Unit, go: (String) -> Unit, new: () -> Unit) {
+fun FoldersScreen(vm: NotesViewModel, open: (String) -> Unit, go: (String) -> Unit, new: (String?) -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<String?>(null) }; var menuFor by remember { mutableStateOf<String?>(null) }
     var editing by rememberSaveable { mutableStateOf(false) }
     ScrollPage(stringResource(R.string.folders), null, {
         BarButton(R.drawable.ic_search, R.string.search) { go("search") }
         if (ui?.tree?.folders?.isNotEmpty() == true) TextButton({ editing = !editing }) { Text(stringResource(if (editing) R.string.done else R.string.edit)) }
-    }, { FloatingActionButton(new, containerColor = LocalFill.current.first, contentColor = LocalFill.current.second) { AppIcon(R.drawable.ic_edit, stringResource(R.string.new_note), tint = LocalFill.current.second) } }) {
+    }, { CreateButton(new) }) {
         val u = ui ?: return@ScrollPage
         Panel {
             PlaceRow(R.drawable.ic_note, R.string.all_notes, u.all) { go("home") }; Line()

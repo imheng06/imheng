@@ -23,7 +23,9 @@ import android.system.OsConstants
 import app.mynotes.MainActivity
 import app.mynotes.MyNotesApp
 import app.mynotes.R
+import app.mynotes.data.Inbox
 import app.mynotes.data.NoteRepository
+import app.mynotes.domain.Embed
 import app.mynotes.domain.FileInfo
 import app.mynotes.domain.Spoken
 import app.mynotes.domain.clock
@@ -60,32 +62,28 @@ import kotlin.math.sqrt
  * stops suddenly; [recover] turns such a remainder into an attachment at the next start. A recording for a
  * private note is kept in memory instead, because it must never lie unprotected on the disk.
  */
-class Recorder(private val app: Context, private val notes: NoteRepository, private val importer: ImportManager, private val vault: Vault, private val speech: Speech, private val scope: CoroutineScope) {
+class Recorder(private val app: Context, private val notes: NoteRepository, private val importer: ImportManager, private val vault: Vault, private val speech: Speech, private val scope: CoroutineScope, private val inbox: Inbox) {
     enum class Phase { IDLE, RECORDING, PAUSED, SAVING }
     class Failure(val message: Int)
-    data class State(val phase: Phase = Phase.IDLE, val noteId: String? = null, val name: String = "", val millis: Long = 0, /** Newest loudness values, 0 to 100. */ val levels: List<Int> = emptyList(), val interrupted: Boolean = false, val private: Boolean = false, /** The private notes must be opened before it can be saved. */ val waiting: Boolean = false, /** What was understood so far, if writing along is on. */ val live: List<Spoken>? = null)
-    /** A finished recording that is now part of the note. */
-    class Done(val noteId: String, val ref: String, val name: String, val text: String? = null)
+    data class State(val phase: Phase = Phase.IDLE, val noteId: String? = null, val name: String = "", val millis: Long = 0, /** Newest loudness values, 0 to 100. */ val levels: List<Int> = emptyList(), val interrupted: Boolean = false, val private: Boolean = false, /** The private notes must be opened before it can be saved. */ val waiting: Boolean = false, /** What was understood so far, if writing along is on. */ val live: List<Spoken>? = null, /** Language, if the text goes into the note. */ val dictate: String? = null)
 
     private val flow = MutableStateFlow(State())
     val state: StateFlow<State> = flow.asStateFlow()
-    private val doneChannel = Channel<Done>(Channel.UNLIMITED)
     private val failChannel = Channel<Failure>(Channel.UNLIMITED)
-    val done = doneChannel.receiveAsFlow()
-    /** Tells the open editor about files that another screen added to its note. */
-    fun announce(noteId: String, ref: String, name: String) { doneChannel.trySend(Done(noteId, ref, name)) }
-    fun announceText(noteId: String, text: String) { doneChannel.trySend(Done(noteId, "", "", text)) }
     val failures = failChannel.receiveAsFlow()
     private val dir get() = File(app.filesDir, "recording").apply { mkdirs() }
     private val saving = Mutex()
 
     @Volatile private var run: Run? = null
 
-    /** The microphone permission must have been given. Starts the service, which then calls [begin]. */
-    fun start(noteId: String, name: String, private: Boolean, transcribe: Boolean = false) {
+    /**
+     * The microphone permission must have been given. Starts the service, which then calls [begin].
+     * With [dictate], a language, the spoken text also goes into the note itself.
+     */
+    fun start(noteId: String, name: String, private: Boolean, transcribe: Boolean = false, dictate: String? = null) {
         if (flow.value.phase != Phase.IDLE) return
         if (notes.files.dir.usableSpace < 80L shl 20) { failChannel.trySend(Failure(R.string.err_storage)); return }
-        flow.value = State(Phase.RECORDING, noteId, name, private = private, live = if (transcribe) emptyList() else null)
+        flow.value = State(Phase.RECORDING, noteId, name, private = private, live = if (transcribe) emptyList() else null, dictate = dictate)
         try { app.startForegroundService(Intent(app, RecorderService::class.java)) } catch (e: IllegalStateException) { flow.value = State(); failChannel.trySend(Failure(R.string.record_failed)) }
     }
 
@@ -99,11 +97,11 @@ class Recorder(private val app: Context, private val notes: NoteRepository, priv
     internal fun begin() {
         val s = flow.value
         if (run != null || s.phase != Phase.RECORDING) return
-        val r = Run(s.noteId!!, s.private, s.live != null); run = r
+        val r = Run(s.noteId!!, s.private, s.live != null, s.dictate); run = r
         Thread({ r.work() }, "recorder").start()
     }
 
-    private inner class Run(val noteId: String, val private: Boolean, val transcribe: Boolean) {
+    private inner class Run(val noteId: String, val private: Boolean, val transcribe: Boolean, val dictate: String?) {
         @Volatile var paused = false; @Volatile var stopped = false; @Volatile var thrown = false
         val file: File? = if (private) null else File(dir, "$noteId-${System.currentTimeMillis()}.aac")
         val memory: FileDescriptor? = if (private) Os.memfd_create("recording", 0) else null
@@ -194,7 +192,8 @@ class Recorder(private val app: Context, private val notes: NoteRepository, priv
                     val spoken = if (writer == null || behind) null else withTimeoutOrNull(2_000) { writer.await().orEmpty() }
                     while (true) try {
                         val id = store(file, memory, noteId, flow.value.name, wave, spoken.orEmpty())
-                        if (behind) speech.start(id, "en") {} else if (writer != null && spoken == null) speech.follow(id, writer)
+                        if (behind) speech.start(id, "en") { written(id, it) } else if (writer != null && spoken == null) speech.follow(id, writer) { written(id, null) }
+                        else if (dictate == "km") speech.start(id, "km") { written(id, it) } else written(id, null)
                         break
                     } catch (e: VaultLockedException) {
                         // The private notes were locked meanwhile. The sound waits in memory until they are opened again.
@@ -202,6 +201,15 @@ class Recorder(private val app: Context, private val notes: NoteRepository, priv
                     }
                 } catch (e: Exception) { failChannel.trySend(Failure(if (file != null) R.string.record_kept else R.string.record_failed))
                 } finally { memory?.let(Os::close); end() }
+            }
+        }
+
+        /** Dictation: puts the finished text into the note. */
+        private fun written(id: String, problem: Int?) {
+            if (dictate == null) return
+            scope.launch(Dispatchers.IO) {
+                val t = runCatching { notes.attachmentsNow(noteId).firstOrNull { it.id == id }?.text }.getOrNull().orEmpty()
+                if (t.isBlank()) failChannel.trySend(Failure(problem ?: R.string.speech_nothing)) else inbox.put(noteId, Inbox.Item(doc = Inbox.lines(t)))
             }
         }
 
@@ -227,7 +235,7 @@ class Recorder(private val app: Context, private val notes: NoteRepository, priv
         }
         val a = notes.attach(noteId, f.staged, f.name, f.mime, text = Speech.text(spoken), extra = f.extra)
         raw?.let(::drop)
-        doneChannel.send(Done(noteId, a.ref, a.name))
+        inbox.put(noteId, Inbox.Item(listOf(Embed(file = a.ref, name = a.name))))
         a.id
     }
 

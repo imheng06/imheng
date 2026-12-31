@@ -1,5 +1,14 @@
 package app.mynotes.ui.editor
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import app.mynotes.ui.ink.InkRenderer
+import app.mynotes.ui.ask.assistError
+import app.mynotes.ui.ask.RichText
+import app.mynotes.ui.ask.AssistantConsent
+import app.mynotes.data.Inbox
+import app.mynotes.cloud.Assistant
+import app.mynotes.AppContainer
 import app.mynotes.ui.common.stamp
 import app.mynotes.domain.Export
 import android.Manifest
@@ -132,9 +141,11 @@ internal fun EditorDialogs(
         is EditorDialog.Rename -> TextDialog(R.string.rename, d.f.name, close) { close(); vm.rename(d.f.id, it) }
         is EditorDialog.Maths -> MathsDialog(d.t, body, close) { say(R.string.copied) }
         is EditorDialog.Graph -> AlertDialog(close, { TextButton({ close(); body.updateGraph(fields, d.view) }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) } }, title = { Text(stringResource(R.string.graph)) }, text = { Text(stringResource(R.string.graph_hint)) }, dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } })
-        EditorDialog.Record -> RecordSheet(vm.noteId, private, settings, close)
+        EditorDialog.Record -> RecordSheet(vm.noteId, private, settings, false, close)
+        EditorDialog.Dictate -> RecordSheet(vm.noteId, private, settings, true, close)
+        is EditorDialog.Consent -> AssistantConsent(close, d.then)
         is EditorDialog.Transcript -> files.firstOrNull { it.id == d.id }?.let { f -> TranscriptSheet(f, settings, close, { show(EditorDialog.Rename(f)) }) { t -> close(); body.insert(RichDoc(blocks = t.lines().map { Block(runs = listOf(Run(it))) })) } } ?: close()
-        is EditorDialog.FileText -> files.firstOrNull { it.id == d.id }?.let { f -> FileTextSheet(f, close) { t -> close(); body.insert(RichDoc(blocks = t.lines().map { Block(runs = listOf(Run(it))) })) } } ?: close()
+        is EditorDialog.FileText -> files.firstOrNull { it.id == d.id }?.let { f -> FileTextSheet(f, close) { t -> close(); body.insert(t) } } ?: close()
         EditorDialog.Attachments -> Sheet(close) {
             Text(stringResource(R.string.attachments), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
             Row(Modifier.padding(horizontal = 14.dp), Arrangement.spacedBy(8.dp)) {
@@ -263,18 +274,24 @@ private fun MathError.label() = when (this) { MathError.SYNTAX -> R.string.math_
 // --- Sound -------------------------------------------------------------------------------------------------
 
 @Composable
-private fun RecordSheet(noteId: String, private: Boolean, settings: AppSettings, close: () -> Unit) {
+private fun RecordSheet(noteId: String, private: Boolean, settings: AppSettings, dictate: Boolean, close: () -> Unit) {
     val context = LocalContext.current; val res = LocalResources.current
     val app = context.container; val rec = app.recorder
     val s by rec.state.collectAsStateWithLifecycle()
-    var denied by remember { mutableStateOf(false) }; var write by rememberSaveable { mutableStateOf(settings.speech == "en") }
-    fun begin() { app.player.stop(); rec.start(noteId, res.getString(R.string.recording_name, stamp(context, System.currentTimeMillis())), private, write) }
+    var denied by remember { mutableStateOf(false) }; var write by rememberSaveable { mutableStateOf(settings.speech == "en") }; var language by rememberSaveable { mutableStateOf(settings.speech) }
+    fun begin() { app.player.stop(); rec.start(noteId, res.getString(R.string.recording_name, stamp(context, System.currentTimeMillis())), private, if (dictate) language == "en" else write, language.takeIf { dictate }) }
+    val scope = rememberCoroutineScope(); val model by app.speech.khmer.collectAsStateWithLifecycle(); var problem by remember { mutableStateOf<Int?>(null) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> if (r[Manifest.permission.RECORD_AUDIO] == true) begin() else denied = true }
     Sheet(close) { Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
         if (s.phase == Recorder.Phase.IDLE) {
-            Text(stringResource(R.string.record_audio), style = MaterialTheme.typography.titleLarge)
-            Body(stringResource(if (denied) R.string.record_denied else R.string.record_hint))
-            Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.write_along), Modifier.weight(1f)); androidx.compose.material3.Switch(write, { write = it }) }
+            Text(stringResource(if (dictate) R.string.dictate_title else R.string.record_audio), style = MaterialTheme.typography.titleLarge)
+            Body(stringResource(if (denied) R.string.record_denied else if (dictate) R.string.dictate_hint else R.string.record_hint))
+            if (dictate) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for ((l, n) in listOf("en" to "English", "km" to "ខ្មែរ")) FilterChip(language == l, { language = l; scope.launch { app.settings.setSpeech(l) } }, { Text(n) }) }
+                Body(stringResource(if (language == "km") R.string.speech_note_km else R.string.speech_note_en)); problem?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+            }
+            if (dictate && language == "km" && model != Speech.Model.Ready) { KhmerModel(model) { problem = it }; return@Column }
+            if (!dictate) Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.write_along), Modifier.weight(1f)); androidx.compose.material3.Switch(write, { write = it }) }
             Surface({ if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) begin() else { app.lock.expectResult(); ask.launch(arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)) } }, Modifier.size(76.dp), shape = CircleShape, color = MaterialTheme.colorScheme.error) { Box(contentAlignment = Alignment.Center) { AppIcon(R.drawable.ic_mic, stringResource(R.string.start_recording), Modifier.size(32.dp), MaterialTheme.colorScheme.onError) } }
         } else {
             RecordPanel(s, rec, true)
@@ -372,16 +389,39 @@ fun KhmerModel(m: Speech.Model, problem: (Int) -> Unit) {
     else { if (m is Speech.Model.Failed) Text(stringResource(m.message), color = MaterialTheme.colorScheme.error); Button({ speech.download(problem) }) { Text(stringResource(R.string.download_khmer, fileSize(Speech.BYTES))) } }
 }
 
-/** Text found in a picture, scan or PDF. */
+/** Text found in a picture, scan, drawing or PDF. */
 @Composable
-fun FileTextSheet(f: AttachmentItem, close: () -> Unit, insert: ((String) -> Unit)?) {
+fun FileTextSheet(f: AttachmentItem, close: () -> Unit, insert: ((RichDoc) -> Unit)?) {
     val context = LocalContext.current; val app = context.container; val work by app.ocr.work.collectAsStateWithLifecycle(); var problem by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(f.id) { if (f.text.isBlank()) app.ocr.start(f.id) { problem = it } }
+    val scope = rememberCoroutineScope(); val state by app.assistant.state.collectAsStateWithLifecycle(null)
+    // What the assistant read keeps its headings and lists until this sheet closes; search needs only the words.
+    var smart by remember(f.id) { mutableStateOf<RichDoc?>(null) }; var asking by remember { mutableStateOf(false) }; var busy by remember { mutableStateOf(false) }
+    fun read() { scope.launch { busy = true; problem = null; try { smart = app.readSmart(f) } catch (e: java.io.IOException) { problem = assistError(e) } finally { busy = false } } }
+    LaunchedEffect(f.id) { if (f.text.isBlank() && f.kind != FileKind.DRAWING) app.ocr.start(f.id) { problem = it } }
     Sheet(close, true) { Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.extract_text), style = MaterialTheme.typography.titleMedium)
-        if (work?.id == f.id) { LinearProgressIndicator(Modifier.fillMaxWidth()); TextButton({ app.ocr.cancel(); close() }) { Text(stringResource(R.string.cancel)) } }
-        else if (f.text.isBlank()) Body(stringResource(problem ?: R.string.ocr_nothing))
-        else { SelectionContainer(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { Text(f.text) }; Body(stringResource(R.string.ocr_check)) }
-        if (work == null) Row { if (f.text.isNotBlank()) { TextButton({ copyText(context, f.text) }) { Text(stringResource(R.string.copy)) }; if (insert != null) TextButton({ insert(f.text) }) { Text(stringResource(R.string.add_to_note)) } }; TextButton({ problem = null; app.ocr.start(f.id) { problem = it } }) { Text(stringResource(R.string.again)) } }
+        if (work?.id == f.id || busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); if (!busy) TextButton({ app.ocr.cancel(); close() }) { Text(stringResource(R.string.cancel)) } }
+        else {
+            problem?.let { Body(stringResource(it), color = MaterialTheme.colorScheme.error) }
+            val d = smart
+            if (f.text.isBlank() && d == null) { if (problem == null) Body(stringResource(R.string.ocr_nothing)) }
+            else { SelectionContainer(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { if (d != null) RichText(d) {} else Text(f.text) }; Body(stringResource(if (d != null) R.string.smart_check else R.string.ocr_check)) }
+            if (f.text.isNotBlank() || d != null) Row { TextButton({ copyText(context, d?.plainText ?: f.text) }) { Text(stringResource(R.string.copy)) }; if (insert != null) TextButton({ insert(d ?: Inbox.lines(f.text)) }) { Text(stringResource(R.string.add_to_note)) } }
+            Row {
+                if (!f.isPrivate) TextButton({ if (state == Assistant.State.ON) read() else asking = true }) { AppIcon(R.drawable.ic_spark, null, Modifier.size(18.dp), MaterialTheme.colorScheme.primary); Text(stringResource(R.string.smart_read), Modifier.padding(start = 8.dp)) }
+                if (f.kind != FileKind.DRAWING && (work == null)) TextButton({ problem = null; smart = null; app.ocr.start(f.id) { problem = it } }) { Text(stringResource(R.string.again)) }
+            }
+        }
     } }
+    if (asking) AssistantConsent({ asking = false }) { read() }
+}
+
+/** Lets the assistant read a picture, a drawing or the first pages of a scan, and keeps the words for search. */
+private suspend fun AppContainer.readSmart(f: AttachmentItem): RichDoc {
+    val a = notes.attachmentEntity(f.id) ?: throw java.io.IOException("gone")
+    val pages = withContext(Dispatchers.Default) { if (f.kind == FileKind.DRAWING) listOf(InkRenderer.bitmap(notes.ink(a), 1600, false)) else ocr.pages(a, 5) }
+    var d = RichDoc.EMPTY
+    for (p in pages) { val x = assistant.picture(f.noteId, p); d = if (d.isBlank) x else d.copy(blocks = d.blocks + Block() + x.blocks) }
+    notes.describe(f.id, text = d.plainText)
+    return d
 }

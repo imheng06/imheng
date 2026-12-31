@@ -18,6 +18,10 @@ data class FileInfo(
     @SerialName("s") val spoken: List<Spoken> = emptyList(),
     /** Language the text was recognised in, such as "en" or "km". */
     @SerialName("l") val language: String = "",
+    /** The words in it were looked for by the app itself, so an empty text means that there are none. */
+    @SerialName("r") val read: Boolean = false,
+    /** The assistant made a summary of this recording. */
+    @SerialName("m") val summed: Boolean = false,
 ) {
     fun toJson() = json.encodeToString(serializer(), this)
 

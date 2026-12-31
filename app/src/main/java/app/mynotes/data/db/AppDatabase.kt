@@ -117,6 +117,10 @@ interface AttachmentDao {
     @Query("SELECT mime, SUM(size) AS bytes, COUNT(*) AS count FROM (SELECT mime, size FROM attachments GROUP BY fileName) GROUP BY mime") suspend fun usage(): List<MimeUsage>
     @Query("SELECT COALESCE(SUM(size), 0) FROM (SELECT size FROM attachments a JOIN notes n ON n.id = a.noteId GROUP BY fileName HAVING MIN(n.deletedAt IS NOT NULL) = 1)") suspend fun trashBytes(): Long
     @Query("UPDATE attachments SET text = :text, searchText = :search WHERE id = :id") suspend fun setText(id: String, text: String, search: String)
+    /** Files whose words are not known yet. What is known about private files is encrypted, so all of them are listed. */
+    @Query("""SELECT a.id FROM attachments a JOIN notes n ON n.id = a.noteId WHERE n.deletedAt IS NULL AND a.parentId IS NULL AND (a.isPrivate = 1 OR a.text = '' AND a.extra NOT LIKE '%"r":true%')
+        AND (a.mime LIKE 'image/%' OR a.mime LIKE 'text/%' OR a.mime LIKE 'application/%') AND a.mime NOT LIKE 'application/vnd.mynotes%' ORDER BY a.createdAt DESC""")
+    fun observeUnread(): Flow<List<String>>
     @Query("SELECT fileName FROM attachments") suspend fun allFileNames(): List<String>
     @Insert suspend fun insert(a: AttachmentEntity)
     @Update suspend fun update(a: AttachmentEntity)

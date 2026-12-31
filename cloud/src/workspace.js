@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { json, random, Refused, same, sha256 } from "./util.js";
 import { runTool, undoTool } from "./tools.js";
+import { assist } from "./assist.js";
 
 const ACCESS_S = 3600, REFRESH_MS = 180 * 86400e3, PAIR_MS = 5 * 60e3;
 /** One database row holds at most 2 MB. */
@@ -157,6 +158,7 @@ export class Workspace extends DurableObject {
       }
     }
     if (request.method === "POST" && root === "ai" && a === "undo" && b) { const r = undoTool(this, +b); this.announce(); return json(r); }
+    if (request.method === "POST" && root === "assist" && a && !b) return json(await assist(this, a, await body()));
     if (is("DELETE", "ai/log")) { this.db.exec("DELETE FROM log"); return json({}); }
     throw new Refused("Not found", 404, "missing");
   }

@@ -53,6 +53,25 @@ object SearchText {
         return null
     }
 
+    /** The parts of [text] around the [terms], at most [max] characters; a text that is short enough comes whole. */
+    fun passages(text: String, terms: List<String>, max: Int): String {
+        if (text.length <= max) return text.trim()
+        val size = (max / 5).coerceIn(150, 700); val spots = ArrayList<IntRange>()
+        // The beginning tells what the text is about.
+        spots.add(0 until minOf(size / 2, text.length))
+        for (t in terms) { var from = 0; for (n in 0 until 3) { val r = find(text, t, from) ?: break; spots.add((r.first - size / 2).coerceAtLeast(0) until (r.last + size / 2).coerceAtMost(text.length)); from = r.last + size / 2; if (from >= text.length) break } }
+        var left = max; val chosen = ArrayList<IntRange>()
+        for (s in spots) { if (left <= 0) break; if (chosen.any { s.first >= it.first && s.last <= it.last }) continue; chosen.add(s); left -= s.count() }
+        if (chosen.size == 1) return text.take(max).trim() + "…"
+        val out = StringBuilder(); var end = -1
+        for (s in chosen.sortedBy { it.first }) {
+            val a = maxOf(s.first, end); if (a > s.last) continue
+            if (a > end && end >= 0) out.append(" … ")
+            out.append(text, a, s.last + 1); end = s.last + 1
+        }
+        return out.toString().trim().take(max) + if (end < text.length) "…" else ""
+    }
+
     /** A short piece of [text] around the first match, on one line. */
     fun snippet(text: String, terms: List<String>, radius: Int = 48): String {
         val hit = terms.firstNotNullOfOrNull { find(text, it) } ?: return text.take(radius * 3).replace('\n', ' ').trim()

@@ -39,6 +39,8 @@ class CloudException(val code: String) : IOException("Cloud: $code")
 @Serializable data class AiAction(val id: Long, val at: Long, val client: String, val tool: String, val summary: String, val ok: Boolean, val undoable: Boolean, val undone: Boolean)
 @Serializable data class AiInfo(val on: Boolean, val grants: List<AiConnection>, val log: List<AiAction>)
 @Serializable data class AiCode(val code: String, val seconds: Int)
+/** What the assistant wrote. [cut] means that it stopped at the longest allowed answer; [used] of [limit] is today's use. */
+@Serializable data class AssistReply(val text: String, val cut: Boolean = false, val used: Int = 0, val limit: Int = 0)
 @Serializable internal data class Hello(val app: String, val api: Int, val account: Boolean)
 @Serializable internal data class Session(val token: String, val device: String)
 @Serializable internal data class Missing(val missing: List<String>)
@@ -90,6 +92,9 @@ class CloudApi(private val http: OkHttpClient, val url: String, private val toke
     suspend fun allow(id: String, write: Boolean, folders: List<String>?) = send("POST", "ai/grants/$id", buildJsonObject { put("write", write); put("folders", folders?.let { l -> JsonArray(l.map(::JsonPrimitive)) } ?: JsonNull) })
     suspend fun revoke(id: String) = send("DELETE", "ai/grants/$id")
     suspend fun undo(id: Long): Int = call("POST", "ai/undo/$id", Undone.serializer()).copies
+    /** Long texts and pictures take the AI up to a minute or two. */
+    internal suspend fun assist(kind: String, body: JsonObject): AssistReply = CloudApi(patient, url, token).call("POST", "assist/$kind", AssistReply.serializer(), body)
+    private val patient by lazy { http.newBuilder().readTimeout(180, TimeUnit.SECONDS).build() }
     suspend fun clearLog() = send("DELETE", "ai/log")
 
     fun live(l: WebSocketListener): WebSocket = http.newWebSocket(Request.Builder().url("$url/api/live").header("Authorization", "Bearer $token").build(), l)

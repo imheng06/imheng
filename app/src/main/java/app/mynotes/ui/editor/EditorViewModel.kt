@@ -6,7 +6,12 @@ import app.mynotes.domain.Ink
 import app.mynotes.domain.Embed
 import app.mynotes.domain.Block
 import app.mynotes.data.FilesOnTheirWayException
+import app.mynotes.data.Inbox
 import app.mynotes.data.NoteRepository
+import app.mynotes.cloud.CloudException
+import app.mynotes.media.Speech
+import app.mynotes.domain.FileInfo
+import app.mynotes.ui.ask.assistError
 import app.mynotes.data.AppSettings
 import android.net.Uri
 import androidx.compose.runtime.getValue
@@ -32,6 +37,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -77,7 +83,6 @@ class EditorViewModel(private val c: AppContainer, val noteId: String, private v
 
     init {
         viewModelScope.launch { load() }
-        viewModelScope.launch { c.recorder.done.collect { d -> if (d.noteId != noteId) return@collect; if (d.text != null) textChannel.send(d.text) else { seen.add(d.ref); insertChannel.send(listOf(Embed(file = d.ref, name = d.name))) } } }
         viewModelScope.launch { c.notes.revisions(noteId).collect { r -> if (r != null && rev != 0 && r > rev && !dirty) writing.withLock { if (r > rev && !dirty) reload() } } }
         viewModelScope.launch {
             c.vault.state.collect { s ->
@@ -111,11 +116,10 @@ class EditorViewModel(private val c: AppContainer, val noteId: String, private v
 
     /** Files that were part of the text while this screen was open. Those taken out are deleted when it closes, so undo can bring them back. */
     private val seen = HashSet<String>()
-    private val insertChannel = Channel<List<Embed>>(Channel.UNLIMITED)
-    private val textChannel = Channel<String>(Channel.UNLIMITED)
-    val texts = textChannel.receiveAsFlow()
-    /** Objects that belong at the cursor. */
-    val inserts = insertChannel.receiveAsFlow()
+    private val box = c.inbox.open(noteId)
+    /** Files and text that belong at the cursor. */
+    val inserts = box.receiveAsFlow().onEach { i -> i.files.forEach { e -> e.file?.let(seen::add) } }
+    private fun insert(e: Embed) { box.trySend(Inbox.Item(listOf(e))) }
     val noteItems = c.notes.active.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     /** Notes that this one can show as pages. */
     val pages = c.notes.active.map { l -> l.associateBy { it.id } }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
@@ -189,7 +193,17 @@ class EditorViewModel(private val c: AppContainer, val noteId: String, private v
         } catch (e: LowStorageException) { messageChannel.send(UiMessage(R.string.err_storage))
         } catch (e: VaultLockedException) { messageChannel.send(UiMessage(R.string.private_locked))
         } catch (e: FilesOnTheirWayException) { messageChannel.send(UiMessage(R.string.err_files_coming))
+        } catch (e: CloudException) { messageChannel.send(UiMessage(assistError(e)))
         } catch (e: IOException) { messageChannel.send(UiMessage(R.string.err_general)) }
+    }
+
+    /** Summary and things to do from a recording, at the cursor. The user asked for it, so the text may be sent. */
+    fun summarize(f: AttachmentItem) = act {
+        busy = true
+        try {
+            val d = c.assistant.meeting(noteId, f.text.ifBlank { Speech.text(FileInfo.of(f.extra).spoken) })
+            box.trySend(Inbox.Item(doc = d, below = f.ref)); c.notes.describe(f.id, extra = FileInfo.of(f.extra).copy(summed = true).toJson())
+        } finally { busy = false }
     }
 
     fun addFiles(uris: List<Uri>) = act {
@@ -216,7 +230,7 @@ class EditorViewModel(private val c: AppContainer, val noteId: String, private v
                 val a = c.notes.attach(noteId, f.staged, f.name, f.mime, f.width, f.height, text = f.text, extra = f.extra)
                 seen.add(a.ref)
                 val kind = FileKind.of(f.mime)
-                insertChannel.send(listOf(Embed(file = a.ref, name = a.name, small = kind == FileKind.FILE)))
+                insert(Embed(file = a.ref, name = a.name, small = kind == FileKind.FILE))
             }
         } finally { busy = false }
     }
@@ -226,7 +240,7 @@ class EditorViewModel(private val c: AppContainer, val noteId: String, private v
         ensure()
         val i = Ink(); val s = c.files.stage(i.toJson().byteInputStream(), meta?.isPrivate == true)
         val a = c.notes.attach(noteId, s, name, FileKind.INK, Ink.WIDTH.toInt(), i.height.toInt())
-        seen.add(a.ref); insertChannel.send(listOf(Embed(file = a.ref, name = a.name))); open(a.id)
+        seen.add(a.ref); insert(Embed(file = a.ref, name = a.name)); open(a.id)
     }
 
     fun rename(id: String, name: String) = act { c.notes.describe(id, name = name) }
@@ -242,7 +256,7 @@ class EditorViewModel(private val c: AppContainer, val noteId: String, private v
     fun newPage(open: (String) -> Unit) = act {
         ensure()
         val n = c.notes.create("", RichDoc.EMPTY, meta?.folderId, isPrivate = meta?.isPrivate == true)
-        insertChannel.send(listOf(Embed(url = NOTE_LINK + n.id))); open(n.id)
+        insert(Embed(url = NOTE_LINK + n.id)); open(n.id)
     }
     fun move(folder: String?) = act { ensure(); c.notes.move(listOf(noteId), folder); meta = meta?.copy(folderId = folder) }
 
@@ -258,6 +272,7 @@ class EditorViewModel(private val c: AppContainer, val noteId: String, private v
     fun trash(done: () -> Unit) = act { flush()?.join(); if (!isNew) c.notes.trash(listOf(noteId)); done() }
 
     override fun onCleared() {
+        c.inbox.close(box)
         val last = (phase as? EditorPhase.Ready)?.doc?.fileIds
         val saving = flush()
         if (last != null) { val gone = seen - last.toSet(); if (gone.isNotEmpty()) c.scope.launch { saving?.join(); writing.withLock { if (!dirty) c.notes.removeRefs(noteId, gone) } } }

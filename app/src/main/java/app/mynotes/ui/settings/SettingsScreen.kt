@@ -102,6 +102,7 @@ fun SettingsScreen(back: (() -> Unit)?, go: (String) -> Unit) {
         Group {
             SwitchRow(stringResource(R.string.shrink_photos), s.shrinkPhotos, R.drawable.ic_image, stringResource(R.string.shrink_photos_body)) { scope.launch { c.settings.setShrinkPhotos(it) } }
             SwitchRow(stringResource(R.string.save_gallery), s.savePhotos, R.drawable.ic_camera, stringResource(R.string.save_gallery_body)) { scope.launch { c.settings.setSavePhotos(it) } }
+            SwitchRow(stringResource(R.string.read_pictures), s.readPictures, R.drawable.ic_textscan, stringResource(R.string.read_pictures_body)) { scope.launch { c.settings.setReadPictures(it) } }
             SettingRow(stringResource(R.string.speech_language), R.drawable.ic_mic, speech.first { it.first == s.speech }.second) { dialog = "speech" }
         }
         SectionTitle(stringResource(R.string.security))
@@ -127,7 +128,9 @@ fun SettingsScreen(back: (() -> Unit)?, go: (String) -> Unit) {
         SectionTitle(stringResource(R.string.online_section))
         Group {
             SettingRow(stringResource(R.string.cloud_title), R.drawable.ic_cloud, cloudLine(account, cloud)) { go("cloud") }
-            SettingRow(stringResource(R.string.ai_title), R.drawable.ic_spark, stringResource(R.string.ai_short)) { go("ai") }
+            val on = s.assistant && account != null
+            SwitchRow(stringResource(R.string.ask_setting), on, R.drawable.ic_spark, stringResource(if (on) R.string.ask_setting_on else R.string.ask_setting_off)) { v -> if (v) dialog = "assistant" else scope.launch { c.settings.setAssistant(false) } }
+            SettingRow(stringResource(R.string.ai_title), R.drawable.ic_link, stringResource(R.string.ai_short)) { go("ai") }
         }
         SectionTitle(stringResource(R.string.about))
         Group {
@@ -146,6 +149,7 @@ fun SettingsScreen(back: (() -> Unit)?, go: (String) -> Unit) {
         "paper" -> ChoiceDialog(stringResource(R.string.paper_default), papers, s.paper, close) { scope.launch { c.settings.setPaper(it) } }
         "speech" -> ChoiceDialog(stringResource(R.string.speech_language), speech, s.speech, close) { scope.launch { c.settings.setSpeech(it) } }
         "delay" -> ChoiceDialog(stringResource(R.string.lock_after), delays, s.lockAfterMs, close) { scope.launch { c.settings.setLockAfter(it) } }
+        "assistant" -> app.mynotes.ui.ask.AssistantConsent(close) {}
         "font" -> FontDialog(s.fontScale, close) { scope.launch { c.settings.setFontScale(it) } }
     }
 }

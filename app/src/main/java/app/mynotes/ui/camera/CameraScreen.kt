@@ -1,5 +1,11 @@
 package app.mynotes.ui.camera
 
+import kotlinx.coroutines.flow.first
+import app.mynotes.ui.ask.assistError
+import app.mynotes.domain.Embed
+import app.mynotes.data.Inbox
+import app.mynotes.cloud.CloudException
+import app.mynotes.cloud.Assistant
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -111,7 +117,8 @@ import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-enum class CameraUse { PHOTO, SCAN, TEXT }
+/** NOTE makes a well-ordered note from one picture. */
+enum class CameraUse { PHOTO, SCAN, TEXT, NOTE; val single get() = this == TEXT || this == NOTE }
 
 /** One scanned page: the photo stays untouched until the scan is finished, so every step can be undone. */
 class ScanPage(val photo: Bitmap, val quad: Quad, val look: Look = Look.ENHANCED, val turn: Int = 0) {
@@ -160,11 +167,12 @@ private suspend fun ImageCapture.shoot(context: Context, to: File) = suspendCanc
 }
 
 /** Stores a finished file in the note. The open editor shows files that its text does not mention yet. */
-private suspend fun AppContainer.keep(noteId: String, f: File, name: String, mime: String): String {
+private suspend fun AppContainer.keep(noteId: String, f: File, name: String, mime: String, text: String = "", then: ((Embed) -> Unit)? = null): String {
     val note = notes.load(noteId) ?: throw IOException("note"); val shrink = settings.now().shrinkPhotos
     val s = importer.stageFile(f, name, mime, note.isPrivate, shrink) ?: throw IOException("empty")
-    val a = notes.attach(noteId, s.staged, s.name, s.mime, s.width, s.height, text = s.text, extra = s.extra)
-    recorder.announce(noteId, a.ref, a.name)
+    val a = notes.attach(noteId, s.staged, s.name, s.mime, s.width, s.height, text = text.ifEmpty { s.text }, extra = s.extra)
+    val e = Embed(file = a.ref, name = a.name)
+    if (then != null) then(e) else inbox.put(noteId, Inbox.Item(listOf(e)))
     return a.id
 }
 
@@ -241,22 +249,30 @@ private fun Scanner(noteId: String, use: CameraUse, back: () -> Unit) {
     val lens = rememberLens(false, photo, look)
 
     fun shoot() = scope.launch { if (busy) return@launch; busy = true; val f = File(app.shots(), "${System.nanoTime()}.jpg")
-        try { photo.shoot(context, f); val p = withContext(Dispatchers.Default) { val b = decode(f); ScanPage(b, Paper.find(b) ?: Quad.FULL, if (use == CameraUse.TEXT) Look.COLOR else Look.ENHANCED) }; pages.add(p); if (use == CameraUse.TEXT) open = pages.lastIndex } catch (e: Exception) { snackbar.showSnackbar(res.getString(R.string.camera_failed)) } finally { f.delete(); busy = false } }
+        try { photo.shoot(context, f); val p = withContext(Dispatchers.Default) { val b = decode(f); ScanPage(b, Paper.find(b) ?: Quad.FULL, if (use.single) Look.COLOR else Look.ENHANCED) }; pages.add(p); if (use == CameraUse.TEXT) open = pages.lastIndex } catch (e: Exception) { snackbar.showSnackbar(res.getString(R.string.camera_failed)) } finally { f.delete(); busy = false } }
     // Takes the picture by itself once the sheet has been still for a moment.
     val now by rememberUpdatedState(found)
-    LaunchedEffect(auto, pages.size, open, busy, use) { if (!auto || use == CameraUse.TEXT || open != null || busy) return@LaunchedEffect; if (pages.isNotEmpty()) delay(2200); var last: Quad? = null; var still = 0; while (true) { delay(200); val q = now; val l = last; still = if (q != null && l != null && q.far(l) < 0.025f && q.area > 0.2f) still + 1 else 0; last = q; if (still >= 6) { shoot(); break } } }
+    LaunchedEffect(auto, pages.size, open, busy, use) { if (!auto || use.single || open != null || busy) return@LaunchedEffect; if (pages.isNotEmpty()) delay(2200); var last: Quad? = null; var still = 0; while (true) { delay(200); val q = now; val l = last; still = if (q != null && l != null && q.far(l) < 0.025f && q.area > 0.2f) still + 1 else 0; last = q; if (still >= 6) { shoot(); break } } }
 
     fun save() = scope.launch { busy = true
         try {
-            if (use == CameraUse.TEXT) { val t = app.ocr.text(withContext(Dispatchers.Default) { pages.last().result() }); if (t.isBlank()) { snackbar.showSnackbar(res.getString(R.string.ocr_nothing)); return@launch }; app.recorder.announceText(noteId, t) }
+            if (use == CameraUse.NOTE) {
+                val b = withContext(Dispatchers.Default) { pages.last().result() }; val smart = app.assistant.state.first() == Assistant.State.ON
+                // The picture itself is kept, so nothing is lost if a word was read wrongly.
+                val (title, doc) = if (smart) Assistant.split(app.assistant.picture(noteId, b)) else "" to Inbox.lines(app.ocr.text(b))
+                val f = withContext(Dispatchers.Default) { File(app.shots(), "${System.nanoTime()}.jpg").also { f -> f.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 88, it) } } }
+                app.keep(noteId, f, res.getString(R.string.picture_name, stamp(context, System.currentTimeMillis())) + ".jpg", "image/jpeg", listOf(title, doc.plainText).filter { it.isNotBlank() }.joinToString("\n")) { e -> app.inbox.put(noteId, Inbox.Item(listOf(e), doc, title)) }
+                if (!smart) android.widget.Toast.makeText(context, R.string.picture_plain, android.widget.Toast.LENGTH_LONG).show()
+            } else
+            if (use == CameraUse.TEXT) { val t = app.ocr.text(withContext(Dispatchers.Default) { pages.last().result() }); if (t.isBlank()) { snackbar.showSnackbar(res.getString(R.string.ocr_nothing)); return@launch }; app.inbox.put(noteId, Inbox.Item(doc = Inbox.lines(t))) }
             else { val f = withContext(Dispatchers.Default) { File(app.shots(), "${System.nanoTime()}.pdf").also { writePdf(pages, it) } }; val id = app.keep(noteId, f, res.getString(R.string.scan_name, stamp(context, System.currentTimeMillis())) + ".pdf", "application/pdf")
                 // Makes the scan searchable. It goes on when this screen is closed.
                 app.ocr.start(id) { } }
             back()
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { snackbar.showSnackbar(res.getString(if (e is LowStorageException) R.string.err_storage else R.string.scan_failed)) } catch (e: OutOfMemoryError) { snackbar.showSnackbar(res.getString(R.string.scan_failed)) } finally { busy = false } }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: CloudException) { snackbar.showSnackbar(res.getString(assistError(e))) } catch (e: Exception) { snackbar.showSnackbar(res.getString(if (e is LowStorageException) R.string.err_storage else R.string.scan_failed)) } catch (e: OutOfMemoryError) { snackbar.showSnackbar(res.getString(R.string.scan_failed)) } finally { busy = false } }
 
     val o = open
-    if (o != null && o < pages.size) { PageEditor(pages[o], use == CameraUse.TEXT, busy, { pages[o] = it }, { pages.removeAt(o); open = null }) { if (use == CameraUse.TEXT) save() else open = null }; return }
+    if (o != null && o < pages.size) { PageEditor(pages[o], when (use) { CameraUse.TEXT -> R.string.extract_text; CameraUse.NOTE -> R.string.picture_make; else -> R.string.keep }, busy, { pages[o] = it }, { pages.removeAt(o); open = null }) { if (use.single) save() else open = null }; return }
     var quit by remember { mutableStateOf(false) }; fun leave() { if (pages.isEmpty()) back() else quit = true }; BackHandler { leave() }
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -291,7 +307,7 @@ internal fun writePdf(pages: List<ScanPage>, to: File) {
 }
 
 @Composable
-internal fun PageEditor(p: ScanPage, text: Boolean, busy: Boolean, change: (ScanPage) -> Unit, retake: () -> Unit, done: () -> Unit) {
+internal fun PageEditor(p: ScanPage, action: Int, busy: Boolean, change: (ScanPage) -> Unit, retake: () -> Unit, done: () -> Unit) {
     var crop by remember(p.photo) { mutableStateOf(false) }; var q by remember(p.photo, crop) { mutableStateOf(p.quad) }
     BackHandler { if (crop) crop = false else done() }
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
@@ -314,7 +330,7 @@ internal fun PageEditor(p: ScanPage, text: Boolean, busy: Boolean, change: (Scan
             Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 TextButton(retake, enabled = !busy) { Text(stringResource(R.string.retake), color = Color.White) }
                 BarButton(R.drawable.ic_crop, R.string.crop, tint = Color.White) { crop = true }; BarButton(R.drawable.ic_rotate, R.string.rotate, tint = Color.White) { change(p.with(turn = (p.turn + 90) % 360)) }
-                if (busy) CircularProgressIndicator(Modifier.size(28.dp), Color.White) else TextButton(done) { Text(stringResource(if (text) R.string.extract_text else R.string.keep), color = Color.White) }
+                if (busy) CircularProgressIndicator(Modifier.size(28.dp), Color.White) else TextButton(done) { Text(stringResource(action), color = Color.White) }
             }
         }
     }

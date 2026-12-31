@@ -93,17 +93,31 @@ class Ocr(private val app: Context, private val notes: NoteRepository, private v
 
     fun cancel() { job?.cancel() }
 
+    /** A stored picture, or the first pages of a PDF, as pictures. */
+    suspend fun pages(a: AttachmentEntity, max: Int): List<Bitmap> = withContext(Dispatchers.IO) {
+        if (!a.isPdf) listOf(picture(a)) else notes.files.openSeekable(a).use { fd -> PdfRenderer(fd).use { r -> List(minOf(r.pageCount, max)) { render(r, it) } } }
+    }
+
+    /** The words of a stored picture or PDF, or null for a scan with more than [maxPages] pages. Changes nothing. */
+    suspend fun read(a: AttachmentEntity, maxPages: Int): String? = withContext(Dispatchers.IO) {
+        if (!a.isPdf) return@withContext text(picture(a))
+        val own = runCatching { pdfText(a) }.getOrDefault("")
+        if (own.isNotBlank()) own else if (notes.files.openSeekable(a).use { fd -> PdfRenderer(fd).use { it.pageCount } } > maxPages) null else pdf(a) {}
+    }
+
     private fun picture(a: AttachmentEntity): Bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(java.nio.ByteBuffer.wrap(notes.files.open(a).use { it.readBytes() }))) { d, i, _ -> d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE; fit(i.size.width, i.size.height)?.let { (w, h) -> d.setTargetSize(w, h) } }
 
     private suspend fun pdf(a: AttachmentEntity, progress: (Float) -> Unit): String = notes.files.openSeekable(a).use { fd -> PdfRenderer(fd).use { r ->
         val s = StringBuilder()
         for (i in 0 until minOf(r.pageCount, 100)) {
             progress(i.toFloat() / r.pageCount)
-            val b = r.openPage(i).use { p -> val w = 1800; Bitmap.createBitmap(w, (w.toLong() * p.height / p.width).toInt().coerceIn(1, 4000), Bitmap.Config.ARGB_8888).also { it.eraseColor(Color.WHITE); p.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY) } }
+            val b = render(r, i)
             val t = text(b); b.recycle(); if (t.isNotBlank()) { if (s.isNotEmpty()) s.append("\n\n"); s.append(t) }
         }
         s.toString()
     } }
+
+    private fun render(r: PdfRenderer, i: Int): Bitmap = r.openPage(i).use { p -> val w = 1800; Bitmap.createBitmap(w, (w.toLong() * p.height / p.width).toInt().coerceIn(1, 4000), Bitmap.Config.ARGB_8888).also { it.eraseColor(Color.WHITE); p.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY) } }
 
     companion object {
         /** Letters should be 20 to 40 pixels high; phone photos are often much larger, and small ones too small. */

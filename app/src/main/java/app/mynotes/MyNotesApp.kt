@@ -9,16 +9,19 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import app.mynotes.cloud.Assistant
 import app.mynotes.cloud.Cloud
 import app.mynotes.cloud.SyncEngine
 import app.mynotes.quick.NotesWidget
 import app.mynotes.backup.BackupManager
 import android.media.AudioManager
 import app.mynotes.media.AudioPlayer
+import app.mynotes.media.Indexer
 import app.mynotes.media.Ocr
 import app.mynotes.media.Recorder
 import app.mynotes.media.Speech
 import app.mynotes.data.FolderRepository
+import app.mynotes.data.Inbox
 import app.mynotes.data.NoteRepository
 import app.mynotes.data.SettingsStore
 import app.mynotes.data.db.AppDatabase
@@ -65,10 +68,13 @@ class AppContainer(val app: Context, val db: AppDatabase = AppDatabase.open(app)
     val lock = LockController(settings, vault, scope)
     val player = AudioPlayer(notes, app.getSystemService(AudioManager::class.java), scope)
     val speech = Speech(app, notes, scope)
-    val recorder = Recorder(app, notes, importer, vault, speech, scope)
+    val inbox = Inbox(notes, scope)
+    val recorder = Recorder(app, notes, importer, vault, speech, scope, inbox)
+    val assistant = Assistant(notes, folders, settings, cloud)
     val ocr = Ocr(app, notes, scope) { exports.pdfText(it) }
     val thumbnails: Thumbnails = Thumbnails(notes, vault, scope)
     val exports: Exports = Exports(app, notes, thumbnails)
+    private val indexer = Indexer(app, db.attachments(), notes, ocr, settings, vault, scope)
 
     fun start() {
         lock.attach()
@@ -82,6 +88,7 @@ class AppContainer(val app: Context, val db: AppDatabase = AppDatabase.open(app)
             notes.purgeExpired()
             notes.sweepFiles()
             recorder.recover()
+            indexer.start()
             exports.clear()
             // Pictures that were taken but never kept, because the app was closed in between.
             File(app.cacheDir, "camera").listFiles()?.forEach { if (it.lastModified() < System.currentTimeMillis() - 600_000) it.delete() }

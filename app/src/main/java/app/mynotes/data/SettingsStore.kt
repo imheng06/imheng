@@ -55,6 +55,10 @@ data class AppSettings(
     val openFolders: Set<String> = emptySet(),
     /** The note that takes new to-dos. */
     val todoNote: String = "",
+    /** Words in new pictures are looked for on the phone, for search. */
+    val readPictures: Boolean = true,
+    /** The assistant may send notes to the AI of the user's own cloud. Off until the user turns it on. */
+    val assistant: Boolean = false,
 )
 
 /** The user's own cloud server and the sign-in of this phone. */
@@ -70,6 +74,7 @@ class SettingsStore(private val store: DataStore<Preferences>, private val box: 
         val group = booleanPreferencesKey("group_date"); val sortChecked = booleanPreferencesKey("sort_checked"); val shrink = booleanPreferencesKey("shrink_photos")
         val savePhotos = booleanPreferencesKey("save_photos"); val paper = intPreferencesKey("paper"); val speech = stringPreferencesKey("speech"); val openEditing = booleanPreferencesKey("open_editing")
         val simple = booleanPreferencesKey("simple_list"); val phoneFont = booleanPreferencesKey("phone_font"); val black = booleanPreferencesKey("black"); val accent = intPreferencesKey("accent"); val openFolders = stringPreferencesKey("open_folders"); val todoNote = stringPreferencesKey("todo_note")
+        val readPictures = booleanPreferencesKey("read_pictures"); val assistant = booleanPreferencesKey("assistant")
         val cloudUrl = stringPreferencesKey("cloud_url"); val cloudToken = stringPreferencesKey("cloud_token"); val cloudWifi = booleanPreferencesKey("cloud_wifi"); val cloudLast = longPreferencesKey("cloud_last")
     }
 
@@ -80,7 +85,7 @@ class SettingsStore(private val store: DataStore<Preferences>, private val box: 
             pick(p[K.theme], ThemeMode.SYSTEM), (p[K.font] ?: 1f).coerceIn(MIN_FONT, MAX_FONT), pick(p[K.sort], SortOrder.EDITED), pick(p[K.view], ViewMode.LIST),
             p[K.lock] ?: false, p[K.lockAfter] ?: 30_000, strings(p[K.recent]), p[K.lastBackup] ?: 0,
             p[K.group] ?: true, p[K.sortChecked] ?: false, p[K.shrink] ?: true, p[K.savePhotos] ?: false, p[K.paper] ?: 0, p[K.speech] ?: "en", p[K.openEditing] ?: false,
-            p[K.simple] ?: true, p[K.phoneFont] ?: true, p[K.black] ?: false, p[K.accent] ?: 0, strings(p[K.openFolders]).toSet(), p[K.todoNote].orEmpty(),
+            p[K.simple] ?: true, p[K.phoneFont] ?: true, p[K.black] ?: false, p[K.accent] ?: 0, strings(p[K.openFolders]).toSet(), p[K.todoNote].orEmpty(), p[K.readPictures] ?: true, p[K.assistant] ?: false,
         )
     }.distinctUntilChanged()
 
@@ -112,6 +117,8 @@ class SettingsStore(private val store: DataStore<Preferences>, private val box: 
     suspend fun setPhoneFont(v: Boolean) { store.edit { it[K.phoneFont] = v } }
     suspend fun setBlack(v: Boolean) { store.edit { it[K.black] = v } }
     suspend fun setAccent(v: Int) { store.edit { it[K.accent] = v } }
+    suspend fun setReadPictures(v: Boolean) { store.edit { it[K.readPictures] = v } }
+    suspend fun setAssistant(v: Boolean) { store.edit { it[K.assistant] = v } }
     suspend fun setTodoNote(id: String) { store.edit { it[K.todoNote] = id } }
     suspend fun openFolder(id: String, open: Boolean) { store.edit { val l = strings(it[K.openFolders]); it[K.openFolders] = Json.encodeToString(ListSerializer(String.serializer()), if (open) (l - id) + id else l - id) } }
     suspend fun setAppLock(v: Boolean) { store.edit { it[K.lock] = v } }
@@ -126,7 +133,7 @@ class SettingsStore(private val store: DataStore<Preferences>, private val box: 
     private fun enc(l: List<String>) = Json.encodeToString(ListSerializer(String.serializer()), l)
 
     suspend fun setCloud(url: String, token: String) { store.edit { it[K.cloudUrl] = url; it[K.cloudToken] = box.seal(token); it.remove(K.cloudLast) } }
-    suspend fun clearCloud() { store.edit { it.remove(K.cloudUrl); it.remove(K.cloudToken); it.remove(K.cloudLast) } }
+    suspend fun clearCloud() { store.edit { it.remove(K.assistant); it.remove(K.cloudUrl); it.remove(K.cloudToken); it.remove(K.cloudLast) } }
     suspend fun setCloudWifi(v: Boolean) { store.edit { it[K.cloudWifi] = v } }
     suspend fun setLastSync(at: Long) { store.edit { it[K.cloudLast] = at } }
 

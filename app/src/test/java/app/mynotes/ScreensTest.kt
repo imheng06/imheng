@@ -103,6 +103,21 @@ class ScreensTest {
         ui.mainClock.autoAdvance = false; runBlocking { c.cloud.erase(pw) }
     }
 
+    /** The + menu, the way to turn on the assistant, and a talk with it, against the server with its stand-in AI. */
+    @Test fun createMenuAndAsking() {
+        val url = System.getProperty("cloud.url"); org.junit.Assume.assumeNotNull(url); val pw = "correct horse battery"; seed(); start()
+        icon(R.string.new_note); see(str(R.string.create_dictate)); see(str(R.string.create_picture)); Thread.sleep(400); shot("create_menu"); s.onActivity { it.onBackPressedDispatcher.onBackPressed() }; ui.waitForIdle()
+        icon(R.string.ask); see(str(R.string.ask_needs_cloud)); shot("ask_1cloud")
+        runBlocking { if (c.cloud.hasAccount(url!!)) { c.cloud.signIn(url, pw, null); c.cloud.erase(pw) }; c.cloud.signIn(url, pw, "test-setup-code-1234") }
+        tap(str(R.string.ask_turn_on)); see(str(R.string.cancel)); shot("ask_2consent"); assert(!runBlocking { c.settings.settings.first().assistant })
+        ui.onAllNodesWithText(str(R.string.ask_turn_on)).onLast().performClick(); see(str(R.string.ask_example1)); shot("ask_3start")
+        ui.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Marketing positioning"); icon(R.string.ask_send); see("This is a test answer"); shot("ask_4answer")
+        tap(str(R.string.ask_save)); ui.waitUntil(10_000) { runBlocking { c.notes.active.first() }.any { it.title == "Marketing positioning" } }
+        icon(R.string.back); see("This is a test answer"); icon(R.string.back)
+        tap(str(R.string.search_hint)); ui.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Positioning map"); tap(app.getString(R.string.ask_search, "Positioning map")); see("This is a test answer")
+        runBlocking { c.cloud.erase(pw) }
+    }
+
     /** A shortcut must start a new note even if another one is open. */
     @Test fun shortcutLeavesTheOpenNoteAlone() {
         val id = runBlocking { c.notes.create("Open note", Markdown.parse("stay as you are")).id }
@@ -162,7 +177,7 @@ class ScreensTest {
     }
 
     @Test fun writeANoteFromScratch() {
-        start(); icon(R.string.new_note); fields()
+        start(); icon(R.string.new_note); tap(str(R.string.create_text)); fields()
         s.onActivity { a -> val f = find(a.window.decorView)!!; assertTrue("ready to type", f.body.isFocused); f.title.setText("My first note"); f.body.text.insert(0, "- buy milk\nand eggs") }
         icon(R.string.back); see("My first note")
         val n = runBlocking { c.notes.active.first().single() }; assertEquals("My first note", n.title); assertTrue(n.preview.contains("eggs"))
@@ -174,7 +189,9 @@ class ScreensTest {
 
     @Test fun foldersFromTheUi() {
         // The dialog itself is checked on a device: a focused field in a dialog never counts as idle in Robolectric.
-        runBlocking { c.folders.create("សាលារៀន") }; start(); tap("សាលារៀន"); icon(R.string.new_note); fields()
+        runBlocking { c.folders.create("សាលារៀន") }; start(); tap("សាលារៀន")
+        // Holding the button skips the menu.
+        ui.onNodeWithContentDescription(str(R.string.new_note)).performTouchInput { longClick() }; ui.waitForIdle(); fields()
         s.onActivity { find(it.window.decorView)!!.title.setText("Inside") }; icon(R.string.back); see("Inside")
         val f = runBlocking { c.folders.currentTree().folders.single() }; assertEquals(f.id, runBlocking { c.notes.active.first().single().folderId })
     }

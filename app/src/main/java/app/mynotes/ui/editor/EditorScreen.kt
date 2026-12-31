@@ -1,5 +1,6 @@
 package app.mynotes.ui.editor
 
+import app.mynotes.cloud.Assistant
 import app.mynotes.domain.BlockType
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -84,7 +85,7 @@ import app.mynotes.ui.theme.textColors
 import kotlinx.coroutines.launch
 
 /** Where a note can lead to. */
-class EditorNav(val back: () -> Unit, val file: (String) -> Unit, val note: (String) -> Unit, val page: (String) -> Unit, val tag: (String) -> Unit, val camera: (String) -> Unit, val scan: (String) -> Unit, val textScan: (String) -> Unit, val markup: (String) -> Unit)
+class EditorNav(val back: () -> Unit, val file: (String) -> Unit, val note: (String) -> Unit, val page: (String) -> Unit, val tag: (String) -> Unit, val camera: (String) -> Unit, val scan: (String) -> Unit, val textScan: (String) -> Unit, val picture: (String) -> Unit, val markup: (String) -> Unit)
 
 @Composable
 fun EditorScreen(vm: EditorViewModel, isNew: Boolean, nav: EditorNav, start: String? = null) {
@@ -104,6 +105,8 @@ fun EditorScreen(vm: EditorViewModel, isNew: Boolean, nav: EditorNav, start: Str
 }
 
 internal sealed interface EditorDialog {
+    data class Consent(val then: () -> Unit) : EditorDialog
+    data object Dictate : EditorDialog
     data object Move : EditorDialog; data object Vault : EditorDialog; data object Menu : EditorDialog; data object Share : EditorDialog; data object Attachments : EditorDialog; data object PickNote : EditorDialog; data object Record : EditorDialog; data object Icon : EditorDialog
     data class Link(val text: String, val url: String) : EditorDialog
     data class Remove(val f: AttachmentItem, val done: () -> Unit) : EditorDialog
@@ -129,6 +132,7 @@ private fun Ready(vm: EditorViewModel, phase: EditorPhase.Ready, isNew: Boolean,
     val vault by vm.vaultState.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val fields = LocalPhoneFont.current.let { font -> remember(vm, font) { EditorFields(context, vm, font) } }
+    val assistant by app.assistant.state.collectAsStateWithLifecycle(null)
     var limit by remember { mutableIntStateOf(0) }
     val limitText = stringResource(R.string.too_long)
     LaunchedEffect(limit) { if (limit > 0) snackbar.showSnackbar(limitText) }
@@ -145,6 +149,7 @@ private fun Ready(vm: EditorViewModel, phase: EditorPhase.Ready, isNew: Boolean,
             FileAction.SHARE -> scope.launch { runCatching { app.exports.shareFile(context, f) }.onFailure { snackbar.showSnackbar(res.getString(R.string.export_failed)) } }
             FileAction.SAVE -> { fields.keyboard(false); nav.file(f.id) }
             FileAction.TEXT -> dialog = if (f.kind == FileKind.AUDIO) EditorDialog.Transcript(f.id) else EditorDialog.FileText(f.id)
+            FileAction.SUMMARY -> if (assistant == Assistant.State.ON) vm.summarize(f) else dialog = EditorDialog.Consent { vm.summarize(f) }
             FileAction.MARKUP -> { fields.keyboard(false); nav.markup(f.id) }
             FileAction.DELETE -> dialog = EditorDialog.Remove(f, remove)
         }
@@ -171,8 +176,13 @@ private fun Ready(vm: EditorViewModel, phase: EditorPhase.Ready, isNew: Boolean,
         onDispose { vm.detach(fields) }
     }
     LaunchedEffect(phase.version) { fields.fill(phase) }
-    LaunchedEffect(vm) { vm.inserts.collect { l -> fields.body.endIfUntouched(); fields.body.insert(RichDoc(blocks = l.map(Block::of))) } }
-    LaunchedEffect(vm) { vm.texts.collect { t -> fields.body.endIfUntouched(); fields.body.insert(RichDoc(blocks = t.lines().map { Block(runs = listOf(Run(it))) })) } }
+    LaunchedEffect(vm) { vm.inserts.collect { i ->
+        fields.body.endIfUntouched(); i.below?.let(fields.body::goBelow)
+        val name = i.title.isNotBlank() && fields.title().isBlank(); if (name) fields.title.setText(i.title)
+        val d = if (name) i.all else i.titled
+        // Structured text does not run into the line that follows it.
+        fields.body.insert(if (i.doc.blocks.size > 1) d.copy(blocks = d.blocks + Block()) else d)
+    } }
     LaunchedEffect(vm.meta?.icon, fields) { fields.showIcon(vm.meta?.icon.orEmpty()); fields.icon.setOnClickListener { dialog = EditorDialog.Icon } }
     LaunchedEffect(vm.meta?.paper, settings.paper) { fields.content.paper = vm.meta?.paper ?: if (isNew) settings.paper else 0 }
 
@@ -196,7 +206,7 @@ private fun Ready(vm: EditorViewModel, phase: EditorPhase.Ready, isNew: Boolean,
     }
     // Once only: coming back from the camera must not open it again.
     var begun by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(start) { if (!begun) { begun = true; when (start) { "audio" -> add(Add.AUDIO); "camera" -> add(Add.CAMERA); "scan" -> add(Add.SCAN); "drawing" -> add(Add.DRAWING); "checklist" -> { fields.body.toggleLine(BlockType.CHECK); fields.focusBody() } } } }
+    LaunchedEffect(start) { if (!begun) { begun = true; when (start) { "audio" -> add(Add.AUDIO); "dictate" -> { fields.keyboard(false); vm.withNote { dialog = EditorDialog.Dictate } }; "picture" -> go(nav.picture); "camera" -> add(Add.CAMERA); "scan" -> add(Add.SCAN); "drawing" -> add(Add.DRAWING); "checklist" -> { fields.body.toggleLine(BlockType.CHECK); fields.focusBody() } } } }
     BackHandler(finding) { finding = false; fields.body.find("") }
 
     val private = vm.meta?.isPrivate == true
