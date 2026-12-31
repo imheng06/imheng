@@ -20,6 +20,8 @@ You need a free account at <https://dash.cloudflare.com/sign-up>. Then use one o
 
 **A. With a button (no commands).**
 
+The button works once the `cloud` folder is on the main branch.
+
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/imheng06/imheng/tree/main/cloud)
 
 1. Tap the button, sign in and connect GitHub when asked. Cloudflare makes its own copy of the `cloud` folder.
@@ -57,12 +59,13 @@ Private notes go up encrypted with your password for private notes. The server n
 
 **Which ChatGPT plan?** This is not clear, and it could not be tried with your account. OpenAI's
 [help page](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt) lists full
-custom servers for Business, Enterprise and Edu. Their developer pages name no plan. If you do not see
+custom servers for Business, Enterprise and Edu, on the web only; Free, Go, Plus and Pro are not named. If you do not see
 "Add custom MCP server", your plan does not have it. Then use Claude, or the questions inside MyNotes.
 
 ## 4. Connect Claude
 
-1. In Claude on the web: Settings > Connectors > Add custom connector. Paste the same address.
+1. Open <https://claude.ai/customize/connectors>, choose Add > Add custom connector, and paste the same address.
+   [All plans](https://claude.com/docs/connectors/custom/remote-mcp) can do this; Free allows one custom connector.
 2. Tap Connect. The page of your server opens; type the code from MyNotes as above.
 3. Ask: "Create a note about my business strategy in MyNotes."
 

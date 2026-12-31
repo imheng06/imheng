@@ -48,9 +48,9 @@ Known critical errors in this version: none. The tests found real errors on the 
 | Widget, quick tile, app shortcuts, quick note | Shortcuts and quick note: emulator. Widget: automatic | Your phone: widget and tile in OriginOS |
 | English and Khmer, light, dark, pure black, colours, letter size | Automatic, emulator | Income and expenses are always in English |
 | Income and expenses | Automatic, emulator | See part 3 |
-| Own cloud: sync, conflicts, second phone | Automatic and emulator, with the real server program running locally | Not yet run on Cloudflare's machines |
+| Own cloud: sync, conflicts, second phone | Automatic and emulator, with the real server program running locally | 25 more checks passed on a real server at Cloudflare: account, sync, files, AI logins, undo, erase |
 | ChatGPT and Claude: read, search, write, rights, held changes, activity, undo | Automatic; emulator with Claude Code as the client | Real ChatGPT and claude.ai: *not tested*, they need your accounts |
-| Assistant in the app: ask your notes, picture to note, summary with next steps | Automatic; emulator with a stand-in for the AI | The AI model itself answered test questions in English and Khmer correctly and read an English handwritten page. Khmer handwriting was not tested |
+| Assistant in the app: ask your notes, picture to note, summary with next steps | Automatic; emulator with a stand-in for the AI | The real AI answered test questions in English and Khmer correctly, also through the server at Cloudflare, and read an English handwritten page. Khmer handwriting was not tested |
 
 Compared with Apple Notes row by row, with everything that is missing: [APPLE-NOTES.md](APPLE-NOTES.md).
 
