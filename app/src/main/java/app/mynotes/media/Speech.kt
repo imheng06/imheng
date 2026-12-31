@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.sqrt
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
@@ -55,25 +56,31 @@ class Speech(private val app: Context, private val notes: NoteRepository, privat
     /** Writes the transcript of a recording next to it. [done] gets a message only if something went wrong. */
     fun start(id: String, language: String, done: (Int?) -> Unit) {
         if (job?.isActive == true) return
+        val before = job
         workFlow.value = Work(id, 0f)
         job = scope.launch(Dispatchers.Default) {
+            // A cancelled one still finishes its sentence. Two at once would need too much memory.
+            before?.join()
             val problem = try {
                 val a = notes.attachmentEntity(id) ?: throw IOException("gone")
+                val loud = ArrayList<Int>()
                 val spoken = withContext(Dispatchers.IO) { notes.files.openSeekable(a) }.use { fd ->
-                    val f: (Float) -> Boolean = { p -> workFlow.value = Work(id, p); coroutineContext.isActive }
-                    recognise(fd.fileDescriptor, language, f)
+                    val f: (Float) -> Boolean = { p -> coroutineContext.isActive.also { if (it) workFlow.value = Work(id, p) } }
+                    recognise(fd.fileDescriptor, language, loud, f)
                 }
                 ensureActive()
                 val item = notes.attachmentsNow(a.noteId).first { it.id == id }
-                notes.describe(id, text = text(spoken), extra = FileInfo.of(item.extra).copy(spoken = spoken, language = language).toJson())
+                val old = FileInfo.of(item.extra)
+                notes.describe(id, text = text(spoken), extra = old.copy(spoken = spoken, language = language, wave = old.wave.ifEmpty { Recorder.squeeze(loud, 240) }).toJson())
                 if (spoken.isEmpty()) R.string.speech_nothing else null
             } catch (e: CancellationException) { null } catch (e: VaultLockedException) { R.string.private_locked } catch (e: Exception) { R.string.speech_failed } catch (e: LinkageError) { R.string.speech_failed } catch (e: OutOfMemoryError) { R.string.speech_failed }
+            ensureActive()
             workFlow.value = null
             withContext(Dispatchers.Main) { done(problem) }
         }
     }
 
-    fun cancel() { job?.cancel() }
+    fun cancel() { job?.cancel(); workFlow.value = null }
 
     /** Adds the text of a recording that was already saved, as soon as [text] is ready. */
     fun follow(id: String, text: Deferred<List<Spoken>?>, then: () -> Unit = {}) {
@@ -92,9 +99,10 @@ class Speech(private val app: Context, private val notes: NoteRepository, privat
         if (show) job = j
     }
 
-    private fun recognise(fd: java.io.FileDescriptor, language: String, progress: (Float) -> Boolean): List<Spoken> {
+    /** [loud] gets the loudness, 0 to 100, to draw the curve of a recording that came from another app. */
+    private fun recognise(fd: java.io.FileDescriptor, language: String, loud: MutableList<Int>, progress: (Float) -> Boolean): List<Spoken> {
         val l = Listener(app, if (language == "km") dir else null)
-        try { Pcm.decode(fd) { x, p -> l.accept(x); progress(p) }; return l.finish() } finally { l.close() }
+        try { Pcm.decode(fd) { x, p -> loud.add(Recorder.loudness(sqrt(x.sumOf { (it * it).toDouble() } / x.size))); l.accept(x); progress(p) }; return l.finish() } finally { l.close() }
     }
 
     /** Writes along while someone speaks English. Null if this phone cannot run it. */

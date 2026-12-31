@@ -173,7 +173,7 @@ private fun Confirm(vm: ImportViewModel, plan: ImportPlan) = Column(Modifier.pad
                 OutlinedTextField(vm.titles.getOrElse(i) { "" }, { t -> vm.titles = vm.titles.toMutableList().also { it[i] = t.replace('\n', ' ') } }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.title_hint)) }, singleLine = true)
                 val text = d.doc.blocks.take(12).joinToString("\n") { it.text }.take(600)
                 if (text.isNotBlank()) Text(text, maxLines = 8, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                d.files.forEach { f -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { AppIcon(if (f.mime == "application/pdf") R.drawable.ic_pdf else R.drawable.ic_image, null, tint = MaterialTheme.colorScheme.primary); Text(f.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium); Text(fileSize(f.staged.size), style = MaterialTheme.typography.labelMedium) } }
+                d.files.forEach { f -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { AppIcon(if (f.mime == "application/pdf") R.drawable.ic_pdf else if (f.mime.startsWith("image/")) R.drawable.ic_image else R.drawable.ic_file, null, tint = MaterialTheme.colorScheme.primary); Text(f.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium); Text(fileSize(f.staged.size), style = MaterialTheme.typography.labelMedium) } }
             }
         }
     }

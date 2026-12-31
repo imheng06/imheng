@@ -156,8 +156,7 @@ class Recorder(private val app: Context, private val notes: NoteRepository, priv
 
         private fun level(p: ShortArray, n: Int, muted: Boolean) {
             var sum = 0.0; for (i in 0 until n) sum += p[i].toDouble() * p[i]
-            val db = 20 * log10(sqrt(sum / n) / 32768 + 1e-7)
-            wave.add(((db + 55) / 50 * 100).toInt().coerceIn(2, 100))
+            wave.add(loudness(sqrt(sum / n) / 32768))
             flow.value = flow.value.let { if (it.phase == Phase.SAVING) it else it.copy(millis = (samples + n) * 1000 / RATE, levels = wave.takeLast(160), interrupted = muted) }
         }
 
@@ -290,6 +289,7 @@ class Recorder(private val app: Context, private val notes: NoteRepository, priv
             return frames * 1024 * 1000 / RATE
         }
 
+        internal fun loudness(rms: Double) = ((20 * log10(rms + 1e-7) + 55) / 50 * 100).toInt().coerceIn(2, 100)
         internal fun squeeze(l: List<Int>, n: Int): List<Int> = if (l.size <= n) l.toList() else List(n) { i -> l.subList(i * l.size / n, maxOf((i + 1) * l.size / n, i * l.size / n + 1)).max() }
     }
 }

@@ -354,7 +354,7 @@ private fun FolderStrip(folders: List<FolderEntity>, counts: Map<String, Int>, c
                 FolderMenu(menuFor == f.id, f, (i > 0 && folders[i - 1].pinned == f.pinned) to (i < folders.lastIndex && folders[i + 1].pinned == f.pinned), { menu(null) }, vm) { act(f, it) }
             }
         }
-        item(key = "new") {
+        item {
             Box {
                 Surface(create, Modifier.width(120.dp), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.background, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                     Column(Modifier.padding(14.dp, 12.dp)) {
