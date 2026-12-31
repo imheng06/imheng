@@ -26,7 +26,7 @@ class MoneyTest {
         assertEquals(1250L, v("12.5")); assertEquals(30L, v("0.1+0.2")); assertEquals(101L, v("1.005")); assertEquals(1850L, v("12.50+3×2")); assertEquals(333L, v("10÷3")); assertEquals(500L, v("5+"))
         assertEquals(20_500L, v("5×4100", Currency.KHR)); assertEquals(3L, v("10÷3", Currency.KHR))
         for (bad in listOf("", "0", "0.00", "5−5", "3−8", "5÷0", "999999999999×999999")) assertNull(bad, v(bad))
-        assertEquals("12.5", Amount.text(1250, Currency.USD)); assertEquals("100", Amount.text(10_000, Currency.USD)); assertEquals("5000", Amount.text(5000, Currency.KHR))
+        assertEquals("12.50", Amount.text(1250, Currency.USD)); assertEquals("100", Amount.text(10_000, Currency.USD)); assertEquals("5000", Amount.text(5000, Currency.KHR))
         for (m in listOf(1L, 99, 100, 123_456_789, 1_000_000_000_000)) assertEquals(m, v(Amount.text(m, Currency.USD)))
     }
 

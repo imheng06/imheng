@@ -1,5 +1,6 @@
 package app.mynotes
 
+import app.mynotes.ui.money.rememberEntryForm
 import app.mynotes.ui.money.InEnglish
 import app.mynotes.ui.money.MoneyViewModel
 import app.mynotes.ui.money.MoneyEntryScreen
@@ -154,12 +155,13 @@ private fun Navigation(target: String?, consumed: () -> Unit) {
         }
         composable("file/{id}") { e -> ViewerScreen(e.arguments!!.getString("id")!!, back) { go("ink/$it") } }
         composable("ink/{id}") { e -> InkScreen(viewModel { InkViewModel(c, e.arguments!!.getString("id")!!) }, back) }
-        composable("camera/{note}/{use}") { e -> CameraScreen(e.arguments!!.getString("note")!!, CameraUse.valueOf(e.arguments!!.getString("use")!!), back) }
+        composable("camera/{note}/{use}") { e -> val use = CameraUse.valueOf(e.arguments!!.getString("use")!!); val note = e.arguments!!.getString("note")!!
+            if (use == CameraUse.RECEIPT) InEnglish { CameraScreen(note, use, back) } else CameraScreen(note, use, back) }
         composable("search") { SearchScreen(viewModel { SearchViewModel(c, createSavedStateHandle()) }, back, note, folder) { go("ask?q=${Uri.encode(it)}") } }
         composable("ask?q={q}") { e -> AskScreen(viewModel { AskViewModel(c, e.arguments?.getString("q")) }, back, note, ::go) }
         composable("money") { val vm = viewModel { MoneyViewModel(c) }; InEnglish { MoneyScreen(vm, back, ::go) } }
         composable("money/setup") { val vm = viewModel { MoneyViewModel(c) }; InEnglish { MoneySetupScreen(vm, back, ::go) } }
-        composable("money/entry/{id}?day={day}") { e -> InEnglish { MoneyEntryScreen(e.arguments!!.getString("id")!!, e.arguments!!.getString("day")?.toIntOrNull(), back, { go("camera/money/${CameraUse.RECEIPT}") }) { go("money/setup") } } }
+        composable("money/entry/{id}?day={day}") { e -> val form = rememberEntryForm(); InEnglish { MoneyEntryScreen(e.arguments!!.getString("id")!!, e.arguments!!.getString("day")?.toIntOrNull(), form, back, { go("camera/money/${CameraUse.RECEIPT}") }) { go("money/setup") } } }
         composable("trash") { TrashScreen(back) }
         composable("settings") { SettingsScreen(null, ::go) }
         composable("private") { PrivateScreen(back) }

@@ -159,6 +159,13 @@ class ScreensTest {
     @Test fun moneyKhmerDark() { runBlocking { c.settings.setTheme(ThemeMode.DARK) }; money(java.time.LocalDate.now()); RuntimeEnvironment.setQualifiers("+km"); start(); moneyTour("money_km") }
     @Test fun moneyLargeFont() { runBlocking { c.settings.setFontScale(1.6f) }; money(java.time.LocalDate.now()); RuntimeEnvironment.setQualifiers("+w320dp-h640dp"); start(); moneyTour("money_big") }
 
+    /** With the app in Khmer these pages live in a view of their own. What was typed must survive the way to the camera and back. */
+    @Test fun anUnsavedEntrySurvivesTheCamera() {
+        RuntimeEnvironment.setQualifiers("+km"); start(); tab(R.string.folders); ui.onAllNodesWithText(str(R.string.money)).onFirst().performScrollTo().performClick(); icon(R.string.money_add); keys("4 2"); ui.onAllNodesWithText("Done").onLast().performClick(); ui.waitForIdle(); tap("Coffee")
+        ui.onNodeWithText(str(R.string.money_photo_receipt), substring = true).performScrollTo().performClick(); ui.waitForIdle(); ui.onAllNodesWithText("$ 42").assertCountEquals(0)
+        s.onActivity { it.onBackPressedDispatcher.onBackPressed() }; see("$ 42"); see("Coffee")
+    }
+
     /** The way of every day: amount, category, save. */
     @Test fun recordIncomeExpenseAndTransfer() {
         start(); tab(R.string.folders); ui.onAllNodesWithText(str(R.string.money)).onFirst().performScrollTo().performClick(); see(str(R.string.money_empty)); shot("money_empty")

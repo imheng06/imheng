@@ -1,5 +1,6 @@
 package app.mynotes.ui.money
 
+import androidx.compose.runtime.MutableState
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import kotlinx.coroutines.delay
@@ -140,16 +141,21 @@ data class Draft(
     }
 }
 
-private enum class Pad { AMOUNT, RECEIVED, CATEGORY, ACCOUNT, TO }
+enum class Pad { AMOUNT, RECEIVED, CATEGORY, ACCOUNT, TO }
 private fun nowMinute() = LocalTime.now().let { it.hour * 60 + it.minute }
+
+/** What is typed. It is kept outside of [InEnglish], because that view goes away while the camera is open. */
+class EntryForm(draft: MutableState<Draft?>, first: MutableState<Draft?>, pad: MutableState<Pad?>) { var draft by draft; /** As it was when the page opened. */ var first by first; var pad by pad }
+
+@Composable
+fun rememberEntryForm() = EntryForm(rememberSaveable(stateSaver = Draft.saver) { mutableStateOf(null) }, rememberSaveable(stateSaver = Draft.saver) { mutableStateOf(null) }, rememberSaveable { mutableStateOf(null) })
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MoneyEntryScreen(id: String, startDay: Int?, back: () -> Unit, camera: () -> Unit, setup: () -> Unit) {
+fun MoneyEntryScreen(id: String, startDay: Int?, form: EntryForm, back: () -> Unit, camera: () -> Unit, setup: () -> Unit) {
     val c = LocalContext.current.container; val scope = rememberCoroutineScope(); val focus = LocalFocusManager.current
     val names = names(c.money.observeNames().collectAsStateWithLifecycle(emptyList()).value); val favorites by c.money.observeFavorites().collectAsStateWithLifecycle(emptyList())
-    var draft by rememberSaveable(stateSaver = Draft.saver) { mutableStateOf<Draft?>(null) }; var first by rememberSaveable(stateSaver = Draft.saver) { mutableStateOf<Draft?>(null) }
-    var pad by rememberSaveable { mutableStateOf<Pad?>(null) }; var ask by remember { mutableStateOf<String?>(null) }; var busy by remember { mutableStateOf(false) }
+    var draft by form::draft; var first by form::first; var pad by form::pad; var ask by remember { mutableStateOf<String?>(null) }; var busy by remember { mutableStateOf(false) }
 
     suspend fun fresh(k: MoneyKind = MoneyKind.EXPENSE, day: Int? = startDay): Draft { val s = c.settings.money.first(); return Draft(UUID.randomUUID().toString(), true, k, currency = s.currency, toCurrency = s.currency, account = s.account, day = day ?: LocalDate.now().toEpochDay().toInt(), minute = nowMinute()) }
     LaunchedEffect(id) {

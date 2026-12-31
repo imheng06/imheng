@@ -1,5 +1,6 @@
 package app.mynotes.ui.money
 
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -134,7 +135,7 @@ private fun NameDialog(n: MoneyName?, type: Int, names: Names, balances: List<Ba
             OutlinedTextField(name, { name = it.take(40) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.money_name)) }, singleLine = true, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences))
             if (n != null && type == MoneyName.ACCOUNT) {
                 Text(stringResource(R.string.money_set_balance), style = MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { (listOf(Currency.USD, Currency.KHR) + balances.map { Currency.of(it.currency) }).distinct().forEach { x -> FilterChip(x == c, { c = x; held = "" }, { Text(x.symbol + " " + x.name) }) } }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { (listOf(Currency.USD, Currency.KHR) + balances.map { Currency.of(it.currency) }).distinct().forEach { x -> FilterChip(x == c, { c = x; held = "" }, { Text(x.symbol + " " + x.name) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer)) } }
                 OutlinedTextField(held, { held = it.take(16) }, Modifier.fillMaxWidth(), placeholder = { Text(c.format(balances.firstOrNull { it.currency == c.name }?.amount ?: 0)) }, singleLine = true, isError = held.isNotBlank() && now == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 Body(stringResource(R.string.money_set_balance_body))
             }
