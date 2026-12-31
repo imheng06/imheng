@@ -15,8 +15,6 @@
     <string name="sort_edited">Last edited</string>
     <string name="sort_created">Date created</string>
     <string name="sort_title">Title</string>
-    <string name="view_change">Change the view</string>
-    <string name="view_titles">Titles only</string>
     <string name="view_list">Show as list</string>
     <string name="view_grid">Show as grid</string>
     <string name="empty_home_title">Write your first note</string>
@@ -164,7 +162,7 @@
     <string name="backup_choose">Choose where to save</string>
     <string name="backup_running">Creating backup…</string>
     <string name="backup_checking">Checking the file…</string>
-    <string name="backup_done">Backup complete and checked: %1$s, folders: %2$d, %3$s</string>
+    <string name="backup_done">Backup complete and checked: %1$d notes, %2$d folders, %3$d files</string>
     <string name="backup_missing">%1$d attachments could not be found on this phone and are not in the backup.</string>
     <string name="backup_failed">The backup failed: %1$s</string>
     <string name="restore_title">Restore a backup</string>
@@ -184,7 +182,7 @@
     <string name="restore_unlock_first">Unlock your private notes first</string>
     <string name="restore_start">Restore now</string>
     <string name="restore_running">Restoring…</string>
-    <string name="restore_done">Restored: %1$s. Unchanged or kept: %2$d.</string>
+    <string name="restore_done">Restored %1$d notes. Unchanged or kept: %2$d.</string>
     <string name="restore_vault">Private notes were restored too. Unlock them with the private password you used when the backup was made.</string>
     <string name="restore_private_skipped">%1$d private notes were skipped.</string>
     <string name="err_not_backup">This is not a MyNotes backup file</string>
@@ -626,9 +624,8 @@
     <string name="cloud_intro">Keeps a copy of your notes on your own cloud server, up to date by itself. You need it for a second phone and for ChatGPT and Claude. The app works fully without it.</string>
     <string name="cloud_private">Private notes are sent only in encrypted form; the server cannot read them. Other notes can be read by the server, so protect it with a good password.</string>
     <string name="cloud_address">Server address</string>
-    <string name="cloud_address_hint">The address you were given</string>
     <string name="cloud_next">Continue</string>
-    <string name="cloud_new_body">This server is new. Enter the setup code you were given for it, and choose your own password.</string>
+    <string name="cloud_new_body">This server is new. Enter the setup code you chose when you set it up, and choose a password.</string>
     <string name="cloud_setup">Setup code</string>
     <string name="cloud_password">Cloud password</string>
     <string name="cloud_password_short">At least %1$d characters</string>
@@ -641,7 +638,7 @@
     <string name="cloud_now">Synchronise now</string>
     <string name="cloud_wifi">Large files on Wi-Fi only</string>
     <string name="cloud_wifi_body">Notes and small files use any connection</string>
-    <string name="cloud_stored">In the cloud: %1$s and %2$s (%3$s of %4$s used for attachments)</string>
+    <string name="cloud_stored">In the cloud: %1$d notes, %2$d files (%3$s of %4$s for files)</string>
     <string name="cloud_devices">Phones</string>
     <string name="cloud_this_phone">This phone</string>
     <string name="cloud_seen">Last used %1$s</string>
@@ -662,7 +659,7 @@
     <string name="ai_on_body">Only the connections below can use it</string>
     <string name="ai_off_body">Nobody can see or change anything</string>
     <string name="ai_connect">Connect</string>
-    <string name="ai_steps">1. In ChatGPT or Claude on a computer, add a custom connector (MCP server) with the address below.\n2. Choose OAuth if it asks for a sign-in method.\n3. A page of your server opens. Type the code shown here.\n\nClaude: every plan. ChatGPT: OpenAI decides which plans may add a custom server; Free and Go usually cannot.</string>
+    <string name="ai_steps">1. In ChatGPT or Claude on a computer, add a custom connector (MCP server) with the address below.\n2. Choose OAuth if it asks for a sign-in method.\n3. A page of your server opens. Type the code shown here.</string>
     <string name="ai_code">Show a code</string>
     <string name="ai_code_left">Works once, for %1$d:%2$02d</string>
     <string name="ai_connections">Connections</string>

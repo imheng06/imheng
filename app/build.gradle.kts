@@ -22,8 +22,8 @@ android {
         applicationId = "app.mynotes.personal"
         minSdk = 33
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // Speech models are read straight from the APK, which only works uncompressed.

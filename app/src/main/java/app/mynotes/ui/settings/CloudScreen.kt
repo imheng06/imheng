@@ -132,7 +132,7 @@ private fun SignIn() {
     Body(stringResource(R.string.cloud_intro), color = MaterialTheme.colorScheme.onSurface)
     Body(stringResource(R.string.cloud_private))
     OutlinedTextField(
-        address, { address = it; has = null; error = 0 }, Modifier.fillMaxWidth(), enabled = !busy, singleLine = true, label = { Text(stringResource(R.string.cloud_address)) }, placeholder = { Text(stringResource(R.string.cloud_address_hint)) },
+        address, { address = it; has = null; error = 0 }, Modifier.fillMaxWidth(), enabled = !busy, singleLine = true, label = { Text(stringResource(R.string.cloud_address)) }, placeholder = { Text("mynotes-cloud.….workers.dev") },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
     )
     if (has == null) Button({ work { has = c.cloud.hasAccount(url!!) } }, Modifier.fillMaxWidth(), enabled = !busy && url != null) { Text(stringResource(R.string.cloud_next)) }
@@ -180,7 +180,7 @@ private fun Account(a: CloudAccount) {
     Group { SwitchRow(stringResource(R.string.cloud_wifi), a.wifiOnly, body = stringResource(R.string.cloud_wifi_body)) { v -> scope.launch { c.settings.setCloudWifi(v); c.cloud.syncSoon() } } }
 
     info?.let { i ->
-        Body(stringResource(R.string.cloud_stored, pluralStringResource(R.plurals.n_notes, i.notes, i.notes), pluralStringResource(R.plurals.n_files, i.files.toInt(), i.files.toInt()), android.text.format.Formatter.formatShortFileSize(context, i.fileBytes), android.text.format.Formatter.formatShortFileSize(context, i.fileSpace)))
+        Body(stringResource(R.string.cloud_stored, i.notes, i.files, android.text.format.Formatter.formatShortFileSize(context, i.fileBytes), android.text.format.Formatter.formatShortFileSize(context, i.fileSpace)))
         SectionTitle(stringResource(R.string.cloud_devices))
         Group { i.devices.forEach { d -> SettingRow(d.name, R.drawable.ic_phone, if (d.current) stringResource(R.string.cloud_this_phone) else stringResource(R.string.cloud_seen, longDate(d.seen))) { if (!d.current) device = d } } }
     }

@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -29,11 +28,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridItemScope
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
-import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.rememberScrollState
@@ -57,8 +54,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSwipeToDismissBoxState
+import app.mynotes.container
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,12 +67,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -86,7 +81,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -96,14 +90,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mynotes.R
-import app.mynotes.container
+import app.mynotes.ui.theme.LocalFill
 import app.mynotes.data.AppSettings
 import app.mynotes.data.NoteItem
 import app.mynotes.data.SortOrder
 import app.mynotes.data.ViewMode
 import app.mynotes.data.db.FolderEntity
 import app.mynotes.domain.Tags
-import app.mynotes.domain.Titles
 import app.mynotes.ui.common.AppIcon
 import app.mynotes.ui.common.BarButton
 import app.mynotes.ui.common.ConfirmDialog
@@ -113,7 +106,6 @@ import app.mynotes.ui.common.FolderDialog
 import app.mynotes.ui.common.FolderIcon
 import app.mynotes.ui.common.FolderPicker
 import app.mynotes.ui.common.LocalSnackbar
-import app.mynotes.ui.theme.LocalFill
 import app.mynotes.ui.theme.folderColor
 import app.mynotes.ui.theme.pin
 import kotlinx.coroutines.launch
@@ -122,11 +114,9 @@ import kotlinx.coroutines.launch
 class HomeNav(val note: (String) -> Unit, val new: (String?) -> Unit, val folder: (String) -> Unit, val go: (String) -> Unit, val back: () -> Unit)
 
 /** What the finger is carrying, and what lies below it. Positions are those of the whole window. */
-internal class Carry {
+private class Carry {
     var ids by mutableStateOf(emptySet<String>()); var at by mutableStateOf(Offset.Zero); var over by mutableStateOf<String?>(null); var before by mutableStateOf<String?>(null)
     val folders = HashMap<String, Rect>(); val notes = HashMap<String, Rect>(); var root = Offset.Zero; var list = Rect.Zero
-    /** The note that this press has just selected: letting go must not count as a tap on it. */
-    var held: String? = null
     val active get() = ids.isNotEmpty()
     fun aim(sorting: Boolean) {
         over = folders.entries.firstOrNull { it.value.contains(at) }?.key
@@ -151,14 +141,9 @@ fun NotesScreen(vm: NotesViewModel, nav: HomeNav) {
     val u = ui
     val folder = u?.tree?.byId?.get(folderId)
     val smart = folder?.rule != null
-    // A folder that holds folders is there to find the way, so it starts as a plain list of titles.
-    val titles = u != null && folderId != null && (u.settings.titleFolders[folderId] ?: (!smart && u.tree.childrenOf(folderId).isNotEmpty()))
     val selecting = picked.isNotEmpty()
     val state = rememberLazyStaggeredGridState()
     val carry = remember { Carry() }
-    // Another view starts at its top. Without this the list would stay at the same note and hide the folders above it.
-    var shown by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(titles, u == null) { if (u != null) { if (shown != null && shown != titles) state.scrollToItem(0); shown = titles } }
     BackHandler(selecting) { picked = emptySet() }
 
     fun undoable(text: Int, undo: () -> Unit) { picked = emptySet(); scope.launch { if (snackbar.showSnackbar(res.getString(text), res.getString(R.string.undo)) == SnackbarResult.ActionPerformed) undo() } }
@@ -207,13 +192,12 @@ fun NotesScreen(vm: NotesViewModel, nav: HomeNav) {
                     when (place) {
                         Place.Home -> Text(stringResource(R.string.app_name), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
                         Place.Viewed -> name(stringResource(R.string.recently_viewed)); Place.Archive -> name(stringResource(R.string.archive)); Place.Loose -> name(stringResource(R.string.uncategorized)); Place.Tagged -> name(stringResource(R.string.all_tags)); Place.Private -> name(stringResource(R.string.locked_place)); is Place.Tag -> name(stringResource(R.string.tags))
-                        is Place.Folder -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { if (folder != null) FolderIcon(folder); Column { name(folder?.name.orEmpty()); if (!titles) Text(pluralStringResource(R.plurals.n_notes, u?.total ?: 0, u?.total ?: 0), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium) } }
+                        is Place.Folder -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { if (folder != null) FolderIcon(folder); Column { name(folder?.name.orEmpty()); Text(pluralStringResource(R.plurals.n_notes, u?.total ?: 0, u?.total ?: 0), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium) } }
                     }
                 },
                 navigationIcon = { if (!home) BarButton(R.drawable.ic_back, R.string.back, onClick = nav.back) },
                 actions = {
                     if (home) BarButton(R.drawable.ic_spark, R.string.ask) { nav.go("ask") }
-                    if (titles && folderId != null) ViewButton(true, u!!.settings, folderId, vm)
                     if (folder != null) Box { BarButton(R.drawable.ic_more, R.string.more) { menuFor = folder.id }; FolderMenu(menuFor == folder.id, folder, null, { menuFor = null }, vm) { if (it == "smart") nav.go("smart/${folder.id}") else dialog = it } }
                     else if (place is Place.Tag && u != null && u.filter.names.size == 1) Box {
                         BarButton(R.drawable.ic_more, R.string.more) { dialog = "tagmenu" }
@@ -224,7 +208,7 @@ fun NotesScreen(vm: NotesViewModel, nav: HomeNav) {
         },
     ) { pad ->
         if (u == null) return@Scaffold
-        val grid = u.settings.view == ViewMode.GRID; val simple = !grid && u.settings.simpleList; val sorting = !titles && u.settings.sort == SortOrder.MANUAL
+        val grid = u.settings.view == ViewMode.GRID; val simple = !grid && u.settings.simpleList; val sorting = u.settings.sort == SortOrder.MANUAL
         val canSort by rememberUpdatedState(sorting); val pickedNow by rememberUpdatedState(picked)
         // Scrolls by itself while something is carried to the upper or lower edge.
         LaunchedEffect(carry.active) { while (carry.active) { withFrameNanos { }; val r = carry.list; val y = carry.at.y; val zone = 110f; val v = if (y < r.top + zone) (y - r.top - zone) / 6 else if (y > r.bottom - zone) (y - r.bottom + zone) / 6 else 0f; if (v != 0f) { state.scrollBy(v.coerceIn(-24f, 24f)); carry.aim(canSort) } } }
@@ -232,7 +216,7 @@ fun NotesScreen(vm: NotesViewModel, nav: HomeNav) {
             LazyVerticalStaggeredGrid(
                 StaggeredGridCells.Adaptive(if (grid) 156.dp else 340.dp), Modifier.fillMaxSize(), state,
                 contentPadding = PaddingValues(16.dp, pad.calculateTopPadding(), 16.dp, pad.calculateBottomPadding() + 88.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalItemSpacing = if (simple || titles) 0.dp else 10.dp,
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalItemSpacing = if (simple) 0.dp else 10.dp,
             ) {
                 fun full(key: String, content: @Composable () -> Unit) = item(key = key, span = StaggeredGridItemSpan.FullLine) { content() }
                 if (home) full("search") { SearchButton { nav.go("search") } }
@@ -245,11 +229,8 @@ fun NotesScreen(vm: NotesViewModel, nav: HomeNav) {
                     val asks = LocalContext.current.container.cloud.state.collectAsStateWithLifecycle().value.report.asks
                     if (asks > 0) Surface({ nav.go("ai") }, Modifier.padding(top = 8.dp).fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer) { Text(stringResource(R.string.ai_asks), Modifier.padding(14.dp), MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.bodyMedium) }
                 }
-                if (!titles && (home || inside.isNotEmpty())) full("folders") {
-                    val pick = { d: String? -> dialog = if (d == "smart") null.also { nav.go("smart/new") } else d }
-                    val act = { f: FolderEntity, d: String -> if (d == "smart") nav.go("smart/${f.id}") else dialog = "$d:${f.id}" }
-                    if (home) FolderStrip(inside, u.counts, carry, menuFor, { menuFor = it }, vm, nav.folder, { dialog = "add" }, dialog == "add", pick, act)
-                    else SubfolderList(inside, u.counts, u.settings.openFolders, carry, menuFor, { menuFor = it }, vm, nav.folder, { dialog = "add" }, dialog == "add", pick, act)
+                if (home || inside.isNotEmpty()) full("folders") {
+                    FolderStrip(inside, u.counts, carry, menuFor, { menuFor = it }, vm, nav.folder, { dialog = "add" }, dialog == "add", { dialog = if (it == "smart") null.also { nav.go("smart/new") } else it }) { f, d -> if (d == "smart") nav.go("smart/${f.id}") else dialog = "$d:${f.id}" }
                 }
                 if (home && u.tags.isNotEmpty()) full("places") {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
@@ -265,7 +246,7 @@ fun NotesScreen(vm: NotesViewModel, nav: HomeNav) {
                         if (u.filter.names.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilterChip(!u.filter.all, { vm.filter.value = u.filter.copy(all = false) }, { Text(stringResource(R.string.any_tag)) }); FilterChip(u.filter.all, { vm.filter.value = u.filter.copy(all = true) }, { Text(stringResource(R.string.every_tag)) }) }
                     }
                 }
-                if (u.total == 0 && !(titles && inside.isNotEmpty())) full("empty") {
+                if (u.total == 0) full("empty") {
                     val m = Modifier.padding(top = 32.dp)
                     when {
                         home -> EmptyState(R.drawable.ic_edit, stringResource(R.string.empty_home_title), stringResource(R.string.empty_home_body), m)
@@ -274,42 +255,31 @@ fun NotesScreen(vm: NotesViewModel, nav: HomeNav) {
                         else -> EmptyState(R.drawable.ic_note, stringResource(R.string.nothing_here), modifier = m)
                     }
                 }
-                /** Holding selects a note; moving the finger after that carries everything selected. */
-                fun LazyStaggeredGridItemScope.look(n: NoteItem) = Modifier.animateItem()
-                    .onGloballyPositioned { carry.notes[n.id] = it.boundsInRoot() }
-                    .pointerInput(n.id) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false); carry.held = null
-                            val long = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            val was = pickedNow; picked = was + n.id; carry.held = n.id; var far = 0f
-                            fun window(p: Offset) = p + (carry.notes[n.id]?.topLeft ?: Offset.Zero)
-                            val ended = drag(long.id) { p -> far += p.positionChange().getDistance(); if (far > viewConfiguration.touchSlop * 1.5f || carry.active) { if (!carry.active) carry.ids = was + n.id; carry.at = window(p.position); carry.aim(canSort); p.consume() } }
-                            if (carry.active) { if (ended) drop() else carry.ids = emptySet() }
-                        }
-                    }
-                fun tap(n: NoteItem) = if (carry.held == n.id) carry.held = null else if (selecting) picked = if (n.id in picked) picked - n.id else picked + n.id else nav.note(n.id)
-                if (titles) items(titleRows(folder, inside, u), { if (it.folder != null) "f:${it.folder.id}" else it.note!!.id }, { if (it.folder != null) "folder" else "title" }, { StaggeredGridItemSpan.FullLine }) { r ->
-                    val f = r.folder; val n = r.note
-                    if (f != null) Box(Modifier.animateItem().onGloballyPositioned { if (f.rule == null) carry.folders[f.id] = it.boundsInRoot() }) {
-                        DisposableEffect(f.id) { onDispose { carry.folders.remove(f.id) } }
-                        TitleRow(f.icon.ifEmpty { "📁" }, f.name, carry.over == f.id && carry.active, Modifier.combinedClickable(onLongClickLabel = stringResource(R.string.more), onLongClick = { menuFor = f.id }) { nav.folder(f.id) })
-                        FolderMenu(menuFor == f.id, f, null, { menuFor = null }, vm, true) { if (it == "smart") nav.go("smart/${f.id}") else dialog = "$it:${f.id}" }
-                    } else if (n != null) TitleRow(
-                        if (n.locked) "🔒" else n.icon.ifEmpty { Titles.icon(n.heading) }, n.heading.ifBlank { stringResource(if (n.locked) R.string.locked_note else R.string.untitled) }, n.id in picked,
-                        (if (n.id in carry.ids) look(n).zIndex(1f) else look(n)).clickable { tap(n) }.semantics { selected = n.id in picked },
-                    )
-                } else u.sections.forEachIndexed { i, s ->
+                u.sections.forEachIndexed { i, s ->
                     item(key = "h${s.key}", span = StaggeredGridItemSpan.FullLine) {
                         Row(Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = if (i == 0) 48.dp else 36.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(s.name ?: stringResource(s.title!!), Modifier.weight(1f).semantics { heading() }, MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
-                            if (i == 0) SortAndView(u.settings, vm, folderId)
+                            if (i == 0) SortAndView(u.settings, vm)
                         }
                     }
                     itemsIndexed(s.notes, { _, it -> it.id }, contentType = { _, _ -> "note" }) { i2, n ->
                         val carried = n.id in carry.ids
-                        val look = look(n)
-                        val card = @Composable { NoteCard(n, grid, n.id in picked || carry.before == n.id, if (folderId == null || smart) u.tree.byId[n.folderId] else null, if (carried) look.zIndex(1f) else look, longClick = null, simple = simple, last = i2 == s.notes.lastIndex) { tap(n) } }
+                        val look = Modifier.animateItem()
+                            .onGloballyPositioned { carry.notes[n.id] = it.boundsInRoot() }
+                            .pointerInput(n.id) {
+                                // Holding selects a note; moving the finger after that carries everything selected.
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    val long = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    val was = pickedNow; picked = was + n.id; var far = 0f
+                                    fun window(p: Offset) = p + (carry.notes[n.id]?.topLeft ?: Offset.Zero)
+                                    val ended = drag(long.id) { p -> far += p.positionChange().getDistance(); if (far > viewConfiguration.touchSlop * 1.5f || carry.active) { if (!carry.active) carry.ids = was + n.id; carry.at = window(p.position); carry.aim(canSort); p.consume() } }
+                                    if (carry.active) { if (ended) drop() else carry.ids = emptySet() }
+                                }
+                            }
+                        val tap = { if (selecting) picked = if (n.id in picked) picked - n.id else picked + n.id else nav.note(n.id) }
+                        val card = @Composable { NoteCard(n, grid, n.id in picked || carry.before == n.id, if (folderId == null || smart) u.tree.byId[n.folderId] else null, if (carried) look.zIndex(1f) else look, longClick = null, simple = simple, last = i2 == s.notes.lastIndex, click = tap) }
                         if (grid || selecting) card() else SwipeCard(n, { vm.pin(setOf(n.id), !n.pinned) }, { trash(setOf(n.id)) }, card)
                     }
                 }
@@ -329,22 +299,6 @@ fun NotesScreen(vm: NotesViewModel, nav: HomeNav) {
             "tagdelete" -> ConfirmDialog(stringResource(R.string.delete_tag, u.filter.names.single()), stringResource(R.string.delete_tag_body), stringResource(R.string.delete), dismiss = done) { vm.renameTag(u.filter.names.single(), null); nav.back() }
         }
     }
-}
-
-/** One line of the list of titles: a folder or a note. */
-private class TitleEntry(val folder: FolderEntity?, val note: NoteItem?) { val name get() = folder?.name ?: note!!.heading; val pinned get() = folder?.pinned ?: note!!.pinned }
-
-/** Folders and notes together by name. A note called like the folder is its front page and comes first, then what is pinned. */
-private fun titleRows(here: FolderEntity?, folders: List<FolderEntity>, u: NotesUi): List<TitleEntry> = (folders.map { TitleEntry(it, null) } + u.sections.flatMap { it.notes }.map { TitleEntry(null, it) })
-    .sortedWith(compareBy<TitleEntry> { !(it.note != null && here != null && it.name.trim().equals(here.name.trim(), true)) }.thenBy { !it.pinned }.thenComparing({ it.name }, Titles.order()))
-
-@Composable
-private fun TitleRow(icon: String, name: String, marked: Boolean, modifier: Modifier) = Row(
-    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(if (marked) MaterialTheme.colorScheme.primaryContainer else Color.Transparent).then(modifier).heightIn(min = 38.dp).padding(horizontal = 4.dp),
-    Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
-) {
-    Box(Modifier.width(22.dp), Alignment.Center) { Text(icon, Modifier.clearAndSetSemantics { }, maxLines = 1, softWrap = false, style = MaterialTheme.typography.bodyMedium) }
-    Text(name, Modifier.weight(1f), if (marked) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
 }
 
 /** Right pins, left moves to the trash with a way back. */
@@ -422,7 +376,7 @@ internal fun MenuRow(icon: Int, label: Int, danger: Boolean = false, f: () -> Un
 }
 
 @Composable
-private fun SortAndView(s: AppSettings, vm: NotesViewModel, folder: String?) = Row {
+private fun SortAndView(s: AppSettings, vm: NotesViewModel) = Row {
     var open by remember { mutableStateOf(false) }
     Box {
         BarButton(R.drawable.ic_sort, R.string.sort, tint = MaterialTheme.colorScheme.onSurfaceVariant) { open = true }
@@ -435,20 +389,7 @@ private fun SortAndView(s: AppSettings, vm: NotesViewModel, folder: String?) = R
         }
     }
     val grid = s.view == ViewMode.GRID
-    if (folder != null) ViewButton(false, s, folder, vm) else BarButton(if (grid) R.drawable.ic_list else R.drawable.ic_grid, if (grid) R.string.view_list else R.string.view_grid, tint = MaterialTheme.colorScheme.onSurfaceVariant) { vm.setView(if (grid) ViewMode.LIST else ViewMode.GRID) }
-}
-
-/** The three ways to show a folder. Only titles is remembered for each folder, list and grid count for all. */
-@Composable
-private fun ViewButton(titles: Boolean, s: AppSettings, folder: String, vm: NotesViewModel) = Box {
-    var open by remember { mutableStateOf(false) }; val grid = s.view == ViewMode.GRID
-    BarButton(if (titles) R.drawable.ic_align_left else if (grid) R.drawable.ic_grid else R.drawable.ic_list, R.string.view_change, tint = MaterialTheme.colorScheme.onSurfaceVariant) { open = true }
-    DropdownMenu(open, { open = false }) {
-        @Composable fun way(label: Int, on: Boolean, choose: () -> Unit) = DropdownMenuItem({ Text(stringResource(label)) }, { open = false; choose() }, Modifier.semantics { selected = on }, leadingIcon = { RadioButton(on, null) })
-        way(R.string.view_titles, titles) { vm.setTitles(folder, true) }
-        way(R.string.view_list, !titles && !grid) { vm.setView(ViewMode.LIST); vm.setTitles(folder, false) }
-        way(R.string.view_grid, !titles && grid) { vm.setView(ViewMode.GRID); vm.setTitles(folder, false) }
-    }
+    BarButton(if (grid) R.drawable.ic_list else R.drawable.ic_grid, if (grid) R.string.view_list else R.string.view_grid, tint = MaterialTheme.colorScheme.onSurfaceVariant) { vm.setView(if (grid) ViewMode.LIST else ViewMode.GRID) }
 }
 
 /** [shift] says whether the folder can move left and right in its row; null inside the folder itself. */

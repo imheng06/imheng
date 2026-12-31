@@ -55,8 +55,6 @@ data class AppSettings(
     val accent: Int = 0,
     /** Folders whose subfolders are shown in the folder list. */
     val openFolders: Set<String> = emptySet(),
-    /** Folders for which the user chose to see only titles (true) or not (false). */
-    val titleFolders: Map<String, Boolean> = emptyMap(),
     /** The note that takes new to-dos. */
     val todoNote: String = "",
     /** Words in new pictures are looked for on the phone, for search. */
@@ -80,7 +78,7 @@ class SettingsStore(private val store: DataStore<Preferences>, private val box: 
         val signature = stringPreferencesKey("signature")
         val group = booleanPreferencesKey("group_date"); val sortChecked = booleanPreferencesKey("sort_checked"); val shrink = booleanPreferencesKey("shrink_photos")
         val savePhotos = booleanPreferencesKey("save_photos"); val paper = intPreferencesKey("paper"); val speech = stringPreferencesKey("speech"); val openEditing = booleanPreferencesKey("open_editing")
-        val simple = booleanPreferencesKey("simple_list"); val phoneFont = booleanPreferencesKey("phone_font"); val black = booleanPreferencesKey("black"); val accent = intPreferencesKey("accent"); val openFolders = stringPreferencesKey("open_folders"); val titleFolders = stringPreferencesKey("title_folders"); val todoNote = stringPreferencesKey("todo_note")
+        val simple = booleanPreferencesKey("simple_list"); val phoneFont = booleanPreferencesKey("phone_font"); val black = booleanPreferencesKey("black"); val accent = intPreferencesKey("accent"); val openFolders = stringPreferencesKey("open_folders"); val todoNote = stringPreferencesKey("todo_note")
         val readPictures = booleanPreferencesKey("read_pictures"); val assistant = booleanPreferencesKey("assistant")
         val moneyCurrency = stringPreferencesKey("money_currency"); val moneyAccount = stringPreferencesKey("money_account"); val moneyRate = intPreferencesKey("money_rate"); val moneySpan = stringPreferencesKey("money_span")
         val cloudUrl = stringPreferencesKey("cloud_url"); val cloudToken = stringPreferencesKey("cloud_token"); val cloudWifi = booleanPreferencesKey("cloud_wifi"); val cloudLast = longPreferencesKey("cloud_last")
@@ -93,7 +91,7 @@ class SettingsStore(private val store: DataStore<Preferences>, private val box: 
             pick(p[K.theme], ThemeMode.SYSTEM), (p[K.font] ?: 1f).coerceIn(MIN_FONT, MAX_FONT), pick(p[K.sort], SortOrder.EDITED), pick(p[K.view], ViewMode.LIST),
             p[K.lock] ?: false, p[K.lockAfter] ?: 30_000, strings(p[K.recent]), p[K.lastBackup] ?: 0,
             p[K.group] ?: true, p[K.sortChecked] ?: false, p[K.shrink] ?: true, p[K.savePhotos] ?: false, p[K.paper] ?: 0, p[K.speech] ?: "en", p[K.openEditing] ?: false,
-            p[K.simple] ?: true, p[K.phoneFont] ?: true, p[K.black] ?: true, p[K.accent] ?: 0, strings(p[K.openFolders]).toSet(), strings(p[K.titleFolders]).associate { it.drop(1) to it.startsWith("+") }, p[K.todoNote].orEmpty(), p[K.readPictures] ?: true, p[K.assistant] ?: false,
+            p[K.simple] ?: true, p[K.phoneFont] ?: true, p[K.black] ?: true, p[K.accent] ?: 0, strings(p[K.openFolders]).toSet(), p[K.todoNote].orEmpty(), p[K.readPictures] ?: true, p[K.assistant] ?: false,
         )
     }.distinctUntilChanged()
 
@@ -134,7 +132,6 @@ class SettingsStore(private val store: DataStore<Preferences>, private val box: 
     suspend fun setAssistant(v: Boolean) { store.edit { it[K.assistant] = v } }
     suspend fun setTodoNote(id: String) { store.edit { it[K.todoNote] = id } }
     suspend fun openFolder(id: String, open: Boolean) { store.edit { val l = strings(it[K.openFolders]); it[K.openFolders] = Json.encodeToString(ListSerializer(String.serializer()), if (open) (l - id) + id else l - id) } }
-    suspend fun setTitles(folder: String, on: Boolean) { store.edit { val l = strings(it[K.titleFolders]).filter { x -> x.drop(1) != folder }; it[K.titleFolders] = Json.encodeToString(ListSerializer(String.serializer()), l + ((if (on) "+" else "-") + folder)) } }
     suspend fun setAppLock(v: Boolean) { store.edit { it[K.lock] = v } }
     suspend fun setLockAfter(ms: Long) { store.edit { it[K.lockAfter] = ms } }
     suspend fun setLastBackup(at: Long) { store.edit { it[K.lastBackup] = at } }

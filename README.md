@@ -15,7 +15,7 @@ notes you allow (inside the app, or through ChatGPT and Claude).
 
 ## Install
 
-1. Copy `MyNotes-1.0.1.apk` to the phone and tap it in the file manager.
+1. Copy `MyNotes-1.0.0.apk` to the phone and tap it in the file manager.
 2. Android asks whether this app may install unknown apps: allow it for that file manager, then tap Install.
    You can turn the permission off again afterwards.
 3. Open MyNotes. Once you have notes, make a first backup under Settings > Backup and restore.

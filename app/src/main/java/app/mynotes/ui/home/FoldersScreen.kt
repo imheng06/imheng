@@ -1,7 +1,6 @@
 package app.mynotes.ui.home
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,9 +9,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,35 +19,31 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mynotes.R
+import app.mynotes.ui.theme.LocalFill
 import app.mynotes.data.db.FolderEntity
 import app.mynotes.ui.common.AppIcon
 import app.mynotes.ui.common.BarButton
 import app.mynotes.ui.common.Body
 import app.mynotes.ui.common.FolderIcon
 import app.mynotes.ui.common.ScrollPage
-import app.mynotes.ui.theme.LocalFill
 
 /** All places where notes can be, with the folders as a tree that opens and closes. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -108,34 +101,10 @@ fun FoldersScreen(vm: NotesViewModel, open: (String) -> Unit, go: (String) -> Un
 }
 
 // Kept in the same list as the open folders; the names cannot be those of a folder.
-private const val FOLDERS = "-folders"; private const val TAGS = "-tags"; private const val INSIDE = "-inside"
-
-/** The folders inside a folder, one below the other. The list closes, so that many folders never hide the notes. */
-@Composable
-internal fun SubfolderList(folders: List<FolderEntity>, counts: Map<String, Int>, shut: Set<String>, carry: Carry, menuFor: String?, menu: (String?) -> Unit, vm: NotesViewModel, open: (String) -> Unit, create: () -> Unit, creating: Boolean, pick: (String?) -> Unit, act: (FolderEntity, String) -> Unit) = Column {
-    Section(R.string.folders, INSIDE !in shut, { vm.openFolder(INSIDE, INSIDE !in shut) }, 2.dp) {
-        Box {
-            BarButton(R.drawable.ic_add, R.string.new_folder, onClick = create)
-            DropdownMenu(creating, { pick(null) }) { MenuRow(R.drawable.ic_folder, R.string.new_folder) { pick("new") }; MenuRow(R.drawable.ic_smart, R.string.new_smart_folder) { pick("smart") } }
-        }
-    }
-    if (INSIDE !in shut) Panel {
-        folders.forEachIndexed { i, f ->
-            key(f.id) {
-                DisposableEffect(f.id) { onDispose { carry.folders.remove(f.id) } }
-                if (i > 0) Line()
-                // Notes that are carried here with the finger light the row up.
-                Box(Modifier.onGloballyPositioned { if (f.rule == null) carry.folders[f.id] = it.boundsInRoot() }.background(if (carry.over == f.id && carry.active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)) {
-                    FolderRow(f, 0, counts[f.id] ?: 0, null, {}, { menu(f.id) }, false) { open(f.id) }
-                    FolderMenu(menuFor == f.id, f, (i > 0 && folders[i - 1].pinned == f.pinned) to (i < folders.lastIndex && folders[i + 1].pinned == f.pinned), { menu(null) }, vm, true) { act(f, it) }
-                }
-            }
-        }
-    }
-}
+private const val FOLDERS = "-folders"; private const val TAGS = "-tags"
 
 @Composable
-private fun Section(name: Int, open: Boolean, toggle: () -> Unit, above: Dp = 22.dp, extra: @Composable () -> Unit) = Row(Modifier.fillMaxWidth().padding(top = above, bottom = 6.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Section(name: Int, open: Boolean, toggle: () -> Unit, extra: @Composable () -> Unit) = Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 6.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
     Text(stringResource(name), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
     extra(); IconButton(toggle) { AppIcon(if (open) R.drawable.ic_chevron_down else R.drawable.ic_chevron, stringResource(if (open) R.string.collapse else R.string.expand), Modifier.size(20.dp), MaterialTheme.colorScheme.primary) }
 }

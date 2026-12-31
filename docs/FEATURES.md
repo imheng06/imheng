@@ -1,15 +1,4 @@
-# Features and test report, version 1.0.1
-
-**New in 1.0.1**
-
-- A folder that holds folders opens as a list of titles only: a small icon and one line for each folder and note, in order
-  of their names and numbers. The button at the top changes between titles, list and grid; titles are remembered for each folder.
-- Notes without an icon of their own get one from the words of their title in that list. The note itself is not changed.
-- In the list view, subfolders stand one below the other with their number of notes, and can be folded away.
-- Repaired: "Move up" could put folders in an unexpected order the first time. In the grid, letting go after holding a note
-  could unselect it again.
-- Clearer texts for the cloud set-up, for numbers of notes, and for which plans of ChatGPT and Claude can connect.
-- The database has not changed.
+# Features and test report, version 1.0.0
 
 Tested on 31 December 2026 in the cloud. Nobody has run this version on a Vivo V50 Lite yet: whatever only a real
 phone can show is listed in part 5 and has to be checked there.
@@ -26,9 +15,9 @@ phone can show is listed in part 5 and has to be checked there.
 
 | | Run | Passed | Failed | Skipped |
 |---|---|---|---|---|
-| App tests (`./gradlew testDebugUnitTest`, with a real local server for the 18 tests of sync and the assistant) | 158 | 158 | 0 | 0 |
+| App tests (`./gradlew testDebugUnitTest`, with a real local server for the 15 sync tests) | 155 | 155 | 0 | 0 |
 | Server tests (`cd cloud && npm test`) | 38 | 38 | 0 | 0 |
-| **Together** | **196** | **196** | 0 | 0 |
+| **Together** | **193** | **193** | 0 | 0 |
 
 Known critical errors in this version: none. The tests found real errors on the way; the important ones are in part 4.
 

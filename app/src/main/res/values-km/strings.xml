@@ -15,8 +15,6 @@
     <string name="sort_edited">កែចុងក្រោយ</string>
     <string name="sort_created">កាលបរិច្ឆេទបង្កើត</string>
     <string name="sort_title">ចំណងជើង</string>
-    <string name="view_change">ប្តូររបៀបបង្ហាញ</string>
-    <string name="view_titles">តែចំណងជើង</string>
     <string name="view_list">បង្ហាញជាបញ្ជី</string>
     <string name="view_grid">បង្ហាញជាក្រឡា</string>
     <string name="empty_home_title">សរសេរកំណត់ត្រាដំបូងរបស់អ្នក</string>
@@ -164,7 +162,7 @@
     <string name="backup_choose">ជ្រើសកន្លែងរក្សាទុក</string>
     <string name="backup_running">កំពុងបម្រុងទុក…</string>
     <string name="backup_checking">កំពុងពិនិត្យឯកសារ…</string>
-    <string name="backup_done">បម្រុងទុកបានជោគជ័យ និងបានពិនិត្យ៖ %1$s ថត %2$d %3$s</string>
+    <string name="backup_done">បម្រុងទុកបានជោគជ័យ និងបានពិនិត្យ៖ កំណត់ត្រា %1$d ថត %2$d ឯកសារ %3$d</string>
     <string name="backup_missing">រកមិនឃើញឯកសារភ្ជាប់ %1$d ក្នុងទូរសព្ទនេះ ហើយវាមិនមានក្នុងការបម្រុងទុកទេ។</string>
     <string name="backup_failed">ការបម្រុងទុកបរាជ័យ៖ %1$s</string>
     <string name="restore_title">ស្តារការបម្រុងទុក</string>
@@ -184,7 +182,7 @@
     <string name="restore_unlock_first">សូមដោះសោកំណត់ត្រាឯកជនរបស់អ្នកជាមុនសិន</string>
     <string name="restore_start">ស្តារឥឡូវនេះ</string>
     <string name="restore_running">កំពុងស្តារ…</string>
-    <string name="restore_done">បានស្តារ%1$s។ មិនផ្លាស់ប្តូរ ឬរក្សាដដែល៖ %2$d។</string>
+    <string name="restore_done">បានស្តារកំណត់ត្រា %1$d។ មិនផ្លាស់ប្តូរ ឬរក្សាដដែល៖ %2$d។</string>
     <string name="restore_vault">កំណត់ត្រាឯកជនក៏ត្រូវបានស្តារដែរ។ សូមដោះសោវាដោយពាក្យសម្ងាត់ឯកជនដែលអ្នកប្រើពេលបម្រុងទុក។</string>
     <string name="restore_private_skipped">បានរំលងកំណត់ត្រាឯកជន %1$d។</string>
     <string name="err_not_backup">នេះមិនមែនជាឯកសារបម្រុងទុករបស់ MyNotes ទេ</string>
@@ -614,9 +612,8 @@
     <string name="cloud_intro">រក្សាច្បាប់ចម្លងកំណត់ត្រារបស់អ្នកនៅលើម៉ាស៊ីនបម្រើក្លោដផ្ទាល់ខ្លួន ដោយស្វ័យប្រវត្តិ។ អ្នកត្រូវការវាសម្រាប់ទូរសព្ទទីពីរ និងសម្រាប់ ChatGPT និង Claude។ កម្មវិធីដំណើរការពេញលេញដោយមិនចាំបាច់មានវា។</string>
     <string name="cloud_private">កំណត់ត្រាឯកជនត្រូវបានផ្ញើតែក្នុងទម្រង់អ៊ិនគ្រីប ម៉ាស៊ីនបម្រើមិនអាចអានបានទេ។ កំណត់ត្រាផ្សេងទៀតម៉ាស៊ីនបម្រើអាចអានបាន ដូច្នេះសូមការពារវាដោយពាក្យសម្ងាត់ល្អ។</string>
     <string name="cloud_address">អាសយដ្ឋានម៉ាស៊ីនបម្រើ</string>
-    <string name="cloud_address_hint">អាសយដ្ឋានដែលអ្នកបានទទួល</string>
     <string name="cloud_next">បន្ត</string>
-    <string name="cloud_new_body">ម៉ាស៊ីនបម្រើនេះថ្មី។ បញ្ចូលកូដដំឡើងដែលអ្នកបានទទួលសម្រាប់វា ហើយជ្រើសពាក្យសម្ងាត់ផ្ទាល់ខ្លួនមួយ។</string>
+    <string name="cloud_new_body">ម៉ាស៊ីនបម្រើនេះថ្មី។ បញ្ចូលកូដដំឡើងដែលអ្នកបានជ្រើសពេលដំឡើងវា ហើយជ្រើសពាក្យសម្ងាត់មួយ។</string>
     <string name="cloud_setup">កូដដំឡើង</string>
     <string name="cloud_password">ពាក្យសម្ងាត់ក្លោដ</string>
     <string name="cloud_password_short">យ៉ាងតិច %1$d តួអក្សរ</string>
@@ -629,7 +626,7 @@
     <string name="cloud_now">ធ្វើសមកាលកម្មឥឡូវ</string>
     <string name="cloud_wifi">ឯកសារធំតែតាម Wi-Fi</string>
     <string name="cloud_wifi_body">កំណត់ត្រា និងឯកសារតូចប្រើបណ្ដាញណាក៏បាន</string>
-    <string name="cloud_stored">ក្នុងក្លោដ៖ %1$s %2$s (ប្រើ %3$s ក្នុងចំណោម %4$s សម្រាប់ឯកសារភ្ជាប់)</string>
+    <string name="cloud_stored">ក្នុងក្លោដ៖ កំណត់ត្រា %1$d ឯកសារ %2$d (ប្រើ %3$s ក្នុងចំណោម %4$s សម្រាប់ឯកសារ)</string>
     <string name="cloud_devices">ទូរសព្ទ</string>
     <string name="cloud_this_phone">ទូរសព្ទនេះ</string>
     <string name="cloud_seen">ប្រើចុងក្រោយ %1$s</string>
@@ -650,7 +647,7 @@
     <string name="ai_on_body">មានតែការភ្ជាប់ខាងក្រោមប៉ុណ្ណោះដែលអាចប្រើបាន</string>
     <string name="ai_off_body">គ្មាននរណាអាចមើល ឬកែអ្វីបានទេ</string>
     <string name="ai_connect">ភ្ជាប់</string>
-    <string name="ai_steps">1. ក្នុង ChatGPT ឬ Claude នៅលើកុំព្យូទ័រ បន្ថែម custom connector (MCP server) ដោយប្រើអាសយដ្ឋានខាងក្រោម។\n2. ជ្រើស OAuth បើវាសួររបៀបចូល។\n3. ទំព័រនៃម៉ាស៊ីនបម្រើរបស់អ្នកនឹងបើក។ វាយកូដដែលបង្ហាញនៅទីនេះ។\n\nClaude៖ គ្រប់គម្រោង។ ChatGPT៖ OpenAI ជាអ្នកកំណត់ថាគម្រោងណាអាចបន្ថែម custom server បាន។ Free និង Go ជាធម្មតាមិនអាចទេ។</string>
+    <string name="ai_steps">1. ក្នុង ChatGPT ឬ Claude នៅលើកុំព្យូទ័រ បន្ថែម custom connector (MCP server) ដោយប្រើអាសយដ្ឋានខាងក្រោម។\n2. ជ្រើស OAuth បើវាសួររបៀបចូល។\n3. ទំព័រនៃម៉ាស៊ីនបម្រើរបស់អ្នកនឹងបើក។ វាយកូដដែលបង្ហាញនៅទីនេះ។</string>
     <string name="ai_code">បង្ហាញកូដ</string>
     <string name="ai_code_left">ប្រើបានម្ដង ក្នុងរយៈពេល %1$d:%2$02d</string>
     <string name="ai_connections">ការភ្ជាប់</string>
