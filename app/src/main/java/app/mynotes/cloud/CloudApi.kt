@@ -34,7 +34,7 @@ class CloudException(val code: String) : IOException("Cloud: $code")
 @Serializable data class Changes(val items: List<CloudItem>, val more: Boolean, val seq: Long, /** Large changes by the AI that wait for the user. */ val held: Int = 0)
 @Serializable data class PushResult(val key: String? = null, val status: String, val ver: Long = 0, val data: String? = null)
 @Serializable data class CloudDevice(val id: String, val name: String, val created: Long, val seen: Long, val current: Boolean)
-@Serializable data class CloudInfo(val seq: Long, val bytes: Long, val notes: Int, val files: Long, val devices: List<CloudDevice>)
+@Serializable data class CloudInfo(val seq: Long, val bytes: Long, val notes: Int, val files: Long, val devices: List<CloudDevice>, val fileBytes: Long = 0, val fileSpace: Long = 0)
 @Serializable data class AiConnection(val id: String, val client: String, val created: Long, val seen: Long, val write: Boolean, val folders: List<String>? = null)
 @Serializable data class AiAction(val id: Long, val at: Long, val client: String, val tool: String, val summary: String, val ok: Boolean, val undoable: Boolean, val undone: Boolean, /** The one note it was about. */ val note: String? = null)
 /** A change to many notes at once. Nothing happens until the user allows it. */

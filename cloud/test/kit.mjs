@@ -9,9 +9,9 @@ export const SETUP = "test-setup-code-1234", REDIRECT = "http://localhost:3999/c
 export const sha = (b) => createHash("sha256").update(b).digest("hex");
 export const authOf = (password) => pbkdf2Sync(password, "test", 1000, 32, "sha256").toString("hex");
 
-export async function server(port, dir = `/tmp/mynotes-cloud-test-${process.pid}-${port}`) {
+export async function server(port, vars = [], dir = `/tmp/mynotes-cloud-test-${process.pid}-${port}`) {
   const base = `http://127.0.0.1:${port}`, inspector = port + 1000;
-  const dev = spawn("npx", ["wrangler", "dev", "--config", new URL("wrangler.jsonc", import.meta.url).pathname, "--port", port, "--inspector-port", inspector, "--var", `SETUP_CODE:${SETUP}`, "--persist-to", dir], { stdio: "ignore", detached: true });
+  const dev = spawn("npx", ["wrangler", "dev", "--config", new URL("wrangler.jsonc", import.meta.url).pathname, "--port", port, "--inspector-port", inspector, "--var", `SETUP_CODE:${SETUP}`, ...vars.flatMap((v) => ["--var", v]), "--persist-to", dir], { stdio: "ignore", detached: true });
   for (let i = 0; i < 160; i++) { try { if ((await fetch(base)).ok) return { base, dir, stop: () => process.kill(-dev.pid) }; } catch {} await new Promise((r) => setTimeout(r, 250)); }
   throw new Error("Server did not start");
 }

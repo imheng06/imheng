@@ -169,7 +169,8 @@ private fun Account(a: CloudAccount) {
         if (s.toSend > 0) add(pluralStringResource(R.plurals.cloud_dirty, s.toSend, s.toSend))
         if (r.waiting > 0) add(pluralStringResource(R.plurals.cloud_wifi_waiting, r.waiting, r.waiting))
         if (r.copies > 0) add(pluralStringResource(R.plurals.cloud_copies, r.copies, r.copies))
-        if (r.failed > 0) add(pluralStringResource(R.plurals.cloud_not_sent, r.failed, r.failed))
+        if (r.filesFull) add(stringResource(R.string.cloud_files_full))
+        else if (r.failed > 0) add(pluralStringResource(R.plurals.cloud_not_sent, r.failed, r.failed))
         if (r.otherVault) add(stringResource(R.string.cloud_other_vault))
     }
     if (notes.isNotEmpty()) Body(notes.joinToString("\n"))
@@ -177,7 +178,7 @@ private fun Account(a: CloudAccount) {
     Group { SwitchRow(stringResource(R.string.cloud_wifi), a.wifiOnly, body = stringResource(R.string.cloud_wifi_body)) { v -> scope.launch { c.settings.setCloudWifi(v); c.cloud.syncSoon() } } }
 
     info?.let { i ->
-        Body(stringResource(R.string.cloud_stored, i.notes, i.files, android.text.format.Formatter.formatShortFileSize(context, i.bytes)))
+        Body(stringResource(R.string.cloud_stored, i.notes, i.files, android.text.format.Formatter.formatShortFileSize(context, i.fileBytes), android.text.format.Formatter.formatShortFileSize(context, i.fileSpace)))
         SectionTitle(stringResource(R.string.cloud_devices))
         Group { i.devices.forEach { d -> SettingRow(d.name, R.drawable.ic_phone, if (d.current) stringResource(R.string.cloud_this_phone) else stringResource(R.string.cloud_seen, longDate(d.seen))) { if (!d.current) device = d } } }
     }

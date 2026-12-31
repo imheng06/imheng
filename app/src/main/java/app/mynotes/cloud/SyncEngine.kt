@@ -39,7 +39,7 @@ data class CloudFile(
 )
 
 /** [waiting] files wait for Wi-Fi ([held] of them to be sent), [failed] items could not be sent, [copies] notes were kept twice because both sides changed them. */
-data class SyncReport(val received: Int = 0, val sent: Int = 0, val copies: Int = 0, val waiting: Int = 0, val failed: Int = 0, val otherVault: Boolean = false, val held: Int = 0, /** Large changes by the AI that wait for a yes. */ val asks: Int = 0)
+data class SyncReport(val received: Int = 0, val sent: Int = 0, val copies: Int = 0, val waiting: Int = 0, val failed: Int = 0, val otherVault: Boolean = false, val held: Int = 0, /** Large changes by the AI that wait for a yes. */ val asks: Int = 0, /** The cloud has no room for more files; notes still go up. */ val filesFull: Boolean = false)
 
 /**
  * Keeps this phone and the cloud the same. The phone's database is always the one the app works with; this
@@ -69,11 +69,11 @@ class SyncEngine(private val db: AppDatabase, private val files: AttachmentStore
 
     private inner class Run(val api: CloudApi, val withFiles: Boolean, val progress: (Int, Int) -> Unit) {
         var received = 0; var sent = 0; var copies = 0; var locked = false
-        val failed = HashSet<String>(); var otherVault = false; var asks = 0
+        val failed = HashSet<String>(); var otherVault = false; var asks = 0; var filesFull = false
 
         suspend fun report(): SyncReport {
             val held = if (withFiles) 0 else dao.dirty().count { it.key.startsWith("a:") && it.key !in failed }
-            return SyncReport(received, sent, copies, dao.pending().count { it.key !in failed } + held, failed.size, otherVault, held, asks)
+            return SyncReport(received, sent, copies, dao.pending().count { it.key !in failed } + held, failed.size, otherVault, held, asks, filesFull)
         }
 
         // --- From the cloud ------------------------------------------------------------------------------
@@ -284,7 +284,7 @@ class SyncEngine(private val db: AppDatabase, private val files: AttachmentStore
                         if (!withFiles && f.size > SMALL) continue
                         val a = db.attachments().get(f.id) ?: continue
                         progress(done, dirty.size)
-                        if (!upload(files.file(a.fileName), f.blob)) { failed.add(d.key); continue }
+                        if (filesFull || !upload(files.file(a.fileName), f.blob)) { failed.add(d.key); continue }
                         (missing as MutableSet).remove(f.blob)
                     }
                     if (size + (data?.length ?: 0) > 1_000_000 || batch.size >= 100) flush()
@@ -297,7 +297,7 @@ class SyncEngine(private val db: AppDatabase, private val files: AttachmentStore
 
         private suspend fun upload(f: File, blob: String): Boolean {
             val size = f.length(); val parts = maxOf(1, ((size + PART - 1) / PART).toInt()); val buf = ByteArray(PART)
-            f.inputStream().use { s -> for (i in 0 until parts) { coroutineContext.ensureActive(); val n = s.readNBytes(buf, 0, PART); try { api.upload(blob, i, parts, size, buf, n) } catch (e: CloudException) { if (e.code == "damaged") return false else throw e } } }
+            f.inputStream().use { s -> for (i in 0 until parts) { coroutineContext.ensureActive(); val n = s.readNBytes(buf, 0, PART); try { api.upload(blob, i, parts, size, buf, n) } catch (e: CloudException) { if (e.code == "files_full") filesFull = true; if (filesFull || e.code == "damaged") return false else throw e } } }
             return true
         }
     }

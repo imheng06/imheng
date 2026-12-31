@@ -118,7 +118,7 @@ export class Workspace extends DurableObject {
     }
 
     if (is("GET", "account")) return json({
-      seq: this.seq(), bytes: this.db.databaseSize, notes: this.one("SELECT COUNT(*) AS c FROM items WHERE key >= 'n:' AND key < 'n;' AND data IS NOT NULL").c,
+      seq: this.seq(), bytes: this.db.databaseSize, fileBytes: this.fileBytes(), fileSpace: this.fileSpace(), notes: this.one("SELECT COUNT(*) AS c FROM items WHERE key >= 'n:' AND key < 'n;' AND data IS NOT NULL").c,
       files: this.one("SELECT COUNT(*) AS c FROM items WHERE key >= 'a:' AND key < 'a;' AND data IS NOT NULL").c,
       devices: this.all("SELECT id, name, created, seen FROM devices ORDER BY seen DESC").map((d) => ({ ...d, current: d.id === me.id })),
     });
@@ -236,9 +236,14 @@ export class Workspace extends DurableObject {
     return { results, seq: this.seq() };
   }
 
+  fileBytes() { return this.one("SELECT SUM(size) AS s FROM files").s ?? 0; }
+  /** A database on the free plan holds 1 GB. Files leave room in it, so that notes always fit. STORAGE_MB tells of a larger plan. */
+  fileSpace() { return Math.max(0, +(this.env.STORAGE_MB ?? 1000) - 200) * 1e6; }
+
   async upload(hash, n, parts, size, data) {
     if (!(parts > 0 && parts <= 100_000 && n < parts && size >= 0) || data.byteLength > MAX_PART) throw new Refused("Invalid request");
     if (this.one("SELECT 1 FROM files WHERE hash = ?", hash)) return { done: true };
+    if (!this.meta("up:" + hash) && this.fileBytes() + size > this.fileSpace()) throw new Refused("The space for files is used up", 507, "files_full");
     this.db.exec("INSERT INTO parts VALUES(?, ?, ?) ON CONFLICT(hash, n) DO UPDATE SET data = excluded.data", hash, n, data);
     if (!this.meta("up:" + hash)) { this.setMeta("up:" + hash, Date.now()); this.tidy(); }
     const have = this.one("SELECT COUNT(*) AS c, SUM(LENGTH(data)) AS s FROM parts WHERE hash = ?", hash);

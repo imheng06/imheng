@@ -10,7 +10,7 @@ const note = (id, title, md, more = {}) => ({ id, title, doc: writeDoc(parse(md)
 const link = async (access) => { const c = (await a.call("POST", "ai/code")).code, x = await connect(s.base, c, access); x.grant = (await a.call("GET", "ai")).grants.at(-1).id; return x; };
 
 before(async () => {
-  s = await server(8927); a = await new Phone(s.base).account("p"); await a.call("POST", "ai", { on: true });
+  s = await server(8927, ["STORAGE_MB:202"]); a = await new Phone(s.base).account("p"); await a.call("POST", "ai", { on: true });
   await a.put("f:work", { id: "work", name: "Work", createdAt: at, updatedAt: at }); await a.put("n:w", note("w", "At work", "- [ ] Print the menu", { folderId: "work" }));
   await a.put("n:priv", { id: "priv", private: true, head: "AAAA", cipher: "BBBB", createdAt: at, updatedAt: at });
 });
@@ -70,6 +70,13 @@ test("tasks of all notes, and long transcripts to the end", async () => {
   let got = "", at = 0; do { const r = await x.ask("read_attachment", { note: "meet", attachment: "meeting.M4A", offset: at }); got += r.text; at = r.nextOffset; } while (at);
   assert.equal(got, words); assert.match((await x.ask("read_attachment", { note: "meet", attachment: "x" })).refused, /"Meeting.m4a"/);
   assert.match((await x.ask("read_attachment", { note: "priv", attachment: "x" })).refused, /no note/);
+});
+
+test("files never take the room that notes need", async () => {
+  const big = (n) => new Uint8Array(900_000).fill(n); await a.upload(big(1)); await a.upload(big(2));
+  await assert.rejects(a.upload(big(3)), { code: "files_full" }); await a.upload(big(1)); // known already
+  assert.equal((await a.put("n:still", note("still", "Notes still arrive", "x"))).status, "ok");
+  const i = await a.call("GET", "account"); assert.equal(i.fileSpace, 2_000_000); assert.ok(i.fileBytes >= 1_800_000 && i.fileBytes < 1_810_000);
 });
 
 test("every note knows which AI opened or changed it", async () => {

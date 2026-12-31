@@ -638,7 +638,7 @@
     <string name="cloud_now">Synchronise now</string>
     <string name="cloud_wifi">Large files on Wi-Fi only</string>
     <string name="cloud_wifi_body">Notes and small files use any connection</string>
-    <string name="cloud_stored">In the cloud: %1$d notes, %2$d files, %3$s</string>
+    <string name="cloud_stored">In the cloud: %1$d notes, %2$d files (%3$s of %4$s for files)</string>
     <string name="cloud_devices">Phones</string>
     <string name="cloud_this_phone">This phone</string>
     <string name="cloud_seen">Last used %1$s</string>
@@ -760,4 +760,5 @@
     <string name="ai_note_none">They have not opened or changed this note.</string>
     <string name="tool_read_file">Read an attachment</string>
     <string name="tool_tasks">Looked at the open tasks</string>
+    <string name="cloud_files_full">The cloud has no more room for files. Notes are still sent; new pictures, recordings and other files stay on this phone.</string>
 </resources>

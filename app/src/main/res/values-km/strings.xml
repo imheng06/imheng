@@ -626,7 +626,7 @@
     <string name="cloud_now">ធ្វើសមកាលកម្មឥឡូវ</string>
     <string name="cloud_wifi">ឯកសារធំតែតាម Wi-Fi</string>
     <string name="cloud_wifi_body">កំណត់ត្រា និងឯកសារតូចប្រើបណ្ដាញណាក៏បាន</string>
-    <string name="cloud_stored">ក្នុងក្លោដ៖ កំណត់ត្រា %1$d ឯកសារ %2$d ទំហំ %3$s</string>
+    <string name="cloud_stored">ក្នុងក្លោដ៖ កំណត់ត្រា %1$d ឯកសារ %2$d (ប្រើ %3$s ក្នុងចំណោម %4$s សម្រាប់ឯកសារ)</string>
     <string name="cloud_devices">ទូរសព្ទ</string>
     <string name="cloud_this_phone">ទូរសព្ទនេះ</string>
     <string name="cloud_seen">ប្រើចុងក្រោយ %1$s</string>
@@ -748,4 +748,5 @@
     <string name="ai_note_none">ពួកវាមិនទាន់បានបើក ឬផ្លាស់ប្ដូរកំណត់ត្រានេះទេ។</string>
     <string name="tool_read_file">បានអានឯកសារភ្ជាប់</string>
     <string name="tool_tasks">បានមើលកិច្ចការដែលត្រូវធ្វើ</string>
+    <string name="cloud_files_full">ក្លោដអស់កន្លែងសម្រាប់ឯកសារហើយ។ កំណត់ត្រានៅតែផ្ញើបាន ប៉ុន្តែរូបភាព សំឡេង និងឯកសារថ្មីៗ នៅតែក្នុងទូរសព្ទនេះប៉ុណ្ណោះ។</string>
 </resources>

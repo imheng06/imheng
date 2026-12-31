@@ -1,5 +1,6 @@
 package app.mynotes
 
+import okhttp3.ResponseBody.Companion.toResponseBody
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -57,9 +58,10 @@ class SyncTest {
         val db = AppDatabase.open(app, null); val vault = Vault(db.misc()); val files = AttachmentStore(ctx, vault)
         val notes = NoteRepository(db, files, vault); val folders = FolderRepository(db); val engine = SyncEngine(db, files, vault)
         /** Counts down with every request; at 0 the connection breaks, before or after the server got the request. */
-        var breakAt = -1; var answerLost = false; var requests = 0
+        var breakAt = -1; var answerLost = false; var requests = 0; var filesFull = false
         val http = CloudApi.client().newBuilder().addInterceptor { c ->
             requests++
+            if (filesFull && c.request().method == "PUT") return@addInterceptor okhttp3.Response.Builder().request(c.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(507).message("").body("""{"error":"files_full"}""".toResponseBody()).build()
             if (breakAt == 0 && !answerLost) throw IOException("no network")
             val r = c.proceed(c.request())
             if (breakAt == 0) { r.close(); throw IOException("answer lost") }
@@ -199,6 +201,12 @@ class SyncTest {
         val a = Phone("A").join(); val b = Phone("B").join(); val id = a.add("N", text("t"), null); val data = Random(5).nextBytes(400_000); a.attach(id, data); a.attach(id, ByteArray(10))
         val r = a.sync(false); assertEquals(1, r.waiting); assertEquals(0, r.failed); assertEquals(1, b.sync().let { b.bytes(id).size })
         a.sync(true); assertEquals(1, b.sync(false).waiting); assertEquals("t", b.body(id)); b.sync(true); assertTrue(b.bytes(id).any { it.contentEquals(data) }); a.clean(); b.clean()
+    }
+
+    @Test fun notesStillGoUpWhenThereIsNoRoomForFiles() = test {
+        val a = Phone("A").join(); val b = Phone("B").join(); val id = a.add("With a file", text("words")); a.attach(id, ByteArray(5000) { 7 }); a.add("Another", text("more"))
+        a.filesFull = true; assertTrue(a.sync().filesFull); b.sync(); assertEquals(listOf("Another", "With a file"), b.titles()); assertEquals(0, b.bytes(b.db.notes().allIds().first { b.body(it)!!.startsWith("words") }).size)
+        a.filesFull = false; assertEquals(false, a.sync().filesFull); a.clean(); b.sync(); assertEquals(5000, b.bytes(id).single().size)
     }
 
     @Test fun aFolderDeletedElsewhereFreesItsNotes() = test {
