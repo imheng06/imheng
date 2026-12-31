@@ -8,6 +8,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SafetyTest {
+    @Test
+    fun onlyTheUserChangesScreenCoachItself() {
+        assertTrue("Only the user" in Safety.whyNotTouch("com.imheng.screencoach", "Screen Coach", false).orEmpty())
+    }
+
     @Test fun `bank payment and password apps are private`() {
         for (app in listOf("ABA Mobile", "ACLEDA mobile", "Wing Bank", "TrueMoney", "PayPal", "Google Pay", "Bitwarden", "Authenticator")) {
             assertTrue(app, Safety.isPrivate("com.example", app))
