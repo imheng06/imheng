@@ -122,7 +122,8 @@ class PhoneTools(private val phone: Phone) {
 
     private suspend fun control(tool: String, args: JSONObject): Answer {
         val front = Hands.current?.appInFront
-        val aboutTelegram = tool == "search_telegram" || tool == "press" || tool == "open_app" && isTelegram(args.getString("name"))
+        val aboutTelegram = tool == "search_telegram" || tool == "press" ||
+            tool == "open_app" && isOneOf(Telegram.packages + ClaudeApp.packageName, args.getString("name"))
         if (phone.onlyTelegram && !aboutTelegram && !Telegram.isIt(front)) {
             return Answer(error = "Without a call only Telegram can be used, and it is not in front. For other apps the user has to tap Start in Screen Coach.")
         }
@@ -221,7 +222,7 @@ class PhoneTools(private val phone: Phone) {
         return Answer(if (front == null) "Done." else "Done. App in front now: ${label(front)}.")
     }
 
-    private fun isTelegram(name: String) = Telegram.packages.any { label(it).equals(name, ignoreCase = true) }
+    private fun isOneOf(apps: Set<String>, name: String) = apps.any { label(it).equals(name, ignoreCase = true) }
 
     private suspend fun openApp(name: String): Answer {
         val apps = packages.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)

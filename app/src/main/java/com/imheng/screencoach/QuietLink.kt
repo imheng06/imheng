@@ -31,6 +31,7 @@ class QuietLink(private val hands: Hands) : PhoneTools.Phone {
     private val settings = Settings(hands)
     private val tools = PhoneTools(this)
     private var link: Link? = null
+    private var address = ""
     private var work: Job? = null
     private var frame: ControlFrame? = null
 
@@ -59,7 +60,10 @@ class QuietLink(private val hands: Hands) : PhoneTools.Phone {
         val wanted = relay != null && telegramAllowed && !EyeService.state.value.running &&
             hands.getSystemService(PowerManager::class.java).isInteractive
         if (!wanted) return disconnect()
-        if (link != null) return
+        val now = requireNotNull(relay).forPhone(settings.key)
+        if (link != null && address == now) return
+        disconnect()
+        address = now
         TelegramNews.wake(hands)
         val job = SupervisorJob(scope.coroutineContext[Job]).also { work = it }
         link = Link(CoroutineScope(scope.coroutineContext + job), { _linked.value = it }) { tool, args ->
@@ -69,7 +73,7 @@ class QuietLink(private val hands: Hands) : PhoneTools.Phone {
             } else {
                 tools.answer(tool, args)
             }
-        }.apply { open(requireNotNull(relay).forPhone(settings.key)) }
+        }.apply { open(address) }
     }
 
     private fun disconnect() {

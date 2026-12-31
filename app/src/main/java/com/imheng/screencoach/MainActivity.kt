@@ -139,6 +139,7 @@ class MainActivity : AppCompatActivity() {
                 settings.relay = Relay(address)
                 settings.linkCopied = false
                 settings.claudeWasHere = false
+                Hands.current?.settingsChanged()
                 showState(EyeService.state.value)
                 toast(R.string.relay_connected)
             }
