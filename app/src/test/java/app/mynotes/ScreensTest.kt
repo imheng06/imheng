@@ -280,9 +280,12 @@ class ScreensTest {
         ui.onNodeWithText("3. Shared documents").performTouchInput { longClick() }; see(str(R.string.new_subfolder)); tap(str(R.string.pin)); ui.waitUntil(10_000) { runBlocking { c.folders.get(inner)!!.pinned } }; ui.waitUntil(10_000) { at("3. Shared documents").top < at("1. Rules for everybody").top }
         // A folder without folders keeps its list; the choice is remembered for each folder.
         tap("3. Shared documents"); see("Text below."); icon(R.string.view_change); tap(str(R.string.view_titles)); ui.waitUntil(10_000) { ui.onAllNodesWithText("Text below.").fetchSemanticsNodes().isEmpty() }; see("In documents")
-        icon(R.string.back); icon(R.string.view_change); tap(str(R.string.view_list)); see("What stands inside"); assertEquals(2, runBlocking { c.settings.now() }.titleFolders.size)
+        runBlocking { val t = c.folders.get(inner)!!.parentId; repeat(12) { c.notes.create("Page $it", Markdown.parse("What stands inside is not shown."), t) } }
+        icon(R.string.back); see("Page 1"); icon(R.string.view_change); tap(str(R.string.view_list)); see("What stands inside")
+        // The other view starts at its top, where the folders are.
+        see(str(R.string.folders)); see("3. Shared documents"); assertEquals(2, runBlocking { c.settings.now() }.titleFolders.size)
         icon(R.string.view_change); tap(str(R.string.view_grid)); ui.waitUntil(10_000) { runBlocking { c.settings.now() }.view.name == "GRID" }
-        ui.onAllNodesWithText("10. Archive").onFirst().performTouchInput { longClick() }; see(app.resources.getQuantityString(R.plurals.n_selected, 1, 1))
+        ui.onAllNodesWithText("Page 11").onFirst().performTouchInput { longClick() }; see(app.resources.getQuantityString(R.plurals.n_selected, 1, 1))
     }
 
     @Test fun writeANoteFromScratch() {

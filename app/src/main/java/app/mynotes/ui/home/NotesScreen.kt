@@ -156,6 +156,9 @@ fun NotesScreen(vm: NotesViewModel, nav: HomeNav) {
     val selecting = picked.isNotEmpty()
     val state = rememberLazyStaggeredGridState()
     val carry = remember { Carry() }
+    // Another view starts at its top. Without this the list would stay at the same note and hide the folders above it.
+    var shown by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(titles, u == null) { if (u != null) { if (shown != null && shown != titles) state.scrollToItem(0); shown = titles } }
     BackHandler(selecting) { picked = emptySet() }
 
     fun undoable(text: Int, undo: () -> Unit) { picked = emptySet(); scope.launch { if (snackbar.showSnackbar(res.getString(text), res.getString(R.string.undo)) == SnackbarResult.ActionPerformed) undo() } }
