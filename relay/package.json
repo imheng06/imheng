@@ -1,0 +1,13 @@
+{
+  "name": "screen-coach-relay",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/relay.test.js",
+    "deploy": "npx wrangler deploy"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
+    "workerd": "1.20261217.1"
+  }
+}
