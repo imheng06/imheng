@@ -314,6 +314,9 @@ class EyeService : Service(), Overlay.Actions, PhoneTools.Phone, Conversation.Ho
     /** Without the permission to float over other apps the user could not see and stop what Claude does. */
     override val controlAllowed get() = settings.control && canDrawOverlays(this)
 
+    override val telegramAllowed get() = settings.telegram && controlAllowed
+    override val onlyTelegram get() = false
+
     override suspend fun look(hideEye: Boolean): Pair<Bitmap?, String> =
         capture(hideEye).let { (picture, problem) -> picture to problem?.let(::getString).orEmpty() }
 

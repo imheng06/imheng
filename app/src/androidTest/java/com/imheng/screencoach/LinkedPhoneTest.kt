@@ -38,9 +38,21 @@ abstract class LinkedPhoneTest : PhoneTest() {
         Settings(app).relay = Relay("127.0.0.1:${relay.port}")
         openApp()
         beforeStart()
+        goOnline()
+    }
+
+    protected open fun goOnline() = startSharing()
+
+    protected fun startSharing() {
         start()
         socket = nextConnection()
         waitUntil("not shown as connected") { EyeService.state.value.linked }
+    }
+
+    protected fun switchHandsOn() {
+        device.executeShellCommand("settings put secure enabled_accessibility_services ${app.packageName}/${Hands::class.java.name}")
+        device.executeShellCommand("settings put secure accessibility_enabled 1")
+        waitUntil("the hands are not switched on") { Hands.current != null }
     }
 
     protected open fun beforeStart() = Unit

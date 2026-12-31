@@ -3,6 +3,8 @@
     <!-- Like every real speech service. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application android:label="Practice">
         <activity
             android:name="com.imheng.screencoach.FakeClaudeActivity"
@@ -30,6 +32,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name="com.imheng.screencoach.FakeTelegramActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
         <service
             android:name="com.imheng.screencoach.FakeEars"
             android:exported="true">

@@ -96,6 +96,17 @@
                 android:resource="@xml/hands" />
         </service>
 
+        <!-- New Telegram messages. Only the user can switch this on, in the phone's settings. -->
+        <service
+            android:name=".TelegramNews"
+            android:exported="false"
+            android:label="@string/news_service"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <!-- Lets the Claude app read the one picture that is handed to it. -->
         <provider
             android:name="androidx.core.content.FileProvider"

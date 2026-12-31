@@ -57,6 +57,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean(CONTROL, false)
         set(v) = prefs.edit().putBoolean(CONTROL, v).apply()
 
+    /** Claude may find and read chats in Telegram, and stays connected for that without a call. Off at first. */
+    var telegram: Boolean
+        get() = prefs.getBoolean(TELEGRAM, false)
+        set(v) = prefs.edit().putBoolean(TELEGRAM, v).apply()
+
     /** The secret that only this phone and the user's Claude know. */
     val key: String
         get() = prefs.getString(KEY, null) ?: ByteArray(32).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
@@ -64,7 +69,7 @@ class Settings(context: Context) {
 
     /** Earlier versions could store a paid Claude key. This one never uses one, so it must not stay on the phone. */
     fun forgetPaidKey() {
-        val old = prefs.all.keys - setOf(GOAL, KHMER, ASKED_BATTERY, EYE_SIZE, EYE_X, EYE_Y, RELAY, LINK_COPIED, CLAUDE_WAS_HERE, LIVE_TIPS, CONTROL, KEY)
+        val old = prefs.all.keys - setOf(GOAL, KHMER, ASKED_BATTERY, EYE_SIZE, EYE_X, EYE_Y, RELAY, LINK_COPIED, CLAUDE_WAS_HERE, LIVE_TIPS, CONTROL, TELEGRAM, KEY)
         if (old.isEmpty()) return
         prefs.edit().apply { old.forEach(::remove) }.apply()
         runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry("api_key") }
@@ -82,6 +87,7 @@ class Settings(context: Context) {
         const val CLAUDE_WAS_HERE = "claude_was_here"
         const val LIVE_TIPS = "live_tips"
         const val CONTROL = "control"
+        const val TELEGRAM = "telegram"
         const val KEY = "relay_key"
     }
 }

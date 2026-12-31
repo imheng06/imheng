@@ -55,6 +55,15 @@
     <string name="control_note">Claude can then open apps, type, tap and scroll when you ask for it. It never touches bank and password apps, settings or games. The phone asks you before anything is sent, bought or deleted.</string>
     <string name="control_stop">Claude is using your phone  ■  STOP</string>
     <string name="allow_tap">Claude wants to tap \"%1$s\" in %2$s. Allow it?</string>
+    <string name="allow_send">Send this to %1$s?\n\n%2$s</string>
+    <string name="telegram">Help me with Telegram</string>
+    <string name="telegram_note">Claude can then find and read your chats when you ask for it, and write messages for you. It stays connected while the screen is on, also without Start. What it reads goes to your own Claude. Opening a chat marks its messages as seen.</string>
+    <string name="telegram_unfinished">A step is missing. Turn this off and on again, and follow the steps.</string>
+    <string name="telegram_no_news">Connected. Ask Claude about your chats. To let it see new messages in the notifications too, turn this off and on again.</string>
+    <string name="telegram_ready">Connected. Ask Claude about your chats and new messages.</string>
+    <string name="news_title">New messages too?</string>
+    <string name="news_help">Then Claude can tell you what is new in Telegram without opening the chats.\n\nTap Open settings, choose Screen Coach and allow it. If the switch is grey: open App info of Screen Coach, tap ⋮ at the top right, then Allow restricted settings.\n\nScreen Coach looks only at the notifications of Telegram, only when Claude asks, and keeps nothing.</string>
+    <string name="news_service">Screen Coach: new Telegram messages</string>
     <string name="allow">Allow</string>
     <string name="refuse">No</string>
     <string name="hands_title">Switch on Claude\'s hands</string>

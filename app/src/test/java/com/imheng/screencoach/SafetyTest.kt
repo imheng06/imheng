@@ -26,11 +26,21 @@ class SafetyTest {
     }
 
     @Test fun `serious buttons need the user`() {
-        for (button in listOf("Send", "Send message", "Buy now", "PAY", "Delete", "Subscribe", "ផ្ញើ", "ទិញឥឡូវ")) {
+        for (button in listOf("Send", "Send message", "Buy now", "PAY", "Delete", "Subscribe", "Leave group", "Join", "Block user", "Clear history", "ផ្ញើ", "ទិញឥឡូវ")) {
             assertTrue(button, Safety.needsPermission(button))
         }
         for (button in listOf("Search", "Home", "Play", "Next", "Resend later?".take(2), "Settings", "Shorts")) {
             assertFalse(button, Safety.needsPermission(button))
+        }
+    }
+
+    @Test fun `codes for signing in are taken out`() {
+        for (text in listOf(
+            "Login code: 12345. Do not give this code to anyone", "លេខកូដរបស់អ្នកគឺ 482 913", "Код для входа: 55 512",
+            "This is your login code:\nAb3_xYz12", "Token 1234567890:AAbbCCddEEffGGhhIIjjKKllMMnnOOppQQ1", "Your OTP is ១២៣៤៥៦",
+        )) assertTrue(text, Safety.hideCodes(text).let { Safety.HIDDEN in it && !Regex("12345|482|512|Ab3|AAbb|១២៣").containsMatchIn(it) })
+        for (text in listOf("The meeting is at 10:45 in room 1204", "ជួបគ្នាម៉ោង 10:45", "It costs 25000 riel", "The code is in the drawer")) {
+            assertEquals(text, Safety.hideCodes(text))
         }
     }
 
