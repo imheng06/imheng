@@ -594,6 +594,9 @@
     <plurals name="cloud_not_sent">
         <item quantity="other">មាន %d មុខមិនអាចធ្វើសមកាលកម្មបាន។ វានៅមានសុវត្ថិភាពក្នុងទូរសព្ទនេះ។</item>
     </plurals>
+    <plurals name="ai_wants">
+        <item quantity="other">%1$s ចង់ផ្លាស់ប្ដូរកំណត់ត្រា %2$d ក្នុងពេលតែមួយ</item>
+    </plurals>
     <plurals name="ai_some_folders">
         <item quantity="other">ថតដែលបានជ្រើស %d</item>
     </plurals>
@@ -657,7 +660,7 @@
     <string name="ai_choose_folders">តែថតដែលបានជ្រើស</string>
     <string name="ai_folders_body">ថតនៅខាងក្នុងថតដែលបានជ្រើសត្រូវបានរួមបញ្ចូល។ កំណត់ត្រាដែលគ្មានថតមិនរួមបញ្ចូលទេ។</string>
     <string name="ai_disconnect">ផ្ដាច់</string>
-    <string name="ai_never">ពួកវាមិនអាចអានកំណត់ត្រាឯកជន និងមិនអាចលុបអ្វីជាអចិន្ត្រៃយ៍បានឡើយ។</string>
+    <string name="ai_never">ពួកវាមិនអាចអានកំណត់ត្រាឯកជន ហើយមិនអាចលុបអ្វីជាអចិន្ត្រៃយ៍ឡើយ។ ការផ្លាស់ប្ដូរលើសពី ១០ កំណត់ត្រាក្នុងពេលតែមួយ ត្រូវការការអនុញ្ញាតពីអ្នកនៅទីនេះ។</string>
     <string name="ai_clear">សម្អាតកំណត់ហេតុសកម្មភាព</string>
     <string name="ai_clear_body">ការកែប្រែនៅដដែល ប៉ុន្តែមិនអាចមិនធ្វើវិញពីទីនេះទៀតទេ។</string>
     <string name="ai_undo_body">%1$s៖ ដាក់អ្វីដែលមានពីមុនមកវិញ?</string>
@@ -736,4 +739,13 @@
     <string name="dictate_hint">និយាយ រួចចុចបញ្ចប់។ អក្សរនឹងចូលក្នុងកំណត់ត្រា ហើយសំឡេងដើមនៅជាមួយវា។</string>
     <string name="choose_picture">ជ្រើសរូបភាព</string>
     <string name="picture_failed">មិនអាចបើករូបភាពនេះបានទេ។</string>
+    <string name="ai_asks">ChatGPT ឬ Claude ចង់ផ្លាស់ប្ដូរកំណត់ត្រាច្រើនក្នុងពេលតែមួយ។ ចុចដើម្បីសម្រេចចិត្ត។</string>
+    <string name="ai_allow">អនុញ្ញាត</string>
+    <string name="ai_refuse">បដិសេធ</string>
+    <string name="ai_allow_ten">អនុញ្ញាត ហើយកុំសួរទៀតក្នុងរយៈពេល ១០ នាទី</string>
+    <string name="ai_not_done">មិនអាចធ្វើបានទៀតទេ ព្រោះកំណត់ត្រាត្រូវបានផ្លាស់ប្ដូររួចហើយ។</string>
+    <string name="ai_history">ChatGPT និង Claude ក្នុងកំណត់ត្រានេះ</string>
+    <string name="ai_note_none">ពួកវាមិនទាន់បានបើក ឬផ្លាស់ប្ដូរកំណត់ត្រានេះទេ។</string>
+    <string name="tool_read_file">បានអានឯកសារភ្ជាប់</string>
+    <string name="tool_tasks">បានមើលកិច្ចការដែលត្រូវធ្វើ</string>
 </resources>

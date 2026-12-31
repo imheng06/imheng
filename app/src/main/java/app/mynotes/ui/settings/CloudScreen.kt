@@ -1,5 +1,13 @@
 package app.mynotes.ui.settings
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Surface
+import app.mynotes.ui.common.Sheet
+import app.mynotes.cloud.AiRequest
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -200,7 +208,7 @@ private fun Account(a: CloudAccount) {
 
 /** What ChatGPT and Claude may do, who is connected, and everything they did. */
 @Composable
-fun AiScreen(back: () -> Unit, openCloud: () -> Unit) {
+fun AiScreen(back: () -> Unit, openCloud: () -> Unit, note: (String) -> Unit) {
     val c = LocalContext.current.container
     val a by c.settings.cloud.collectAsStateWithLifecycle(null)
     val state by c.cloud.state.collectAsStateWithLifecycle()
@@ -215,7 +223,7 @@ fun AiScreen(back: () -> Unit, openCloud: () -> Unit) {
     val api = remember(a?.url, a?.token) { a?.let { c.cloud.api(it) } }
     suspend fun load() { if (api != null) try { val i = api.ai(); if (code != null && i.grants.size > (info?.grants?.size ?: 0)) code = null; info = i; failed = 0 } catch (e: IOException) { failed = cloudError(e) } }
     fun act(f: suspend (CloudApi) -> Unit) = scope.launch { try { f(api!!); load() } catch (e: IOException) { snackbar.showSnackbar(res.getString(if ((e as? CloudException)?.code in setOf("gone", "missing")) R.string.undo_failed else cloudError(e))) } }
-    LaunchedEffect(api, a?.lastSync) { load() }
+    LaunchedEffect(api, a?.lastSync, state.report.asks) { load() }
     LaunchedEffect(code) { left = code?.seconds ?: 0; while (left > 0) { delay(1_000); left--; if (left % 3 == 0) load() }; code = null }
 
     ScrollPage(stringResource(R.string.ai_title), back) {
@@ -225,6 +233,7 @@ fun AiScreen(back: () -> Unit, openCloud: () -> Unit) {
             if (account == null) { Body(stringResource(R.string.ai_needs_cloud)); Button(openCloud, Modifier.fillMaxWidth()) { Text(stringResource(R.string.cloud_title)) }; return@Column }
             if (failed != 0) Body(stringResource(failed), color = MaterialTheme.colorScheme.error)
             if (i == null) { if (failed == 0) LinearProgressIndicator(Modifier.fillMaxWidth()); return@Column }
+            i.held.forEach { h -> Request(h) { allow, free -> act { val r = it.decide(h.id, allow, free); c.cloud.syncSoon(); if (allow && !r.done) scope.launch { snackbar.showSnackbar(res.getString(R.string.ai_not_done)) } } } }
             Group { SwitchRow(stringResource(R.string.ai_on), i.on, R.drawable.ic_spark, stringResource(if (i.on) R.string.ai_on_body else R.string.ai_off_body)) { v -> act { it.setAi(v) } } }
             if (i.on) {
                 SectionTitle(stringResource(R.string.ai_connect))
@@ -249,10 +258,7 @@ fun AiScreen(back: () -> Unit, openCloud: () -> Unit) {
             SectionTitle(stringResource(R.string.activity))
             if (i.log.isEmpty()) Body(stringResource(R.string.activity_empty))
             else {
-                Group { i.log.forEach { l ->
-                    val what = toolLabel(l.tool); val status = when { !l.ok -> stringResource(R.string.activity_denied); l.undone -> stringResource(R.string.undone); else -> null }
-                    SettingRow(what, body = listOfNotNull(l.summary.ifBlank { null }, "${l.client} · ${longDate(l.at)}", status).joinToString("\n"), trailing = if (l.undoable && !l.undone) { { TextButton({ undo = l }) { Text(stringResource(R.string.undo)) } } } else null)
-                } }
+                Group { i.log.forEach { l -> Entry(l, l.note?.let { n -> { note(n) } }) { undo = l } } }
                 OutlinedButton({ clear = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.ai_clear)) }
             }
         }
@@ -260,6 +266,43 @@ fun AiScreen(back: () -> Unit, openCloud: () -> Unit) {
     undo?.let { l -> ConfirmDialog(stringResource(R.string.undo), stringResource(R.string.ai_undo_body, toolLabel(l.tool)), stringResource(R.string.undo), false, { undo = null }) { act { val n = it.undo(l.id); c.cloud.syncSoon(); if (n > 0) scope.launch { snackbar.showSnackbar(res.getString(R.string.ai_undo_copy)) } } } }
     if (clear) ConfirmDialog(stringResource(R.string.ai_clear), stringResource(R.string.ai_clear_body), stringResource(R.string.ai_clear), true, { clear = false }) { act { it.clearLog() } }
     folders?.let { g -> FolderAccess(g, { folders = null }) { l -> act { it.allow(g.id, g.write, l) } } }
+}
+
+/** One thing ChatGPT or Claude did. */
+@Composable
+private fun Entry(l: AiAction, open: (() -> Unit)?, undo: (() -> Unit)?) {
+    val status = when { !l.ok -> stringResource(R.string.activity_denied); l.undone -> stringResource(R.string.undone); else -> null }
+    SettingRow(toolLabel(l.tool), body = listOfNotNull(l.summary.ifBlank { null }, "${l.client} · ${longDate(l.at)}", status).joinToString("\n"), trailing = if (undo != null && l.undoable && !l.undone) { { TextButton(undo) { Text(stringResource(R.string.undo)) } } } else null, onClick = open)
+}
+
+/** A change to many notes at once, which happens only after a yes. */
+@Composable
+private fun Request(h: AiRequest, answer: (allow: Boolean, free: Boolean) -> Unit) = Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
+    Column(Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(8.dp)) {
+        Text(pluralStringResource(R.plurals.ai_wants, h.count, h.client, h.count), style = MaterialTheme.typography.titleMedium)
+        Text(listOf(stringResource(when (h.tool) { "move_notes" -> R.string.move; "trash_notes" -> R.string.move_to_trash; "archive_notes" -> R.string.archive; "change_tags" -> R.string.tags; else -> R.string.edit }), h.summary).filter { it.isNotBlank() }.joinToString(": "), maxLines = 8, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+            OutlinedButton({ answer(false, false) }, Modifier.weight(1f)) { Text(stringResource(R.string.ai_refuse)) }
+            Button({ answer(true, false) }, Modifier.weight(1f)) { Text(stringResource(R.string.ai_allow)) }
+        }
+        TextButton({ answer(true, true) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.ai_allow_ten)) }
+    }
+}
+
+/** What ChatGPT and Claude read or changed in this note. */
+@Composable
+fun NoteHistory(noteId: String, close: () -> Unit) = Sheet(close) {
+    val c = LocalContext.current.container
+    var log by remember { mutableStateOf<List<AiAction>?>(null) }; var failed by remember { mutableIntStateOf(0) }
+    LaunchedEffect(noteId) { try { log = c.settings.cloudNow()?.let { c.cloud.api(it).history(noteId) }.orEmpty() } catch (e: IOException) { failed = cloudError(e) } }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 4.dp, end = 4.dp, bottom = 24.dp)) {
+        Text(stringResource(R.string.ai_title), Modifier.padding(16.dp, 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        val l = log
+        if (failed != 0) Body(stringResource(failed), Modifier.padding(16.dp, 8.dp), MaterialTheme.colorScheme.error)
+        else if (l == null) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
+        else if (l.isEmpty()) Body(stringResource(R.string.ai_note_none), Modifier.padding(16.dp, 8.dp))
+        else l.forEach { Entry(it, null, null) }
+    }
 }
 
 @Composable
@@ -273,7 +316,7 @@ private fun FolderAccess(g: AiConnection, dismiss: () -> Unit, save: (List<Strin
 private fun toolLabel(t: String): String = stringResource(when (t) {
     "search_notes" -> R.string.tool_search_notes; "list_folders" -> R.string.tool_list_folders; "list_tags" -> R.string.tool_list_tags; "list_notes" -> R.string.tool_list_notes
     "read_note" -> R.string.tool_read_note; "read_folder" -> R.string.tool_read_folder; "find_similar_notes" -> R.string.tool_similar; "create_note" -> R.string.tool_create_note
-    "append_to_note" -> R.string.tool_append_to_note; "replace_in_note", "edit_note" -> R.string.tool_edit_note; "update_checklist" -> R.string.tool_checklist; "change_tags" -> R.string.tool_tags
+    "read_attachment" -> R.string.tool_read_file; "list_tasks" -> R.string.tool_tasks; "append_to_note" -> R.string.tool_append_to_note; "replace_in_note", "edit_note" -> R.string.tool_edit_note; "update_checklist" -> R.string.tool_checklist; "change_tags" -> R.string.tool_tags
     "move_notes" -> R.string.tool_move_notes; "pin_note" -> R.string.tool_pin_note; "archive_notes" -> R.string.tool_archive; "create_folder" -> R.string.tool_create_folder
     "update_folder" -> R.string.tool_update_folder; "trash_notes" -> R.string.tool_trash_notes; else -> R.string.tool_other
 })

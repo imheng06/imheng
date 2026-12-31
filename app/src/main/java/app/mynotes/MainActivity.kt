@@ -158,7 +158,7 @@ private fun Navigation(target: String?, consumed: () -> Unit) {
         composable("backup") { BackupScreen(viewModel { BackupViewModel(c) }, back) }
         composable("import") { ImportScreen(viewModel { ImportViewModel(c) }, false, back) { id -> back(); note(id) } }
         composable("cloud") { CloudScreen(back) }
-        composable("ai") { AiScreen(back) { go("cloud") } }
+        composable("ai") { AiScreen(back, { go("cloud") }, note) }
         composable("privacy") { PrivacyScreen(back) }
     } }
     if (bar) NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {

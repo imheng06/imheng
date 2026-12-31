@@ -25,7 +25,7 @@ test("AI access is off until the owner turns it on", async () => {
   await assert.rejects(code(), { code: "off" });
   await a.call("POST", "ai", { on: true });
   const x = await link("read");
-  assert.equal((await x.c.listTools()).tools.length, 19);
+  assert.equal((await x.c.listTools()).tools.length, 21);
   await a.call("POST", "ai", { on: false });
   assert.match((await x.ask("list_notes")).refused, /turned AI access off/);
   await a.call("POST", "ai", { on: true });

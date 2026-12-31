@@ -39,7 +39,7 @@ data class CloudFile(
 )
 
 /** [waiting] files wait for Wi-Fi ([held] of them to be sent), [failed] items could not be sent, [copies] notes were kept twice because both sides changed them. */
-data class SyncReport(val received: Int = 0, val sent: Int = 0, val copies: Int = 0, val waiting: Int = 0, val failed: Int = 0, val otherVault: Boolean = false, val held: Int = 0)
+data class SyncReport(val received: Int = 0, val sent: Int = 0, val copies: Int = 0, val waiting: Int = 0, val failed: Int = 0, val otherVault: Boolean = false, val held: Int = 0, /** Large changes by the AI that wait for a yes. */ val asks: Int = 0)
 
 /**
  * Keeps this phone and the cloud the same. The phone's database is always the one the app works with; this
@@ -69,11 +69,11 @@ class SyncEngine(private val db: AppDatabase, private val files: AttachmentStore
 
     private inner class Run(val api: CloudApi, val withFiles: Boolean, val progress: (Int, Int) -> Unit) {
         var received = 0; var sent = 0; var copies = 0; var locked = false
-        val failed = HashSet<String>(); var otherVault = false
+        val failed = HashSet<String>(); var otherVault = false; var asks = 0
 
         suspend fun report(): SyncReport {
             val held = if (withFiles) 0 else dao.dirty().count { it.key.startsWith("a:") && it.key !in failed }
-            return SyncReport(received, sent, copies, dao.pending().count { it.key !in failed } + held, failed.size, otherVault, held)
+            return SyncReport(received, sent, copies, dao.pending().count { it.key !in failed } + held, failed.size, otherVault, held, asks)
         }
 
         // --- From the cloud ------------------------------------------------------------------------------
@@ -81,7 +81,7 @@ class SyncEngine(private val db: AppDatabase, private val files: AttachmentStore
         suspend fun pull() {
             while (true) {
                 val at = dao.state(CURSOR)?.version ?: 0
-                val c = api.changes(at)
+                val c = api.changes(at); asks = c.held
                 coroutineContext.ensureActive()
                 val gone = ArrayList<String>()
                 c.items.firstOrNull { it.key == VAULT && (dao.state(VAULT)?.version ?: 0) < it.ver }?.let { receiveVault(it.ver, it.data) }

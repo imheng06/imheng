@@ -107,7 +107,7 @@ fun EditorScreen(vm: EditorViewModel, isNew: Boolean, nav: EditorNav, start: Str
 internal sealed interface EditorDialog {
     data class Consent(val then: () -> Unit) : EditorDialog
     data object Dictate : EditorDialog
-    data object Move : EditorDialog; data object Vault : EditorDialog; data object Menu : EditorDialog; data object Share : EditorDialog; data object Attachments : EditorDialog; data object PickNote : EditorDialog; data object Record : EditorDialog; data object Icon : EditorDialog
+    data object Move : EditorDialog; data object Vault : EditorDialog; data object Menu : EditorDialog; data object Share : EditorDialog; data object History : EditorDialog; data object Attachments : EditorDialog; data object PickNote : EditorDialog; data object Record : EditorDialog; data object Icon : EditorDialog
     data class Link(val text: String, val url: String) : EditorDialog
     data class Remove(val f: AttachmentItem, val done: () -> Unit) : EditorDialog
     data class Rename(val f: AttachmentItem) : EditorDialog

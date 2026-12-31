@@ -1,5 +1,6 @@
 package app.mynotes.ui.editor
 
+import app.mynotes.ui.settings.NoteHistory
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import app.mynotes.ui.ink.InkRenderer
@@ -145,6 +146,7 @@ internal fun EditorDialogs(
         EditorDialog.Dictate -> RecordSheet(vm.noteId, private, settings, true, close)
         is EditorDialog.Consent -> AssistantConsent(close, d.then)
         is EditorDialog.Transcript -> files.firstOrNull { it.id == d.id }?.let { f -> TranscriptSheet(f, settings, close, { show(EditorDialog.Rename(f)) }) { t -> close(); body.insert(RichDoc(blocks = t.lines().map { Block(runs = listOf(Run(it))) })) } } ?: close()
+        EditorDialog.History -> NoteHistory(vm.noteId, close)
         is EditorDialog.FileText -> files.firstOrNull { it.id == d.id }?.let { f -> FileTextSheet(f, close) { t -> close(); body.insert(t) } } ?: close()
         EditorDialog.Attachments -> Sheet(close) {
             Text(stringResource(R.string.attachments), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
@@ -191,6 +193,8 @@ private fun MenuSheet(vm: EditorViewModel, fields: EditorFields, private: Boolea
         SheetRow(R.drawable.ic_folder, R.string.move) { show(EditorDialog.Move) }
         SheetRow(R.drawable.ic_copy, R.string.duplicate, click = copy)
         if (hasFiles) SheetRow(R.drawable.ic_attach, R.string.attachments) { show(EditorDialog.Attachments) }
+        val cloud by LocalContext.current.container.settings.cloud.collectAsStateWithLifecycle(null)
+        if (cloud != null && !private) SheetRow(R.drawable.ic_history, R.string.ai_history) { show(EditorDialog.History) }
         val done = remember { body.toDoc().blocks.filter { it.type == BlockType.CHECK } }
         if (done.isNotEmpty()) {
             HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)

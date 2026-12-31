@@ -31,13 +31,17 @@ import java.util.concurrent.TimeUnit
 class CloudException(val code: String) : IOException("Cloud: $code")
 
 @Serializable data class CloudItem(val key: String, val ver: Long, val data: String? = null)
-@Serializable data class Changes(val items: List<CloudItem>, val more: Boolean, val seq: Long)
+@Serializable data class Changes(val items: List<CloudItem>, val more: Boolean, val seq: Long, /** Large changes by the AI that wait for the user. */ val held: Int = 0)
 @Serializable data class PushResult(val key: String? = null, val status: String, val ver: Long = 0, val data: String? = null)
 @Serializable data class CloudDevice(val id: String, val name: String, val created: Long, val seen: Long, val current: Boolean)
 @Serializable data class CloudInfo(val seq: Long, val bytes: Long, val notes: Int, val files: Long, val devices: List<CloudDevice>)
 @Serializable data class AiConnection(val id: String, val client: String, val created: Long, val seen: Long, val write: Boolean, val folders: List<String>? = null)
-@Serializable data class AiAction(val id: Long, val at: Long, val client: String, val tool: String, val summary: String, val ok: Boolean, val undoable: Boolean, val undone: Boolean)
-@Serializable data class AiInfo(val on: Boolean, val grants: List<AiConnection>, val log: List<AiAction>)
+@Serializable data class AiAction(val id: Long, val at: Long, val client: String, val tool: String, val summary: String, val ok: Boolean, val undoable: Boolean, val undone: Boolean, /** The one note it was about. */ val note: String? = null)
+/** A change to many notes at once. Nothing happens until the user allows it. */
+@Serializable data class AiRequest(val id: Long, val at: Long, val client: String, val tool: String, val summary: String, val count: Int)
+@Serializable data class AiAnswer(val done: Boolean, val message: String? = null)
+@Serializable internal data class AiHistory(val log: List<AiAction>)
+@Serializable data class AiInfo(val on: Boolean, val grants: List<AiConnection>, val log: List<AiAction>, val held: List<AiRequest> = emptyList())
 @Serializable data class AiCode(val code: String, val seconds: Int)
 /** What the assistant wrote. [cut] means that it stopped at the longest allowed answer; [used] of [limit] is today's use. */
 @Serializable data class AssistReply(val text: String, val cut: Boolean = false, val used: Int = 0, val limit: Int = 0)
@@ -91,6 +95,10 @@ class CloudApi(private val http: OkHttpClient, val url: String, private val toke
     suspend fun aiCode(): AiCode = call("POST", "ai/code", AiCode.serializer())
     suspend fun allow(id: String, write: Boolean, folders: List<String>?) = send("POST", "ai/grants/$id", buildJsonObject { put("write", write); put("folders", folders?.let { l -> JsonArray(l.map(::JsonPrimitive)) } ?: JsonNull) })
     suspend fun revoke(id: String) = send("DELETE", "ai/grants/$id")
+    /** What the AI read or changed in one note. */
+    suspend fun history(noteId: String): List<AiAction> = call("GET", "ai/note/$noteId", AiHistory.serializer()).log
+    /** [free] also lets this connection make large changes for the next ten minutes. */
+    suspend fun decide(id: Long, allow: Boolean, free: Boolean = false): AiAnswer = call("POST", "ai/held/$id", AiAnswer.serializer(), buildJsonObject { put("allow", allow); if (free) put("minutes", 10) })
     suspend fun undo(id: Long): Int = call("POST", "ai/undo/$id", Undone.serializer()).copies
     /** Long texts and pictures take the AI up to a minute or two. */
     internal suspend fun assist(kind: String, body: JsonObject): AssistReply = CloudApi(patient, url, token).call("POST", "assist/$kind", AssistReply.serializer(), body)

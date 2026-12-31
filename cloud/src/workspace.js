@@ -1,11 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
 import { json, random, Refused, same, sha256 } from "./util.js";
-import { runTool, undoTool } from "./tools.js";
+import { Held, LARGE_MS, runTool, undoTool } from "./tools.js";
 import { assist } from "./assist.js";
 
 const ACCESS_S = 3600, REFRESH_MS = 180 * 86400e3, PAIR_MS = 5 * 60e3;
 /** One database row holds at most 2 MB. */
-const MAX_ITEM = 1_900_000, MAX_PART = 1_500_000, MAX_LOG = 500;
+const MAX_ITEM = 1_900_000, MAX_PART = 1_500_000, MAX_LOG = 500, HELD_MS = 86400e3, MAX_HELD = 20;
 const KEY = /^(v:1|[fna]:[\w-]{1,64})$/, HASH = /^[0-9a-f]{64}$/;
 
 /**
@@ -27,9 +27,13 @@ export class Workspace extends DurableObject {
       CREATE TABLE IF NOT EXISTS files(hash TEXT PRIMARY KEY, size INTEGER, parts INTEGER, at INTEGER) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS parts(hash TEXT, n INTEGER, data BLOB, PRIMARY KEY(hash, n)) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY, name TEXT, token TEXT UNIQUE, created INTEGER, seen INTEGER);
-      CREATE TABLE IF NOT EXISTS grants(id TEXT PRIMARY KEY, client TEXT, created INTEGER, seen INTEGER, write INTEGER, folders TEXT);
+      CREATE TABLE IF NOT EXISTS grants(id TEXT PRIMARY KEY, client TEXT, created INTEGER, seen INTEGER, write INTEGER, folders TEXT, free INTEGER DEFAULT 0);
       CREATE TABLE IF NOT EXISTS tokens(hash TEXT PRIMARY KEY, kind TEXT, grantId TEXT, clientId TEXT, redirect TEXT, challenge TEXT, until INTEGER) WITHOUT ROWID;
-      CREATE TABLE IF NOT EXISTS log(id INTEGER PRIMARY KEY, at INTEGER, grantId TEXT, client TEXT, tool TEXT, summary TEXT, ok INTEGER, undo TEXT, undone INTEGER DEFAULT 0);`);
+      CREATE TABLE IF NOT EXISTS log(id INTEGER PRIMARY KEY, at INTEGER, grantId TEXT, client TEXT, tool TEXT, summary TEXT, ok INTEGER, undo TEXT, undone INTEGER DEFAULT 0, notes TEXT, edits INTEGER DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS held(id INTEGER PRIMARY KEY, at INTEGER, grantId TEXT, client TEXT, tool TEXT, args TEXT, summary TEXT, notes TEXT);`);
+    // A server that was set up with an earlier version gets the newer columns; nothing else changes.
+    for (const [t, c, type] of [["grants", "free", "INTEGER DEFAULT 0"], ["log", "notes", "TEXT"], ["log", "edits", "INTEGER DEFAULT 0"]])
+      if (!this.one("SELECT 1 FROM pragma_table_info(?) WHERE name = ?", t, c)) this.db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${type}`);
   }
 
   all(q, ...a) { return this.db.exec(q, ...a).toArray(); }
@@ -131,14 +135,16 @@ export class Workspace extends DurableObject {
       this.slow();
       if (!(await same(await sha256(this.secret((await body()).auth)), this.meta("auth")))) throw new Refused("The password is not correct", 403, "password");
       for (const w of this.ctx.getWebSockets()) w.close(4001, "Signed out");
-      for (const t of ["items", "files", "parts", "devices", "grants", "tokens", "log", "meta"]) this.db.exec(`DELETE FROM ${t}`);
+      for (const t of ["items", "files", "parts", "devices", "grants", "tokens", "log", "held", "meta"]) this.db.exec(`DELETE FROM ${t}`);
       return json({});
     }
 
     if (is("GET", "ai")) return json({
       on: this.aiOn(), grants: this.all("SELECT * FROM grants ORDER BY created").map((g) => ({ ...g, write: !!g.write, folders: g.folders && JSON.parse(g.folders) })),
-      log: this.all("SELECT id, at, client, tool, summary, ok, undo IS NOT NULL AS undoable, undone FROM log ORDER BY id DESC LIMIT 200").map((l) => ({ ...l, ok: !!l.ok, undoable: !!l.undoable, undone: !!l.undone })),
+      held: this.waiting().map((h) => ({ id: h.id, at: h.at, client: h.client, tool: h.tool, summary: h.summary, count: JSON.parse(h.notes).length })), log: this.activity(),
     });
+    if (request.method === "GET" && root === "ai" && a === "note" && b) return json({ log: this.activity(b) });
+    if (request.method === "POST" && root === "ai" && a === "held" && b) return json(this.decide(+b, await body()));
     if (is("POST", "ai")) { this.setMeta("ai", (await body()).on === true ? 1 : 0); return json({}); }
     if (is("POST", "ai/code")) {
       if (!this.aiOn()) throw new Refused("AI access is off", 409, "off");
@@ -164,6 +170,12 @@ export class Workspace extends DurableObject {
   }
 
   aiOn() { return this.meta("ai") === 1; }
+  /** What the AI did, newest first; with [note] only what touched that one. */
+  activity(note) {
+    return this.all(`SELECT id, at, client, tool, summary, ok, undo IS NOT NULL AS undoable, undone, notes FROM log ${note ? "WHERE EXISTS (SELECT 1 FROM json_each(log.notes) j WHERE j.value = ?)" : ""} ORDER BY id DESC LIMIT ${note ? 20 : 200}`, ...(note ? [note] : []))
+      .map(({ notes, ...l }) => { const n = JSON.parse(notes ?? "[]"); return { ...l, ok: !!l.ok, undoable: !!l.undoable, undone: !!l.undone, ...(n.length === 1 ? { note: n[0] } : {}) }; });
+  }
+  waiting() { return this.all("SELECT * FROM held WHERE at > ? ORDER BY id", Date.now() - HELD_MS); }
 
   /** At most 20 attempts to guess a password or code in ten minutes, all attempts together. */
   slow() {
@@ -194,7 +206,7 @@ export class Workspace extends DurableObject {
       if (out.length && (size > 2_000_000 || out.length === 500)) { more = true; break; }
       out.push(r);
     }
-    return { items: out, more, seq: out.at(-1)?.ver ?? this.seq() };
+    return { items: out, more, seq: out.at(-1)?.ver ?? this.seq(), held: this.aiOn() ? this.waiting().length : 0 };
   }
 
   /** All or nothing would block a phone on one bad item, so every item gets its own answer. */
@@ -213,7 +225,10 @@ export class Workspace extends DurableObject {
         if (blob !== null && !this.one("SELECT 1 FROM files WHERE hash = ?", blob)) return { key: c.key, status: "no_file" };
       }
       // The activity list must not keep readable copies of notes that were made private or erased.
-      if (c.key[0] === "n" && (c.data === null || JSON.parse(c.data).private)) this.db.exec("UPDATE log SET undo = NULL, summary = '' WHERE instr(undo, ?) > 0", c.key);
+      if (c.key[0] === "n" && (c.data === null || JSON.parse(c.data).private)) {
+        this.db.exec("UPDATE log SET undo = NULL, summary = '' WHERE instr(undo, ?1) > 0 OR instr(notes, ?2) > 0", c.key, JSON.stringify(c.key.slice(2)));
+        this.db.exec("DELETE FROM held WHERE instr(notes, ?) > 0", JSON.stringify(c.key.slice(2)));
+      }
       changed = true;
       return { key: c.key, status: "ok", ver: this.put(c.key, c.data, blob) };
     });
@@ -242,6 +257,7 @@ export class Workspace extends DurableObject {
     for (const { hash } of this.all("SELECT hash FROM files WHERE at < ? AND NOT EXISTS (SELECT 1 FROM items WHERE blob = hash)", old)) { this.db.exec("DELETE FROM files WHERE hash = ?", hash); this.db.exec("DELETE FROM parts WHERE hash = ?", hash); }
     for (const { k } of this.all("SELECT k FROM meta WHERE k LIKE 'up:%' AND v < ?", old)) { this.db.exec("DELETE FROM parts WHERE hash = ?", k.slice(3)); this.db.exec("DELETE FROM meta WHERE k = ?", k); }
     this.db.exec("DELETE FROM tokens WHERE until < ?", Date.now());
+    this.db.exec("DELETE FROM held WHERE at < ?", Date.now() - HELD_MS);
   }
 
   webSocketMessage() {}
@@ -250,21 +266,50 @@ export class Workspace extends DurableObject {
   // --- ChatGPT and Claude -----------------------------------------------------------------------------------
 
   /** Runs one tool in one step: if something fails half-way, nothing is changed. */
-  tool(grantId, name, args) {
+  tool(grantId, name, args, allowed = false) {
     const g = this.one("SELECT * FROM grants WHERE id = ?", grantId);
     if (!g) return { ok: false, text: "This connection was ended in MyNotes." };
     if (!this.aiOn()) return { ok: false, text: "The user has turned AI access off in MyNotes." };
-    const before = this.seq();
+    const before = this.seq(), grant = { ...g, folders: g.folders && JSON.parse(g.folders) }, tool = String(name).slice(0, 40);
     let r;
-    try { r = this.ctx.storage.transactionSync(() => runTool(this, { ...g, folders: g.folders && JSON.parse(g.folders) }, name, args)); }
-    catch (e) { if (!(e instanceof Refused)) throw e; r = { error: e.message }; }
-    this.db.exec("INSERT INTO log(at, grantId, client, tool, summary, ok, undo) VALUES(?, ?, ?, ?, ?, ?, ?)", Date.now(), g.id, g.client, String(name).slice(0, 40), (r.error ?? r.summary ?? "").slice(0, 300), r.error ? 0 : 1, r.undo ? JSON.stringify(r.undo) : null);
-    this.db.exec("DELETE FROM log WHERE id <= (SELECT MAX(id) FROM log) - ?", MAX_LOG);
+    try {
+      // The entry in the activity list belongs to the change: there is never one without the other.
+      r = this.ctx.storage.transactionSync(() => { const x = runTool(this, grant, name, args, allowed); this.note(g, tool, x.summary, 1, x); return x; });
+    } catch (e) {
+      if (e instanceof Held) return this.hold(g, tool, args, e);
+      if (!(e instanceof Refused)) throw e;
+      this.note(g, tool, e.message, 0); r = { error: e.message };
+    }
     if (this.seq() !== before) this.announce();
     return r.error ? { ok: false, text: r.error } : { ok: true, text: JSON.stringify(r.result) };
   }
 
-  revoke(id) { this.db.exec("DELETE FROM tokens WHERE grantId = ?", id); this.db.exec("DELETE FROM grants WHERE id = ?", id); }
+  note(g, tool, summary, ok, { undo = null, notes = [], edits = 0 } = {}) {
+    this.db.exec("INSERT INTO log(at, grantId, client, tool, summary, ok, undo, notes, edits) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)", Date.now(), g.id, g.client, tool, (summary ?? "").slice(0, 300), ok, undo, JSON.stringify(notes), edits);
+    this.db.exec("DELETE FROM log WHERE id <= (SELECT MAX(id) FROM log) - ?", MAX_LOG);
+  }
+
+  /** Puts a large change aside until the user has seen it on the phone. */
+  hold(g, tool, args, { summary, notes }) {
+    const text = JSON.stringify(args), l = this.waiting().filter((h) => h.grantId === g.id), same = l.find((h) => h.tool === tool && h.args === text);
+    if (!same && (l.length >= MAX_HELD || new TextEncoder().encode(text).length > 1_000_000)) return { ok: false, text: "Nothing was changed. Too many large changes are waiting for the user already. Ask them to open MyNotes, Settings, ChatGPT and Claude, and decide." };
+    if (!same) { this.db.exec("INSERT INTO held(at, grantId, client, tool, args, summary, notes) VALUES(?, ?, ?, ?, ?, ?, ?)", Date.now(), g.id, g.client, tool, text, (summary ?? "").slice(0, 300), JSON.stringify(notes)); this.tidy(); this.announce(); }
+    return { ok: true, text: JSON.stringify({ status: "waiting for the user", changed: 0, notes: notes.length, message: "Nothing has changed yet. The user has to allow large changes in the MyNotes app: Settings, ChatGPT and Claude. Tell them this. Once they allow it, MyNotes carries it out by itself: do not repeat it and do not split it into smaller calls." }) };
+  }
+
+  /** The user's answer to a large change. [minutes] lets this connection go on without asking for a short while. */
+  decide(id, { allow, minutes }) {
+    const h = this.waiting().find((x) => x.id === id);
+    if (!h) throw new Refused("This is no longer waiting.", 404, "missing");
+    this.db.exec("DELETE FROM held WHERE id = ?", id);
+    const g = this.one("SELECT * FROM grants WHERE id = ?", h.grantId);
+    if (allow !== true || !g) { if (g) this.note(g, h.tool, h.summary, 0, { notes: JSON.parse(h.notes) }); this.announce(); return { done: false }; }
+    if (minutes === LARGE_MS / 60e3) this.db.exec("UPDATE grants SET free = ? WHERE id = ?", Date.now() + LARGE_MS, g.id);
+    const r = this.tool(g.id, h.tool, JSON.parse(h.args), true);
+    return { done: r.ok, ...(r.ok ? {} : { message: r.text }) };
+  }
+
+  revoke(id) { this.db.exec("DELETE FROM held WHERE grantId = ?", id); this.db.exec("DELETE FROM tokens WHERE grantId = ?", id); this.db.exec("DELETE FROM grants WHERE id = ?", id); }
 
   async pair(code, client, write, clientId, redirect, challenge) {
     try { this.slow(); } catch { return { error: "busy" }; }
@@ -272,7 +317,7 @@ export class Workspace extends DurableObject {
     if (!this.aiOn() || !p || p.until < Date.now() || !(await same(p.hash, await sha256(code.replace(/\D/g, ""))))) return { error: "wrong" };
     this.db.exec("DELETE FROM meta WHERE k = 'pair'");
     const id = crypto.randomUUID(), c = random(), now = Date.now();
-    this.db.exec("INSERT INTO grants VALUES(?, ?, ?, ?, ?, NULL)", id, client, now, now, write ? 1 : 0);
+    this.db.exec("INSERT INTO grants(id, client, created, seen, write, folders) VALUES(?, ?, ?, ?, ?, NULL)", id, client, now, now, write ? 1 : 0);
     this.db.exec("INSERT INTO tokens VALUES(?, 'code', ?, ?, ?, ?, ?)", await sha256(c), id, clientId, redirect, challenge, now + 120e3);
     this.announce();
     return { code: c };

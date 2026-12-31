@@ -604,6 +604,10 @@
         <item quantity="one">%d item could not be synchronised. It is safe on this phone.</item>
         <item quantity="other">%d items could not be synchronised. They are safe on this phone.</item>
     </plurals>
+    <plurals name="ai_wants">
+        <item quantity="one">%1$s wants to change %2$d note</item>
+        <item quantity="other">%1$s wants to change %2$d notes at once</item>
+    </plurals>
     <plurals name="ai_some_folders">
         <item quantity="one">%d chosen folder</item>
         <item quantity="other">%d chosen folders</item>
@@ -668,7 +672,7 @@
     <string name="ai_choose_folders">Only chosen folders</string>
     <string name="ai_folders_body">Folders inside a chosen folder are included. Notes without a folder are not.</string>
     <string name="ai_disconnect">Disconnect</string>
-    <string name="ai_never">They can never read private notes and never delete anything for good.</string>
+    <string name="ai_never">They can never read private notes and never delete anything for good. Changing more than 10 notes at once needs your permission here.</string>
     <string name="ai_clear">Clear activity log</string>
     <string name="ai_clear_body">The changes stay, but can no longer be undone from here.</string>
     <string name="ai_undo_body">%1$s: put back what was there before?</string>
@@ -747,4 +751,13 @@
     <string name="dictate_hint">Speak, then tap Finish. The text goes into the note, and the recording stays with it.</string>
     <string name="choose_picture">Choose a picture</string>
     <string name="picture_failed">This picture cannot be opened.</string>
+    <string name="ai_asks">ChatGPT or Claude wants to change many notes at once. Tap to decide.</string>
+    <string name="ai_allow">Allow</string>
+    <string name="ai_refuse">Refuse</string>
+    <string name="ai_allow_ten">Allow, and do not ask again for 10 minutes</string>
+    <string name="ai_not_done">This could not be done any more. The notes were changed since.</string>
+    <string name="ai_history">ChatGPT and Claude in this note</string>
+    <string name="ai_note_none">They have not opened or changed this note.</string>
+    <string name="tool_read_file">Read an attachment</string>
+    <string name="tool_tasks">Looked at the open tasks</string>
 </resources>

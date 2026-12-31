@@ -1,5 +1,13 @@
 package app.mynotes
 
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.Json
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 import android.content.Context
 import android.content.ContextWrapper
 import app.mynotes.cloud.CloudApi
@@ -206,6 +214,35 @@ class SyncTest {
         val b = Phone("B").join(); b.sync(); val other = a.api.info().devices.first { it.name == "B" }; a.api.signOut(other.id)
         assertEquals("signed_out", code { b.sync() }); assertEquals(listOf("N"), b.titles())
         a.api.changePassword("a new long password"); assertEquals("password", code { CloudApi(a.http, url!!).login(pw, "x") }); a.api.changePassword(pw)
+    }
+
+    /** Signs in as an AI would, and returns a function that calls a tool. */
+    private suspend fun assistant(p: Phone): (String, String) -> String {
+        val http = OkHttpClient.Builder().followRedirects(false).build(); val back = "http://localhost:3999/callback"; val verifier = "v".repeat(43)
+        fun send(path: String, body: okhttp3.RequestBody, token: String? = null) = http.newCall(okhttp3.Request.Builder().url(url + path).apply { if (token != null) header("Authorization", "Bearer $token") }.post(body).build()).execute()
+        fun form(vararg f: Pair<String, String>) = okhttp3.FormBody.Builder().apply { f.forEach { (k, v) -> add(k, v) } }.build()
+        fun String.field(k: String) = Json.parseToJsonElement(this).jsonObject[k]!!.jsonPrimitive.content
+        val json = "application/json".toMediaType()
+        val id = send("/register", """{"redirect_uris":["$back"]}""".toRequestBody(json)).use { it.body.string().field("client_id") }
+        val challenge = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()))
+        val code = send("/authorize", form("client_id" to id, "redirect_uri" to back, "response_type" to "code", "code_challenge" to challenge, "code_challenge_method" to "S256", "code" to p.api.aiCode().code, "access" to "write")).use { it.header("location")!!.toHttpUrl().queryParameter("code")!! }
+        val token = send("/token", form("grant_type" to "authorization_code", "code" to code, "client_id" to id, "redirect_uri" to back, "code_verifier" to verifier)).use { it.body.string().field("access_token") }
+        return { tool, args -> send("/mcp", """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"$tool","arguments":$args}}""".toRequestBody(json), token).use { r -> Json.parseToJsonElement(r.body.string()).jsonObject["result"]!!.jsonObject["content"]!!.jsonArray[0].jsonObject["text"]!!.jsonPrimitive.content } }
+    }
+
+    @Test fun largeChangesByTheAiWaitForThePhone() = test {
+        val a = Phone("A").join(); val ids = List(12) { a.add("Idea $it", text("one")) }; a.sync(); a.api.setAi(true)
+        val ai = assistant(a); val all = ids.joinToString(",", "[", "]") { "\"$it\"" }
+        assertTrue(ai("trash_notes", """{"notes":$all}""").contains("waiting for the user"))
+        assertEquals(1, a.sync().asks); assertEquals(12, a.titles().size)
+        val h = a.api.ai().held.single(); assertEquals(listOf("trash_notes", 12), listOf(h.tool, h.count))
+        assertEquals(false, a.api.decide(h.id, false).done); assertEquals(0, a.sync().asks); assertEquals(12, a.titles().size)
+        ai("trash_notes", """{"notes":$all}"""); assertEquals(true, a.api.decide(a.api.ai().held.single().id, true).done); a.sync(); assertEquals(0, a.titles().size)
+        a.api.undo(a.api.ai().log.first { it.undoable }.id); a.sync(); assertEquals(12, a.titles().size)
+        // What was done to one note can be looked up from that note.
+        ai("append_to_note", """{"note":"${ids[0]}","content":"two"}"""); a.sync(); assertEquals("one\ntwo", a.body(ids[0]))
+        assertEquals(listOf("append_to_note", "trash_notes"), a.api.history(ids[0]).filter { it.ok }.map { it.tool }); assertEquals(ids[0], a.api.history(ids[0]).first().note)
+        assertEquals(listOf("trash_notes"), a.api.history(ids[1]).filter { it.ok }.map { it.tool })
     }
 
     @Test fun fiveThousandNotes() = test {
