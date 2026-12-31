@@ -28,6 +28,8 @@ object Safety {
 
     /** Null when Claude may tap and type in this app, otherwise the reason why not. */
     fun whyNotTouch(packageName: String, label: String, isGame: Boolean): String? = when {
+        // Otherwise Claude could give itself more rights with the switches in the app.
+        packageName == BuildConfig.APPLICATION_ID -> "Only the user may change Screen Coach itself. Open another app first."
         isPrivate(packageName, label) -> "$label is a private app. Screen Coach never touches it."
         packageName in SYSTEM -> "Screen Coach never changes the phone's settings or permissions."
         // Mobile Legends and other online games suspend accounts for automated play.
