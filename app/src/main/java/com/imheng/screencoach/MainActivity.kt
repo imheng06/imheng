@@ -16,6 +16,7 @@ import android.os.PowerManager
 import android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS
 import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
 import android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION
+import android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS
 import android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
 import android.provider.Settings.canDrawOverlays
 import android.view.View
@@ -80,6 +81,13 @@ class MainActivity : AppCompatActivity() {
             isChecked = settings.control
             setOnCheckedChangeListener { _, on -> setControl(on) }
         }
+        find<CompoundButton>(R.id.telegram).run {
+            isChecked = settings.telegram
+            setOnCheckedChangeListener { _, on -> if (on != settings.telegram) setTelegram(on) }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { QuietLink.linked.collect { showTelegram(it) } }
+        }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { EyeService.state.collect(::showState) }
         }
@@ -131,6 +139,7 @@ class MainActivity : AppCompatActivity() {
                 settings.relay = Relay(address)
                 settings.linkCopied = false
                 settings.claudeWasHere = false
+                Hands.current?.settingsChanged()
                 showState(EyeService.state.value)
                 toast(R.string.relay_connected)
             }
@@ -160,6 +169,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setControl(on: Boolean) {
         settings.control = on
+        Hands.current?.settingsChanged()
         if (!on || Hands.current != null) return
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.hands_title)
@@ -168,6 +178,67 @@ class MainActivity : AppCompatActivity() {
             .setNeutralButton(R.string.open_app_info) { _, _ -> openSettings(ACTION_APPLICATION_DETAILS_SETTINGS) }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+
+    private enum class Missing { FLOAT, CONTROL, NEWS }
+
+    /** What the user was asked for last. After they did it, the next question follows by itself. */
+    private var askedFor: Missing? = null
+
+    private fun setTelegram(on: Boolean) {
+        settings.telegram = on
+        Hands.current?.settingsChanged()
+        showTelegram(QuietLink.linked.value)
+        if (on) askForMissing() else askedFor = null
+    }
+
+    private fun missing() = when {
+        !canDrawOverlays(this) -> Missing.FLOAT
+        !settings.control || Hands.current == null -> Missing.CONTROL
+        !TelegramNews.isAllowed(this) -> Missing.NEWS
+        else -> null
+    }
+
+    private fun askForMissing() {
+        askedFor = missing()
+        when (askedFor) {
+            Missing.FLOAT -> MaterialAlertDialogBuilder(this).setTitle(R.string.eye_title).setMessage(R.string.eye_help_restricted)
+                .setPositiveButton(R.string.open_settings) { _, _ -> openSettings(ACTION_MANAGE_OVERLAY_PERMISSION) }
+                .setNeutralButton(R.string.open_app_info) { _, _ -> openSettings(ACTION_APPLICATION_DETAILS_SETTINGS) }
+                .setNegativeButton(R.string.cancel, null).show()
+            Missing.CONTROL -> {
+                val control = find<CompoundButton>(R.id.control)
+                if (control.isChecked) setControl(true) else control.isChecked = true
+                if (missing() != Missing.CONTROL) askForMissing()
+            }
+            Missing.NEWS -> MaterialAlertDialogBuilder(this).setTitle(R.string.news_title).setMessage(R.string.news_help)
+                .setPositiveButton(R.string.open_settings) { _, _ -> startActivity(Intent(ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                .setNegativeButton(R.string.skip, null).show()
+            null -> Unit
+        }
+    }
+
+    /** The user comes back, perhaps from Android's settings. */
+    private fun continueTelegram() = lifecycleScope.launch {
+        // Android can take a moment to report the permission the user just gave.
+        delay(600)
+        Hands.current?.settingsChanged()
+        showTelegram(QuietLink.linked.value)
+        if (askedFor != null && missing() != askedFor) askForMissing()
+    }
+
+    /** Says what is still missing. STOP on the screen also switches this off, so the switch follows the setting. */
+    private fun showTelegram(linked: Boolean) {
+        find<CompoundButton>(R.id.telegram).isChecked = settings.telegram
+        find<TextView>(R.id.telegram_status).setText(
+            when {
+                !settings.telegram -> R.string.telegram_note
+                missing() == Missing.FLOAT || missing() == Missing.CONTROL -> R.string.telegram_unfinished
+                !linked && !EyeService.state.value.linked -> R.string.link_waiting
+                !TelegramNews.isAllowed(this) -> R.string.telegram_no_news
+                else -> R.string.telegram_ready
+            },
+        )
     }
 
     private fun openWeb(address: String, app: String? = null) = try {
@@ -184,6 +255,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        continueTelegram()
         if (eyeHelp?.isShowing != true) return
         lifecycleScope.launch {
             // Android can take a moment to report the permission the user just gave.

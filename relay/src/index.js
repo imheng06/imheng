@@ -44,7 +44,7 @@ async function connector(request, ctx, phone) {
     initialize: () => ({
       protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0],
       capabilities: { tools: {} },
-      serverInfo: { name: 'screen-coach', title: 'Screen Coach', version: '3.0.0' },
+      serverInfo: { name: 'screen-coach', title: 'Screen Coach', version: '3.3.0' },
       instructions: INSTRUCTIONS,
     }),
     ping: () => ({}),

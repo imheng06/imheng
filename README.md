@@ -4,7 +4,7 @@ Talk with Claude while you play or use your phone. Claude sees your screen durin
 
 Claude is the only AI in it. It costs nothing extra: it works with your own Claude app and the normal limits of your Claude plan.
 
-[ភាសាខ្មែរ](README.km.md) · [Permissions](#what-android-asks-and-why) · [Costs](#what-it-costs) · [Test report](TESTS.md)
+[ភាសាខ្មែរ](README.km.md) · [Telegram](#telegram) · [Permissions](#what-android-asks-and-why) · [Costs](#what-it-costs) · [Test report](TESTS.md)
 
 ## Install
 
@@ -62,6 +62,42 @@ Switch on **Let Claude control my phone** in the app and follow the two steps. T
 - The phone asks you before anything is sent, bought, paid or deleted.
 - Claude never touches bank and password apps, the settings of the phone, or games. Online games such as Mobile Legends [punish automatic play](https://www.mobilelegends.com/news/articleldetail?newsid=2729660), and you could lose your account.
 
+## Telegram
+
+Claude can find and read your Telegram chats, tell you what is new, summarise long chats and write answers, in Khmer and in English. It uses the official Telegram app on your phone. Screen Coach never signs in to Telegram and never sees your password, code or session.
+
+Set it up once, after [connecting Claude](#set-up-talking-once):
+
+1. In Screen Coach, switch on **Help me with Telegram** and follow the questions. The last one, about notifications, is only for new messages. You can skip it.
+2. If you added Screen Coach to Claude before version 3.3: open [Connectors](https://claude.ai/customize/connectors) in Claude, choose Screen Coach and check that **Read the open Telegram chat** is in the list. If not, remove the connector and add it again with **Copy my link**.
+3. Write to Claude in its app, or call it with the green eye and speak. You do not need to tap **Start** for writing.
+
+You can say, for example:
+
+- "What is new in my Telegram?"
+- "Summarise the group Football since yesterday."
+- "សូមអានសាររបស់ Dara ហើយសរសេរចម្លើយឱ្យខ្ញុំ។"
+
+What it does and does not do:
+
+| | |
+|---|---|
+| **Sending** | The phone shows you the chat and the whole message. Nothing is sent until you tap **Allow**. |
+| **Everything serious** | Joining, leaving, blocking, deleting, forwarding, pinning and every button that Screen Coach does not know: the phone asks you each time. |
+| **Your codes** | The chat in which Telegram sends codes for signing in is closed to Claude. Codes and passwords in other messages are replaced by "[code hidden]" when the message says that it is a code. |
+| **Where your messages go** | Only the chat that Claude opens: from your phone through your own connection to your own Claude, and they stay in that Claude conversation until you delete it. The connection keeps nothing. |
+| **When it is connected** | While the screen is on and unlocked. Without a call Claude can use only Telegram, not your other apps. |
+| **Stop** | Tap **STOP** at the top of the screen, or switch **Help me with Telegram** off. |
+
+Its limits:
+
+- Telegram opens in front of you while Claude reads, because Claude reads the screen. It cannot work in your pocket or on a locked phone.
+- Opening a chat marks its messages as seen. Asking for new messages does not.
+- It reads up to 15 screens at once. For very long chats Claude has to go on several times.
+- Pictures, voice messages and videos are not understood, only their captions. Secret chats cannot be read: Telegram hides them from other apps.
+- The language of Telegram should be English or Khmer.
+- Other people did not agree that an AI reads their messages. [Telegram's rules](https://core.telegram.org/api/terms) forbid programs that connect to Telegram to use its data for AI. Screen Coach does not connect to Telegram, it reads your own screen like a screen reader. Whether these rules also mean that is not clear. Use it for your own chats, and not for collecting other people's messages.
+
 ## Controls of the eye
 
 Hold the eye to open them. The size and place are remembered.
@@ -97,6 +133,7 @@ Nothing extra.
 | Notifications | For Pause, Stop and the hidden eye | Once |
 | Run in the background | So that the battery saver does not end your call. You can refuse. | Once |
 | Accessibility | So that Claude can tap and type. This permission is powerful: it lets the app read the screen and tap. | Only if you switch on phone control |
+| Read notifications | So that Claude can tell you about new Telegram messages. Screen Coach looks only at Telegram, only when Claude asks, and keeps nothing. | Only if you switch on help with Telegram. You can skip it. |
 | Internet | For the connection with Claude | Android does not ask |
 
 ## Privacy
@@ -110,6 +147,8 @@ Nothing extra.
 
 | You see | Do this |
 |---|---|
+| "A step is missing" under **Help me with Telegram** | Turn it off and on again and follow the questions. |
+| "Connecting…" under **Help me with Telegram** does not go away | Check the internet. If you pasted no link into Claude yet, do the [setup](#set-up-talking-once). |
 | The switch for the eye or for phone control is grey | Tap it once and tap OK. Go back to Screen Coach, tap **App info**, then ⋮ at the top right, then **Allow restricted settings**. Now turn the switch on. |
 | Claude does not greet you | Look into the Claude app: did you tap **Send**, and does Claude ask for permission to use Screen Coach? Choose **Always allow**. |
 | "Claude did not answer" | Tap the eye to call again. Perhaps your Claude limit is used up; the Claude app tells you until when. |

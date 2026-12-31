@@ -43,9 +43,7 @@ class ClaudeUsesThePhoneTest : LinkedPhoneTest() {
         assertTrue("control must be off at first", ask("open_app", "name" to "Practice").getString("error").contains("off"))
         Settings(app).control = true
         assertTrue(ask("press", "button" to "home").getString("error").contains("accessibility switch"))
-        device.executeShellCommand("settings put secure enabled_accessibility_services ${app.packageName}/${Hands::class.java.name}")
-        device.executeShellCommand("settings put secure accessibility_enabled 1")
-        waitUntil("the hands are not switched on") { Hands.current != null }
+        switchHandsOn()
 
         ask("open_app", "name" to "practice").text()
         waitForText("Practice app")

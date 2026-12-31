@@ -58,7 +58,7 @@ test('Claude sees the pictures of the phone and can act on it', async () => {
   const client = await claude();
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map((t) => t.name).sort(),
-    ['look_at_screen', 'open_app', 'press', 'read_screen', 'scroll', 'search', 'talk', 'tap', 'type_text']);
+    ['look_at_screen', 'new_messages', 'open_app', 'press', 'read_chat', 'read_screen', 'scroll', 'search', 'search_telegram', 'talk', 'tap', 'type_text']);
   assert.equal(tools.find((t) => t.name === 'look_at_screen').annotations.readOnlyHint, true);
 
   const look = await client.callTool({ name: 'look_at_screen', arguments: { seconds_back: 10 } });
@@ -71,7 +71,8 @@ test('Claude sees the pictures of the phone and can act on it', async () => {
 
   // Input that does not fit is refused without asking the phone.
   const questions = mine.asked.length;
-  for (const [name, args] of [['open_app', {}], ['press', { button: 'power' }], ['talk', { hang_up: 'yes' }], ['look_at_screen', { seconds_back: 99 }], ['pay', {}]]) {
+  for (const [name, args] of [['open_app', {}], ['press', { button: 'power' }], ['talk', { hang_up: 'yes' }], ['look_at_screen', { seconds_back: 99 }],
+    ['read_chat', { screens: 500 }], ['search_telegram', {}], ['pay', {}]]) {
     assert.equal((await client.callTool({ name, arguments: args })).isError, true, name);
   }
   assert.equal(mine.asked.length, questions);

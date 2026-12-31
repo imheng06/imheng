@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
+import android.text.method.ScrollingMovementMethod
 import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -36,6 +37,8 @@ class ControlFrame(context: Context, private val onStop: () -> Unit) {
 
     init {
         stop.setOnClickListener { onStop() }
+        // A long message can be read to its end before the user allows it.
+        question.findViewById<TextView>(R.id.question).movementMethod = ScrollingMovementMethod()
     }
 
     fun show() {
@@ -48,7 +51,7 @@ class ControlFrame(context: Context, private val onStop: () -> Unit) {
 
     /** False if the user says no, or says nothing for a while. */
     suspend fun ask(text: String): Boolean = try {
-        question.findViewById<TextView>(R.id.question).text = text
+        question.findViewById<TextView>(R.id.question).run { setText(text); scrollTo(0, 0) }
         add(question, window(MATCH_PARENT, WRAP_CONTENT, 0).apply { gravity = Gravity.CENTER })
         withTimeoutOrNull(PATIENCE_MS) {
             suspendCancellableCoroutine { answer ->
@@ -71,12 +74,13 @@ class ControlFrame(context: Context, private val onStop: () -> Unit) {
         width, height, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, FLAG_NOT_FOCUSABLE or flags, PixelFormat.TRANSLUCENT,
     )
 
+    // A window has its parent at once, but is "attached" only after it was drawn: too late for two calls in a row.
     private fun add(view: View, params: WindowManager.LayoutParams) {
-        if (!view.isAttachedToWindow) windows.addView(view, params)
+        if (view.parent == null) windows.addView(view, params)
     }
 
     private fun remove(view: View) {
-        if (view.isAttachedToWindow) windows.removeViewImmediate(view)
+        if (view.parent != null) windows.removeViewImmediate(view)
     }
 
     private companion object {
