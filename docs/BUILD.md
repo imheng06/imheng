@@ -41,5 +41,7 @@ Keep `mynotes-release.jks` in two places that are not this repository, and its p
 
 ## Next version
 
-Raise `versionCode` and `versionName` in `app/build.gradle.kts`. If the database changes, raise its version in
+Raise `versionCode` and `versionName` in `app/build.gradle.kts`, never change `applicationId`, and sign with the same key, so
+that the new version installs over the old one and keeps everything. Try it with `adb install -r` over the previous version.
+If the database changes, raise its version in
 `AppDatabase.kt` and add a migration; the schemas in `app/schemas` are the reference for testing it.

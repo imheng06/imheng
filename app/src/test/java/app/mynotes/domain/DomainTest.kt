@@ -72,4 +72,10 @@ class DomainTest {
         assertTrue(parts.all { it.plainText.length <= 100 })
         assertEquals(d.plainText.replace("\n", ""), parts.joinToString("") { it.plainText }.replace("\n", ""))
     }
+
+    @Test fun titlesInOrderWithIcons() {
+        val l = listOf("Inbox", "10. End", "", "២. ផែនការ", "1. Rules", "ខ", "ក", "3")
+        assertEquals(listOf("1. Rules", "២. ផែនការ", "3", "10. End", "Inbox", "ក", "ខ", ""), l.sortedWith(Titles.order(java.util.Locale.ENGLISH)))
+        assertEquals(listOf("📜", "📚", "📖", "📁", "🎯", "📄", "📄", "📄"), listOf("1. Rules for all", "2. Shared knowledge", "4. Guide", "AI Workspace", "ផែនការ 2027", "Planet", "Overruled", "").map(Titles::icon))
+    }
 }

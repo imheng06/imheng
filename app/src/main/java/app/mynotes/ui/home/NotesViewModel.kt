@@ -123,6 +123,7 @@ class NotesViewModel(private val c: AppContainer, val place: Place) : ViewModel(
 
     fun setSort(s: SortOrder) = viewModelScope.launch { c.settings.setSort(s) }
     fun setView(v: ViewMode) = viewModelScope.launch { c.settings.setView(v) }
+    fun setTitles(folder: String, on: Boolean) = viewModelScope.launch { c.settings.setTitles(folder, on) }
     fun setSimple(v: Boolean) = viewModelScope.launch { c.settings.setSimpleList(v) }
     fun openFolder(id: String, open: Boolean) = viewModelScope.launch { c.settings.openFolder(id, open) }
     fun setGroup(v: Boolean) = viewModelScope.launch { c.settings.setGroupByDate(v) }

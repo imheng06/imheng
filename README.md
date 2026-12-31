@@ -15,10 +15,17 @@ notes you allow (inside the app, or through ChatGPT and Claude).
 
 ## Install
 
-1. Copy `MyNotes-1.0.0.apk` to the phone and tap it in the file manager.
+1. Copy `MyNotes-1.0.1.apk` to the phone and tap it in the file manager.
 2. Android asks whether this app may install unknown apps: allow it for that file manager, then tap Install.
    You can turn the permission off again afterwards.
 3. Open MyNotes. Once you have notes, make a first backup under Settings > Backup and restore.
+
+## Update
+
+Tap the new APK and then **Update**. Do not uninstall the old version: notes, settings, folders and the cloud sign-in
+stay as they are, and nothing has to be restored. This works because every version has the same app id, the same signing key
+and a higher version number. If Android offers **Install** instead of **Update**, or says that the app was not installed,
+stop there and do not uninstall anything.
 
 To move notes from another notes app: open the note there, tap Share, choose MyNotes, check the preview, Import.
 

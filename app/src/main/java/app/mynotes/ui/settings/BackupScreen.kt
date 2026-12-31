@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -156,9 +157,9 @@ fun BackupScreen(vm: BackupViewModel, back: () -> Unit) {
             is BackupUi.Preview -> PreviewPart(u, vault, vm)
             else -> {
                 when (u) {
-                    is BackupUi.Exported -> Notice(stringResource(R.string.backup_done, u.r.notes, u.r.folders, u.r.files) + (if (u.r.missingFiles > 0) "\n" + stringResource(R.string.backup_missing, u.r.missingFiles) else "") + (if (u.r.money > 0) "\n" + stringResource(R.string.money_backed_up, u.r.money) else ""))
+                    is BackupUi.Exported -> Notice(stringResource(R.string.backup_done, pluralStringResource(R.plurals.n_notes, u.r.notes, u.r.notes), u.r.folders, pluralStringResource(R.plurals.n_files, u.r.files, u.r.files)) + (if (u.r.missingFiles > 0) "\n" + stringResource(R.string.backup_missing, u.r.missingFiles) else "") + (if (u.r.money > 0) "\n" + stringResource(R.string.money_backed_up, u.r.money) else ""))
                     is BackupUi.Restored -> Notice(
-                        stringResource(R.string.restore_done, u.r.added + u.r.copied + u.r.replaced, u.r.skipped) +
+                        stringResource(R.string.restore_done, (u.r.added + u.r.copied + u.r.replaced).let { n -> pluralStringResource(R.plurals.n_notes, n, n) }, u.r.skipped) +
                             (if (u.r.money > 0) "\n" + stringResource(R.string.money_restored, u.r.money) else "") + (if (u.r.adoptedVault) "\n" + stringResource(R.string.restore_vault) else "") + (if (u.r.privateSkipped > 0) "\n" + stringResource(R.string.restore_private_skipped, u.r.privateSkipped) else ""),
                     )
                     is BackupUi.Failed -> Notice(if (u.export) stringResource(R.string.backup_failed, stringResource(u.text)) else stringResource(u.text), true)

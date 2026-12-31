@@ -238,6 +238,53 @@ class ScreensTest {
         assertTrue(inner.isNotEmpty())
     }
 
+    @Test fun subfoldersAreAList() {
+        RuntimeEnvironment.setQualifiers("+night")
+        val top = runBlocking {
+            val t = c.folders.create("Workspace", null, 1)
+            listOf("Shared documents for the whole team and its partners" to 3, "Inbox" to 0, "គំនិតអាជីវកម្ម" to 5, "Plans" to 4).forEachIndexed { i, (n, col) -> val f = c.folders.create(n, t.id, col); repeat(i * 4) { c.notes.create("$n $it", Markdown.parse("x"), f.id) } }
+            c.notes.create("Rules", Markdown.parse("Read this page before you work here."), t.id); c.notes.create("Guide", Markdown.parse("How to use it every day."), t.id); t.id
+        }
+        // A folder with folders starts as titles only; the list with cards is one of the other views.
+        start(); tap("Workspace"); see("Rules"); ui.onAllNodesWithText("How to use it every day.").assertCountEquals(0); icon(R.string.view_change); tap(str(R.string.view_list))
+        see("Rules"); see("Inbox"); see("12"); shot("subfolders")
+        // One below the other, over the whole width, and the number of notes at the end of the row.
+        fun at(t: String) = ui.onNodeWithText(t, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue(at("Inbox").bottom < at("Plans").top); assertEquals(at("Inbox").left, at("Plans").left, 1f); assertTrue(at("12").left > at("Plans").right)
+        // Closed, the notes come up; it stays closed the next time.
+        val before = at("Rules").top; icon(R.string.collapse); ui.waitUntil(10_000) { ui.onAllNodesWithText("Inbox").fetchSemanticsNodes().isEmpty() }; assertTrue(at("Rules").top < before); shot("subfolders_closed")
+        icon(R.string.back); tap("Workspace"); see("Rules"); ui.onAllNodesWithText("Inbox").assertCountEquals(0)
+        icon(R.string.expand); see("Inbox"); ui.onNodeWithText("Plans").performTouchInput { longClick() }; see(str(R.string.move_up)); shot("subfolders_menu"); tap(str(R.string.move_up))
+        ui.waitUntil(10_000) { runBlocking { c.folders.currentTree().childrenOf(top).map { it.name }.take(2) == listOf("Plans", "Inbox") } }
+        tap("Plans"); see("Plans 11"); icon(R.string.back); see("Rules")
+    }
+
+    @Test fun titlesOnly() {
+        RuntimeEnvironment.setQualifiers("+night")
+        val inner = runBlocking {
+            val t = c.folders.create("Workspace", null, 1); val d = c.folders.create("3. Shared documents", t.id, 3); c.folders.create("Inbox", t.id, 3)
+            for (n in listOf("10. Archive", "4. Guide for the team", "Workspace", "2. Shared knowledge", "1. Rules for everybody")) c.notes.create(n, Markdown.parse("What stands inside is not shown."), t.id)
+            c.notes.setIcon(c.notes.create("Marketing", Markdown.parse("x"), t.id).id, "\uD83D\uDE80"); c.notes.create("In documents", Markdown.parse("Text below."), d.id); d.id
+        }
+        start(); tap("Workspace"); see("1. Rules for everybody"); shot("titles")
+        // Only titles: one line each, close together, numbers in their order, folders among the notes.
+        val rows = listOf("1. Rules for everybody", "2. Shared knowledge", "3. Shared documents", "4. Guide for the team", "10. Archive", "Inbox", "Marketing")
+        fun at(t: String) = ui.onNodeWithText(t).fetchSemanticsNode().boundsInRoot
+        val density = app.resources.displayMetrics.density
+        rows.zipWithNext { x, y -> assertEquals("$x, $y", 38f, (at(y).top - at(x).top) / density, 1.5f) }
+        assertTrue(ui.onAllNodesWithText("Workspace").fetchSemanticsNodes().map { it.boundsInRoot.top }.max() < at(rows[0]).top)
+        for (t in listOf("What stands inside", str(R.string.today), str(R.string.folders), "6 ")) ui.onAllNodesWithText(t, substring = true).assertCountEquals(0)
+        // Holding a title selects it as in the other lists, a tap opens the note or the folder.
+        ui.onNodeWithText("Marketing").performTouchInput { longClick() }; see(app.resources.getQuantityString(R.plurals.n_selected, 1, 1)); tap("10. Archive"); see(app.resources.getQuantityString(R.plurals.n_selected, 2, 2)); shot("titles_selected"); icon(R.string.close)
+        tap("4. Guide for the team"); fields(); icon(R.string.back); see("Inbox")
+        ui.onNodeWithText("3. Shared documents").performTouchInput { longClick() }; see(str(R.string.new_subfolder)); tap(str(R.string.pin)); ui.waitUntil(10_000) { runBlocking { c.folders.get(inner)!!.pinned } }; ui.waitUntil(10_000) { at("3. Shared documents").top < at("1. Rules for everybody").top }
+        // A folder without folders keeps its list; the choice is remembered for each folder.
+        tap("3. Shared documents"); see("Text below."); icon(R.string.view_change); tap(str(R.string.view_titles)); ui.waitUntil(10_000) { ui.onAllNodesWithText("Text below.").fetchSemanticsNodes().isEmpty() }; see("In documents")
+        icon(R.string.back); icon(R.string.view_change); tap(str(R.string.view_list)); see("What stands inside"); assertEquals(2, runBlocking { c.settings.now() }.titleFolders.size)
+        icon(R.string.view_change); tap(str(R.string.view_grid)); ui.waitUntil(10_000) { runBlocking { c.settings.now() }.view.name == "GRID" }
+        ui.onAllNodesWithText("10. Archive").onFirst().performTouchInput { longClick() }; see(app.resources.getQuantityString(R.plurals.n_selected, 1, 1))
+    }
+
     @Test fun writeANoteFromScratch() {
         start(); icon(R.string.new_note); tap(str(R.string.create_text)); fields()
         s.onActivity { a -> val f = find(a.window.decorView)!!; assertTrue("ready to type", f.body.isFocused); f.title.setText("My first note"); f.body.text.insert(0, "- buy milk\nand eggs") }

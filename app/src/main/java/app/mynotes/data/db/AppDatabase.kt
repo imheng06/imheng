@@ -95,7 +95,8 @@ class SearchHit(val id: String, val score: Int)
 @Dao
 interface FolderDao {
     @Query("SELECT * FROM folders ORDER BY pinned DESC, position, name COLLATE NOCASE") fun observeAll(): Flow<List<FolderEntity>>
-    @Query("SELECT * FROM folders") suspend fun all(): List<FolderEntity>
+    /** In the order of the screen, because moving a folder up or down starts from it. */
+    @Query("SELECT * FROM folders ORDER BY pinned DESC, position, name COLLATE NOCASE") suspend fun all(): List<FolderEntity>
     @Query("SELECT * FROM folders WHERE id = :id") suspend fun get(id: String): FolderEntity?
     @Insert suspend fun insert(f: FolderEntity)
     @Update suspend fun update(f: FolderEntity)
