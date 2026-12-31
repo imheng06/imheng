@@ -74,12 +74,13 @@ class ControlFrame(context: Context, private val onStop: () -> Unit) {
         width, height, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, FLAG_NOT_FOCUSABLE or flags, PixelFormat.TRANSLUCENT,
     )
 
+    // A window has its parent at once, but is "attached" only after it was drawn: too late for two calls in a row.
     private fun add(view: View, params: WindowManager.LayoutParams) {
-        if (!view.isAttachedToWindow) windows.addView(view, params)
+        if (view.parent == null) windows.addView(view, params)
     }
 
     private fun remove(view: View) {
-        if (view.isAttachedToWindow) windows.removeViewImmediate(view)
+        if (view.parent != null) windows.removeViewImmediate(view)
     }
 
     private companion object {
