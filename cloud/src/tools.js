@@ -91,8 +91,9 @@ class View {
 
 const cleanTitle = (s) => s.replace(/\s*\n\s*/g, " ").trim().slice(0, MAX_TITLE);
 const cleanName = (s) => { const n = s.replace(/\s+/g, " ").trim().slice(0, 80); if (!n) throw new Refused("The folder needs a name."); return n; };
-const label = (n) => (n.title || (n.doc && readDoc(n.doc).map(textOf).find((t) => t.trim())) || "(untitled)").trim().slice(0, 80);
-const names = (l) => l.map(label).join(", ");
+/** What the user would call the note: its title, else its first words, else the name of its first file. */
+const label = (n, v) => (n.title || (n.doc && readDoc(n.doc).map(textOf).find((t) => t.trim())) || v.files(n.id)[0]?.name || "(untitled)").trim().slice(0, 80);
+const names = (l, v) => l.map((n) => label(n, v)).join(", ");
 
 function content(s) { const b = parse(s ?? ""); if (plain(b).length > MAX_CHARS) throw new Refused(`The text is too long: a note can hold ${MAX_CHARS} characters.`); return b; }
 const blank = (blocks) => blocks.every((b) => !b.o && b.t !== "hr" && !textOf(b).trim());
@@ -144,7 +145,7 @@ const tools = {
     hits.sort((x, y) => y[0] - x[0] || y[1].updatedAt - x[1].updatedAt);
     return { result: { total: hits.length, notes: hits.slice(0, Math.min(Math.max(a.limit ?? 20, 1), 100)).map(([, n, t]) => ({ ...v.describe(n), preview: undefined, match: snippet(t, words) })) }, summary: a.query.slice(0, 80) };
   } },
-  read_note: { run(v, a) { const n = v.note(a.note); return { result: pageOf(v, n, a.offset ?? 0), summary: label(n) }; } },
+  read_note: { run(v, a) { const n = v.note(a.note); return { result: pageOf(v, n, a.offset ?? 0), summary: label(n, v) }; } },
   read_folder: { run(v, a) {
     const f = v.folder(a.folder, true), scope = v.below([f.id]), l = v.list().filter((n) => scope.has(n.folderId)), out = []; let size = 0, i = a.offset ?? 0;
     for (; i < l.length && (!out.length || size < PAGE); i++) { const p = pageOf(v, l[i], 0); v.opened.add(l[i].id); size += p.content.length; out.push(p); }
@@ -155,7 +156,7 @@ const tools = {
     if (hit.length !== 1) throw new Refused(hit.length ? `Several attachments are called "${a.attachment}". Use one of these ids: ${hit.map((f) => f.id).join(", ")}` : `This note has no attachment "${a.attachment}". It has: ${l.map((f) => `"${f.name ?? ""}"`).join(", ") || "none"}`);
     const [f] = hit, t = f.text ?? "";
     if (!t) throw new Refused("No text is known for this attachment. The user can have it read in the MyNotes app.");
-    return { result: { note: n.id, name: f.name ?? "", type: f.mime, text: t.slice(from, from + PAGE), ...(from + PAGE < t.length ? { nextOffset: from + PAGE, totalLength: t.length } : {}) }, summary: `${f.name ?? ""} (${label(n)})` };
+    return { result: { note: n.id, name: f.name ?? "", type: f.mime, text: t.slice(from, from + PAGE), ...(from + PAGE < t.length ? { nextOffset: from + PAGE, totalLength: t.length } : {}) }, summary: `${f.name ?? ""} (${label(n, v)})` };
   } },
   list_tasks: { run(v, a) {
     const f = a.folder && v.folder(a.folder), scope = f && v.below([f.id]), which = a.status ?? "open", from = a.offset ?? 0, out = []; let tasks = 0, notes = 0;
@@ -184,7 +185,7 @@ const tools = {
       }
     }
     pairs.sort((x, y) => y[0] - x[0]);
-    return { result: pairs.slice(0, 50).map(([s, x, y]) => ({ similarity: Math.round(s * 100) + "%", notes: ref ? [v.describe(y)] : [v.describe(x), v.describe(y)] })), summary: ref ? label(ref) : "" };
+    return { result: pairs.slice(0, 50).map(([s, x, y]) => ({ similarity: Math.round(s * 100) + "%", notes: ref ? [v.describe(y)] : [v.describe(x), v.describe(y)] })), summary: ref ? label(ref, v) : "" };
   } },
 
   create_folder: { write: true, run(v, a) {
@@ -212,24 +213,24 @@ const tools = {
     if (!title && blank(blocks)) throw new Refused("The note would be empty.");
     // The same request sent twice, for example after a lost answer, creates one note.
     const doc = writeDoc(blocks), twin = v.list().find((n) => n.title === title && n.doc === doc && (n.folderId ?? null) === (f?.id ?? null) && n.createdAt > v.now - 600e3);
-    if (twin) return { result: { id: twin.id, title, version: twin.ver, status: "exists already" }, summary: label(twin) };
+    if (twin) return { result: { id: twin.id, title, version: twin.ver, status: "exists already" }, summary: label(twin, v) };
     const n = { id: crypto.randomUUID(), ...(f ? { folderId: f.id } : {}), title, doc, createdAt: v.now, updatedAt: v.now };
     const ver = v.store("n:" + n.id, n, true);
-    return { result: { id: n.id, title, folder: f && v.path(f.id), version: ver, status: "created" }, summary: label(n) };
+    return { result: { id: n.id, title, folder: f && v.path(f.id), version: ver, status: "created" }, summary: label(n, v) };
   } },
-  append_to_note: { write: true, run(v, a) { const n = v.note(a.note), ver = v.save(n, n.title ?? "", append(readDoc(n.doc), content(a.content))); return { result: { id: n.id, title: n.title, version: ver, status: "added" }, summary: label(n) }; } },
+  append_to_note: { write: true, run(v, a) { const n = v.note(a.note), ver = v.save(n, n.title ?? "", append(readDoc(n.doc), content(a.content))); return { result: { id: n.id, title: n.title, version: ver, status: "added" }, summary: label(n, v) }; } },
   replace_in_note: { write: true, run(v, a) {
     const n = v.note(a.note), md = render(readDoc(n.doc)), c = a.old ? md.split(a.old).length - 1 : 0;
     if (c !== 1) throw new Refused(c ? `That text occurs ${c} times. Include more of the text around it.` : "That text is not in the note exactly like this. Read the note again.");
     const ver = v.save(n, n.title ?? "", content(md.replace(a.old, () => a.new)));
-    return { result: { id: n.id, title: n.title, version: ver, status: "saved" }, summary: label(n) };
+    return { result: { id: n.id, title: n.title, version: ver, status: "saved" }, summary: label(n, v) };
   } },
   edit_note: { write: true, destructive: true, run(v, a) {
     const n = v.note(a.note);
     if (a.title === undefined && a.content === undefined) throw new Refused("Give a new title, new content, or both.");
     if (a.content !== undefined && a.version !== n.ver) throw new Refused(`The note changed since you read it (it is at version ${n.ver} now). Read it again and repeat the change on the new text.`);
     const ver = v.save(n, a.title ?? n.title ?? "", a.content === undefined ? readDoc(n.doc) : content(a.content));
-    return { result: { id: n.id, title: a.title ?? n.title, version: ver, status: "saved" }, summary: label({ title: a.title ?? n.title }) };
+    return { result: { id: n.id, title: a.title ?? n.title, version: ver, status: "saved" }, summary: label({ ...n, title: a.title ?? n.title }, v) };
   } },
   update_checklist: { write: true, run(v, a) {
     const n = v.note(a.note); let b = readDoc(n.doc); const missing = [];
@@ -241,20 +242,20 @@ const tools = {
     const add = (a.add ?? []).map((t) => ({ ...line(t.replace(/\s*\n\s*/g, " ").trim(), "cb") })).filter((x) => x.s);
     if (add.length) { const last = b.findLastIndex((x) => x.t === "cb"); b = last < 0 ? append(b, add) : [...b.slice(0, last + 1), ...add, ...b.slice(last + 1)]; }
     const ver = v.save(n, n.title ?? "", b);
-    return { result: { id: n.id, version: ver, checklist: normalize(b).filter((x) => x.t === "cb").map((x) => ({ text: textOf(x), checked: !!x.c })) }, summary: label(n) };
+    return { result: { id: n.id, version: ver, checklist: normalize(b).filter((x) => x.t === "cb").map((x) => ({ text: textOf(x), checked: !!x.c })) }, summary: label(n, v) };
   } },
   change_tags: { write: true, run(v, a) {
     const l = a.notes.map((x) => v.note(x));
     const out = l.map((n) => { const r = changeTags(n.title ?? "", readDoc(n.doc), a.add ?? [], a.remove ?? []); v.save(n, r.title, r.blocks); return { id: n.id, title: r.title, tags: tagsOf(r.title, normalize(r.blocks)) }; });
-    return { result: out, summary: [...(a.add ?? []).map((t) => "+" + t), ...(a.remove ?? []).map((t) => "−" + t)].join(" ") + ": " + names(l) };
+    return { result: out, summary: [...(a.add ?? []).map((t) => "+" + t), ...(a.remove ?? []).map((t) => "−" + t)].join(" ") + ": " + names(l, v) };
   } },
-  move_notes: { write: true, run(v, a) { const f = v.target(a.folder), l = a.notes.map((x) => v.note(x)); for (const n of l) { const m = { ...n }; if (f) m.folderId = f.id; else delete m.folderId; v.store("n:" + n.id, m); } return { result: { moved: l.length, folder: f && v.path(f.id) }, summary: names(l) + " → " + (f?.name ?? "—") }; } },
-  pin_note: { write: true, run(v, a) { const n = v.note(a.note); v.store("n:" + n.id, { ...n, pinned: a.pinned || undefined }); return { result: { id: n.id, pinned: a.pinned }, summary: label(n) }; } },
-  archive_notes: { write: true, run(v, a) { const l = a.notes.map((x) => v.note(x)); for (const n of l) v.store("n:" + n.id, { ...n, archived: a.archived || undefined, ...(a.archived ? { pinned: undefined } : {}) }); return { result: { notes: l.length, archived: a.archived }, summary: names(l) }; } },
+  move_notes: { write: true, run(v, a) { const f = v.target(a.folder), l = a.notes.map((x) => v.note(x)); for (const n of l) { const m = { ...n }; if (f) m.folderId = f.id; else delete m.folderId; v.store("n:" + n.id, m); } return { result: { moved: l.length, folder: f && v.path(f.id) }, summary: names(l, v) + " → " + (f?.name ?? "—") }; } },
+  pin_note: { write: true, run(v, a) { const n = v.note(a.note); v.store("n:" + n.id, { ...n, pinned: a.pinned || undefined }); return { result: { id: n.id, pinned: a.pinned }, summary: label(n, v) }; } },
+  archive_notes: { write: true, run(v, a) { const l = a.notes.map((x) => v.note(x)); for (const n of l) v.store("n:" + n.id, { ...n, archived: a.archived || undefined, ...(a.archived ? { pinned: undefined } : {}) }); return { result: { notes: l.length, archived: a.archived }, summary: names(l, v) }; } },
   trash_notes: { write: true, destructive: true, run(v, a) {
     if (a.notes.length > 20) throw new Refused("At most 20 notes at once, so that the user can check them.");
     const l = a.notes.map((x) => v.note(x)); for (const n of l) v.store("n:" + n.id, { ...n, deletedAt: v.now });
-    return { result: { movedToTrash: l.length, recoverableDays: 30 }, summary: names(l) };
+    return { result: { movedToTrash: l.length, recoverableDays: 30 }, summary: names(l, v) };
   } },
 };
 

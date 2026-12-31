@@ -3,6 +3,7 @@ package app.mynotes
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.mynotes.backup.*
 import app.mynotes.data.db.AppDatabase
+import app.mynotes.data.db.MoneyEntry
 import app.mynotes.domain.*
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
@@ -142,5 +143,26 @@ class BackupTest {
         }
         assertTrue(runCatching { b.backup.restore(dying, null, v, ConflictPolicy.KEEP_BOTH) }.isFailure)
         assertEquals(0, b.notes.active.first().size); assertEquals(0, b.folders.currentTree().folders.size)
+    }
+
+    @Test fun theMoneyBookMovesToo() = test {
+        val day = java.time.LocalDate.of(2026, 3, 15); fun entry(id: String, amount: Long, note: String) = MoneyEntry(id, 1, amount, "USD", "e-food", "a-cash", day = day.toEpochDay().toInt(), minute = 5, note = note, createdAt = 0, updatedAt = 0)
+        a.money.open(day); a.money.saveName("e-food", 1, "អាហារ", "🍚"); val own = a.money.saveName(null, 1, "Cat", "🐈")
+        val photo = a.files.commit(a.files.stage("receipt".byteInputStream()))
+        a.money.save(entry("one", 1_250, "Lunch").copy(photo = photo), null, day); a.money.save(entry("two", 900, "Cat food").copy(category = own), Every.MONTH, day)
+        suspend fun all(c: AppContainer) = c.db.money().all().associate { it.id to it.amount }
+        val x = export(a, "pw"); assertEquals(2, b.backup.inspect(x.inputStream(), "pw").manifest.money)
+        assertEquals(2, restore(b, x, "pw").money); assertEquals(mapOf("one" to 1_250L, "two" to 900L), all(b))
+        assertEquals("receipt", b.files.file(b.money.get("one")!!.photo!!).readText()); assertEquals("អាហារ", b.db.money().names().first { it.id == "e-food" }.name); assertTrue(b.db.money().names().any { it.id == own }); assertEquals(1, b.db.money().repeats().size)
+        // The photo survives the cleaning at the start of the app.
+        b.files.file(b.money.get("one")!!.photo!!).setLastModified(0); b.notes.sweepFiles(); assertTrue(b.files.file(b.money.get("one")!!.photo!!).isFile)
+        // Again changes nothing. What was changed later on the phone stays, whatever is chosen for notes: an amount must not be counted twice.
+        assertEquals(0, restore(b, x, "pw").money)
+        b.money.save(b.money.get("one")!!.copy(amount = 2_000), null, day); for (p in ConflictPolicy.entries) assertEquals(0, restore(b, x, "pw", p).money)
+        assertEquals(mapOf("one" to 2_000L, "two" to 900L), all(b))
+        // Both phones write next month's entry by themselves. It is one entry.
+        val next = day.plusMonths(1); a.money.open(next); b.money.open(next); assertEquals(3, all(b).size); restore(b, export(a)); assertEquals(3, all(b).size)
+        // A backup of some folders is about notes only.
+        val part = ByteArrayOutputStream().also { a.backup.export(it, null, setOf("")) }.toByteArray(); assertEquals(0, b.backup.inspect(part.inputStream(), null).manifest.money)
     }
 }

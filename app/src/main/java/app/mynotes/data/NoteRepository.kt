@@ -232,7 +232,7 @@ class NoteRepository(
     suspend fun purgeExpired() = deleteForever(dao.expired(now() - TRASH_DAYS * DAY))
 
     /** Removes files nothing refers to any more, left behind by a crash. */
-    suspend fun sweepFiles() = withContext(Dispatchers.IO) { files.sweep(att.allFileNames().toSet()) }
+    suspend fun sweepFiles() = withContext(Dispatchers.IO) { files.sweep(att.allFileNames().toSet() + db.money().photos().map { it.photo }) }
 
     // --- Private notes -----------------------------------------------------------------------------------
 

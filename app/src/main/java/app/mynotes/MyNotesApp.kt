@@ -22,6 +22,7 @@ import app.mynotes.media.Recorder
 import app.mynotes.media.Speech
 import app.mynotes.data.FolderRepository
 import app.mynotes.data.Inbox
+import app.mynotes.data.MoneyRepository
 import app.mynotes.data.NoteRepository
 import app.mynotes.data.SettingsStore
 import app.mynotes.data.db.AppDatabase
@@ -61,6 +62,7 @@ class AppContainer(val app: Context, val db: AppDatabase = AppDatabase.open(app)
     val files = AttachmentStore(app, vault)
     val notes = NoteRepository(db, files, vault)
     val folders = FolderRepository(db)
+    val money = MoneyRepository(db, files)
     val backup = BackupManager(db, notes, files, vault, BuildConfig.VERSION_NAME)
     val importer = ImportManager(app.contentResolver, notes, files)
     val sync = SyncEngine(db, files, vault)

@@ -227,7 +227,7 @@ fun NotesScreen(vm: NotesViewModel, nav: HomeNav) {
                 }
                 if (home) full("asks") {
                     val asks = LocalContext.current.container.cloud.state.collectAsStateWithLifecycle().value.report.asks
-                    if (asks > 0) Surface({ nav.go("ai") }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer) { Text(stringResource(R.string.ai_asks), Modifier.padding(14.dp), MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.bodyMedium) }
+                    if (asks > 0) Surface({ nav.go("ai") }, Modifier.padding(top = 8.dp).fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer) { Text(stringResource(R.string.ai_asks), Modifier.padding(14.dp), MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.bodyMedium) }
                 }
                 if (home || inside.isNotEmpty()) full("folders") {
                     FolderStrip(inside, u.counts, carry, menuFor, { menuFor = it }, vm, nav.folder, { dialog = "add" }, dialog == "add", { dialog = if (it == "smart") null.also { nav.go("smart/new") } else it }) { f, d -> if (d == "smart") nav.go("smart/${f.id}") else dialog = "$d:${f.id}" }

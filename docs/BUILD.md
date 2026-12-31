@@ -3,10 +3,22 @@
 Needs JDK 21 and the Android SDK (platform 36, build-tools 36.0.0). `local.properties` must contain `sdk.dir=…`.
 
 ```
+tools/fetch-libs.sh                  # once: the speech library and the English speech model (about 160 MB)
 ./gradlew :app:testDebugUnitTest     # tests
-./gradlew :app:assembleDebug         # app/build/outputs/apk/debug/app-debug.apk ("MyNotes" next to the real one)
+./gradlew :app:assembleDebug         # app/build/outputs/apk/debug/app-debug.apk, installs next to the real one
 ./gradlew :app:assembleRelease       # app/build/outputs/apk/release/app-release.apk
 ./gradlew :app:testDebugUnitTest --tests '*ScreensTest' -Pshots.dir=/some/folder   # pictures of every screen
+```
+
+The release contains only the processor type of current phones (arm64). `assembleEmulator` makes the same app for
+an emulator on a computer (x86_64).
+
+The tests of sync and of the assistant need the server. Without `-Pcloud.url` they are skipped, not passed:
+
+```
+cd cloud && npm ci && npx wrangler dev --config test/wrangler.jsonc --port 8792 --var SETUP_CODE:test-setup-code-1234
+./gradlew :app:testDebugUnitTest -Pcloud.url=http://127.0.0.1:8792      # in a second window
+cd cloud && npm test                                                    # tests of the server; it starts its own
 ```
 
 ## Signing

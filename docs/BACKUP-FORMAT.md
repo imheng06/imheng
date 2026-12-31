@@ -5,12 +5,25 @@ File name `MyNotes-YYYY-MM-DD.mynotes`. Without a password it is an ordinary ZIP
 | Entry, in this order | Content |
 |---|---|
 | `manifest.json` | `format` = `mynotes-backup`, `version`, `createdAt` (ms), `appVersion`, counts of `notes`, `folders`, `files`, `fileBytes`, `privateNotes`, and `vault` if there are private notes |
-| `folders.json` | list of `id, parentId, name, color, pinned, aiHidden, createdAt, updatedAt` |
-| `files/<attachment id>` | the pictures and PDFs, unchanged; those of private notes are encrypted |
-| `notes.jsonl` | one JSON object per line: `id, folderId, title, doc, pinned, createdAt, updatedAt, deletedAt, files[]`; private notes have `private`, `head` and `cipher` instead of title and doc |
+| `folders.json` | list of `id, parentId, name, color, pinned, aiHidden, rule, position, icon, createdAt, updatedAt`; `rule` holds the filters of a Smart Folder |
+| `files/<attachment id>` | pictures, PDFs, recordings, drawings and other files, unchanged; those of private notes are encrypted |
+| `notes.jsonl` | one JSON object per line: `id, folderId, title, doc, icon, pinned, archived, position, paper, createdAt, updatedAt, deletedAt, files[]`; private notes have `private`, `head` and `cipher` instead of title, icon and doc |
 | `checksums.json` | SHA-256 of every entry above. It comes last: without it the file is incomplete |
 
-`doc` is itself JSON: `{"v":1,"b":[{"t":"p|h|ul|ol|cb","c":true,"s":[{"x":"text","b":true,"i":true,"u":true}]}]}`.
+A file in `files[]` has `id, name, mime, size, sha256, width, height, createdAt`, `ref` (how the text refers to it),
+`parentId` (the `ref` of the file a drawing lies on), `text` (what was read or heard in it) and `extra` (for example
+the length of a recording). `partial` in the manifest means that only some folders were chosen.
+
+`doc` is itself JSON: `{"v":1,"b":[…]}` with one entry per line of the note:
+
+- `t` kind: `p` text, `t` title, `h` heading, `sh` subheading, `m` monospaced, `q` quote, `ul` bullets, `ud` dashes,
+  `ol` numbers, `cb` checklist, `hr` divider, `o` object. `c` ticked, `n` indentation, `a` alignment (`s`, `c`, `e`),
+  `f` the section below is collapsed.
+- `s` stretches of text: `x` the text, `b` bold, `i` italic, `u` underlined, `k` struck through, `g` highlight 1 to 5,
+  `y` colour 1 to 6, `l` link (`note:<id>` for another note).
+- `o` what an object shows: `f` the `ref` of a file, `t` a table (`r` rows, `w` widths), `g` equations of a graph, or
+  `u` an address with `n` its name; `z` shown small.
+
 Defaults are left out. Unknown fields are ignored. A file with a higher `version` is refused.
 
 ## With a password

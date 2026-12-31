@@ -79,6 +79,14 @@ test("files never take the room that notes need", async () => {
   const i = await a.call("GET", "account"); assert.equal(i.fileSpace, 2_000_000); assert.ok(i.fileBytes >= 1_800_000 && i.fileBytes < 1_810_000);
 });
 
+test("a note without a title is named by its words or its file", async () => {
+  const ai = await link("write");
+  await a.put("n:words", note("words", "", "Rent is due")); await a.put("n:onlyfile", note("onlyfile", "", ""));
+  await a.put("a:pic", { id: "pic", note: "onlyfile", name: "receipt.jpg", mime: "image/jpeg", size: 5, blob: await a.upload(new Uint8Array([1, 2, 3, 4, 5])), createdAt: 1 });
+  await ai.ask("pin_note", { note: "words", pinned: true }); await ai.ask("pin_note", { note: "onlyfile", pinned: true });
+  assert.deepEqual((await a.call("GET", "ai")).log.slice(0, 2).map((l) => l.summary), ["receipt.jpg", "Rent is due"]);
+});
+
 test("every note knows which AI opened or changed it", async () => {
   const x = await link("write"), n = await x.ask("create_note", { title: "Tracked", content: "a" }); await x.ask("read_note", { note: n.id }); await x.ask("append_to_note", { note: n.id, content: "b" }); await x.ask("list_notes");
   const l = (await a.call("GET", "ai/note/" + n.id)).log; assert.deepEqual(l.map((e) => e.tool), ["append_to_note", "read_note", "create_note"]); assert.ok(l.every((e) => e.note === n.id && e.client === "A program on your computer"));

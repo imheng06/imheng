@@ -79,6 +79,13 @@ fun SettingsScreen(back: (() -> Unit)?, go: (String) -> Unit) {
     val delays = listOf(0L to stringResource(R.string.lock_now), 30_000L to stringResource(R.string.lock_30s), 60_000L to stringResource(R.string.lock_1m), 300_000L to stringResource(R.string.lock_5m))
 
     ScrollPage(stringResource(R.string.settings), back) {
+        SectionTitle(stringResource(R.string.online_section))
+        Group {
+            SettingRow(stringResource(R.string.cloud_title), R.drawable.ic_cloud, cloudLine(account, cloud)) { go("cloud") }
+            val on = s.assistant && account != null
+            SwitchRow(stringResource(R.string.ask_setting), on, R.drawable.ic_spark, stringResource(if (on) R.string.ask_setting_on else R.string.ask_setting_off)) { v -> if (v) dialog = "assistant" else scope.launch { c.settings.setAssistant(false) } }
+            SettingRow(stringResource(R.string.ai_title), R.drawable.ic_link, stringResource(R.string.ai_short)) { go("ai") }
+        }
         SectionTitle(stringResource(R.string.appearance))
         Group {
             SettingRow(stringResource(R.string.theme), R.drawable.ic_theme, themes.first { it.first == s.theme }.second) { dialog = "theme" }
@@ -124,13 +131,6 @@ fun SettingsScreen(back: (() -> Unit)?, go: (String) -> Unit) {
             SettingRow(stringResource(R.string.import_title), R.drawable.ic_download, "Vivo Notes, ${stringResource(R.string.import_files_body)}") { go("import") }
             SettingRow(stringResource(R.string.storage), R.drawable.ic_storage) { go("storage") }
             SettingRow(stringResource(R.string.trash), R.drawable.ic_trash) { go("trash") }
-        }
-        SectionTitle(stringResource(R.string.online_section))
-        Group {
-            SettingRow(stringResource(R.string.cloud_title), R.drawable.ic_cloud, cloudLine(account, cloud)) { go("cloud") }
-            val on = s.assistant && account != null
-            SwitchRow(stringResource(R.string.ask_setting), on, R.drawable.ic_spark, stringResource(if (on) R.string.ask_setting_on else R.string.ask_setting_off)) { v -> if (v) dialog = "assistant" else scope.launch { c.settings.setAssistant(false) } }
-            SettingRow(stringResource(R.string.ai_title), R.drawable.ic_link, stringResource(R.string.ai_short)) { go("ai") }
         }
         SectionTitle(stringResource(R.string.about))
         Group {

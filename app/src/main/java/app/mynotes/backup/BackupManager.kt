@@ -1,5 +1,9 @@
 package app.mynotes.backup
 
+import app.mynotes.domain.MoneyKind
+import app.mynotes.domain.Currency
+import app.mynotes.domain.Amount
+import app.mynotes.data.db.MoneyEntry
 import androidx.room.withTransaction
 import app.mynotes.data.FolderTree
 import app.mynotes.data.NoteRepository
@@ -40,7 +44,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.coroutines.coroutineContext
 
-data class ExportReport(val notes: Int, val folders: Int, val files: Int, val missingFiles: Int)
+data class ExportReport(val notes: Int, val folders: Int, val files: Int, val missingFiles: Int, val money: Int = 0)
 
 enum class NoteStatus { NEW, SAME, IN_TRASH, DIFFERENT }
 
@@ -50,12 +54,13 @@ data class RestorePreview(
     /** Private notes come from a different vault, so the password of that vault is needed to read them. */
     val foreignVault: Boolean,
 ) {
+    val hasMoney get() = manifest.money > 0
     fun count(s: NoteStatus) = status.values.count { it == s }
 }
 
 enum class ConflictPolicy { KEEP_BOTH, KEEP_PHONE, USE_BACKUP }
 
-data class RestoreReport(val added: Int, val replaced: Int, val copied: Int, val skipped: Int, val privateSkipped: Int, val adoptedVault: Boolean)
+data class RestoreReport(val added: Int, val replaced: Int, val copied: Int, val skipped: Int, val privateSkipped: Int, val adoptedVault: Boolean, /** Entries of the money book that were added or brought up to date. */ val money: Int = 0)
 
 class BackupManager(
     private val db: AppDatabase,
@@ -86,7 +91,11 @@ class BackupManager(
         val ids = if (only == null) db.notes().allIds() else db.notes().allIds().filter { (db.notes().get(it)?.folderId ?: "") in only }
         val attachments = ids.chunked(500).flatMap { db.attachments().forNotes(it) }
         val (present, missing) = attachments.partition { files.file(it.fileName).isFile }
-        val bytes = present.sumOf { files.file(it.fileName).length() }
+        // The money book does not belong to a folder, so it is only in a backup of everything.
+        val money = if (only == null) db.money().all() else emptyList()
+        val photos = money.filter { it.photo != null && files.file(it.photo).isFile }
+        val bytes = present.sumOf { files.file(it.fileName).length() } + photos.sumOf { files.file(it.photo!!).length() }
+        val names = db.money().names(); val repeats = db.money().repeats()
         val sums = LinkedHashMap<String, String>()
         var written = 0
 
@@ -103,16 +112,16 @@ class BackupManager(
                 sums[name] = hex(md.digest())
             }
             val privateCount = if (only == null) db.notes().privateCount() else ids.count { db.notes().get(it)?.isPrivate == true }
-            val m = Manifest(BackupFormat.NAME, BackupFormat.VERSION, now(), appVersion, ids.size, folders.size, present.size, bytes, privateCount, vault = vault.sealedKey?.takeIf { privateCount > 0 }, partial = only != null)
+            val m = Manifest(BackupFormat.NAME, BackupFormat.VERSION, now(), appVersion, ids.size, folders.size, present.size + photos.size, bytes, privateCount, vault = vault.sealedKey?.takeIf { privateCount > 0 }, partial = only != null, money = money.size)
             entry(BackupFormat.MANIFEST) { it.write(json.encodeToString(Manifest.serializer(), m).encodeToByteArray()) }
             entry(BackupFormat.FOLDERS) { o ->
                 o.write(json.encodeToString(ListSerializer(BackupFolder.serializer()), folders.map { BackupFolder(it.id, it.parentId, it.name, it.color, it.pinned, it.aiHidden, it.rule, it.position, it.createdAt, it.updatedAt, it.icon) }).encodeToByteArray())
             }
             var done = 0L
-            for (a in present) {
+            for ((id, name) in present.map { it.id to it.fileName } + photos.map { PHOTO + it.id to it.photo!! }) {
                 coroutineContext.ensureActive()
-                entry(BackupFormat.FILES + a.id) { o ->
-                    files.file(a.fileName).inputStream().use { copy(it, o) { n -> done += n; progress(0.9f * done / bytes.coerceAtLeast(1)) } }
+                entry(BackupFormat.FILES + id) { o ->
+                    files.file(name).inputStream().use { copy(it, o) { n -> done += n; progress(0.9f * done / bytes.coerceAtLeast(1)) } }
                 }
             }
             val byNote = present.groupBy { it.noteId }
@@ -130,12 +139,18 @@ class BackupManager(
             }
             zip.closeEntry()
             sums[BackupFormat.NOTES] = hex(md.digest())
+            if (only == null) entry(BackupFormat.MONEY) { o ->
+                fun line(s: String) { o.write(s.encodeToByteArray()); o.write('\n'.code) }
+                line(json.encodeToString(BackupMoney.serializer(), BackupMoney(names, repeats)))
+                val seen = photos.mapTo(HashSet()) { it.id }
+                money.forEach { line(json.encodeToString(MoneyEntry.serializer(), it.copy(photo = if (it.id in seen) PHOTO + it.id else null))) }
+            }
             zip.putNextEntry(ZipEntry(BackupFormat.CHECKSUMS))
             zip.write(json.encodeToString(MapSerializer(String.serializer(), String.serializer()), sums).encodeToByteArray())
             zip.closeEntry()
         }
         progress(1f)
-        ExportReport(written, folders.size, present.size, missing.size)
+        ExportReport(written, folders.size, present.size + photos.size, missing.size + money.count { it.photo != null } - photos.size, money.size)
     }
 
     private fun toBackup(n: NoteEntity, a: List<AttachmentEntity>) = BackupNote(
@@ -152,6 +167,8 @@ class BackupManager(
         suspend fun folders(l: List<BackupFolder>) {}
         suspend fun file(id: String, input: InputStream) { val b = ByteArray(64 * 1024); while (input.read(b) >= 0) coroutineContext.ensureActive() }
         suspend fun note(n: BackupNote)
+        suspend fun money(m: BackupMoney) {}
+        suspend fun money(e: MoneyEntry) {}
     }
 
     private suspend fun read(raw: InputStream, password: String?, v: Visitor) {
@@ -202,6 +219,7 @@ class BackupManager(
                 e.name == BackupFormat.FOLDERS -> v.folders(json.decodeFromString(ListSerializer(BackupFolder.serializer()), small(body)))
                 e.name.startsWith(BackupFormat.FILES) -> { v.file(e.name.removePrefix(BackupFormat.FILES), body); drain(body) }
                 e.name == BackupFormat.NOTES -> eachLine(body) { coroutineContext.ensureActive(); v.note(json.decodeFromString(BackupNote.serializer(), it)); notes++ }
+                e.name == BackupFormat.MONEY -> { var first = true; eachLine(body) { coroutineContext.ensureActive(); if (first) { first = false; v.money(json.decodeFromString(BackupMoney.serializer(), it)) } else v.money(sound(json.decodeFromString(MoneyEntry.serializer(), it))) } }
                 e.name == BackupFormat.CHECKSUMS -> expected = json.decodeFromString(MapSerializer(String.serializer(), String.serializer()), small(body))
                 else -> drain(body)
             }
@@ -211,6 +229,12 @@ class BackupManager(
         // The checksum list is written last: if it is missing, the file was cut off.
         val want = expected ?: throw BackupException(BackupProblem.DAMAGED)
         if (want.any { sums[it.key] != it.value } || BackupFormat.NOTES !in want) throw BackupException(BackupProblem.DAMAGED)
+    }
+
+    private fun sound(e: MoneyEntry): MoneyEntry {
+        fun known(c: String?) = c == null || Currency.entries.any { it.name == c }
+        if (e.kind !in MoneyKind.entries.indices || !known(e.currency) || !known(e.toCurrency) || e.type != MoneyKind.BALANCE && e.amount !in 1..Amount.MAX || e.toAmount?.let { it !in 1..Amount.MAX } == true) throw BackupException(BackupProblem.DAMAGED)
+        return e
     }
 
     private fun drain(i: InputStream) { val b = ByteArray(16 * 1024); while (i.read(b) >= 0) Unit }
@@ -293,7 +317,8 @@ class BackupManager(
         val staged = HashMap<String, StagedFile>()
         val committed = ArrayList<String>()
         val pending = ArrayList<BackupNote>()
-        var added = 0; var replaced = 0; var copied = 0; var skipped = 0; var privateSkipped = 0
+        var added = 0; var replaced = 0; var copied = 0; var skipped = 0; var privateSkipped = 0; var money = 0
+        val replacedPhotos = ArrayList<String>()
         val total = preview.manifest.fileBytes.coerceAtLeast(1)
         var seen = 0L
         var adopting = false
@@ -330,13 +355,26 @@ class BackupManager(
                         coroutineContext.ensureActive()
                     }
                     override suspend fun note(n: BackupNote) { pending.add(n); if (pending.size >= 50) insertBatch() }
+                    override suspend fun money(m: BackupMoney) {
+                        val dao = db.money(); val mine = dao.names().associateBy { it.id }
+                        // A name given on this phone stays. One the app came with takes the name it was given in the backup.
+                        for (n in m.names) if (mine[n.id].let { it == null || it.name.isEmpty() && n.name.isNotEmpty() }) dao.putName(n)
+                        for (r in m.repeats) if (dao.repeat(r.id) == null) dao.putRepeat(r)
+                    }
+                    /** Two versions of an amount would be counted twice, so there is only ever one: the one changed last. */
+                    override suspend fun money(e: MoneyEntry) {
+                        val old = db.money().get(e.id); if (old != null && old.updatedAt >= e.updatedAt) return
+                        val photo = e.photo?.let { files.commit(staged[it] ?: throw BackupException(BackupProblem.DAMAGED)).also { n -> committed.add(n) } }
+                        db.money().put(e.copy(photo = photo)); old?.photo?.let { replacedPhotos.add(it) }; money++
+                    }
                 })
                 insertBatch()
                 // read() has verified all checksums by now; any problem above rolled the transaction back.
                 (preview.manifest.vault != null && vault.sealedKey == null).also { if (it) { adopting = true; vault.adopt(preview.manifest.vault!!) } }
             }
             progress(1f)
-            RestoreReport(added, replaced, copied, skipped, privateSkipped, adopt)
+            files.delete(replacedPhotos)
+            RestoreReport(added, replaced, copied, skipped, privateSkipped, adopt, money)
         } catch (t: Throwable) {
             files.delete(committed)
             // The database went back to having no vault; so must its copy in memory.
@@ -410,5 +448,5 @@ class BackupManager(
 
     private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
 
-    private companion object { const val MAX_SMALL = 16 shl 20 }
+    private companion object { const val MAX_SMALL = 16 shl 20; const val PHOTO = "m-" }
 }

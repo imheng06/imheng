@@ -1,60 +1,80 @@
-# MyNotes – architecture
+# Architecture
 
-One Android module, one activity, plus a small share-target activity. Dependencies point one way only:
+One Android module with one activity (plus small ones for sharing into the app and for quick notes), and an
+optional server in `cloud/`. Dependencies in the app point one way:
 
 ```
-ui/ (Compose screens + ViewModels)
-  -> data/ (NoteRepository, FolderRepository, SettingsStore)   single source of truth
-       -> data/db (Room)      -> files/ (AttachmentStore)      -> security/ (Vault)
-backup/   importer/   ai/     features that only talk to the repositories
-domain/   RichDoc, Markdown, SearchText – pure Kotlin, no Android classes
+ui/        Compose screens and their ViewModels
+  data/    NoteRepository, FolderRepository, SettingsStore    the only way to the notes
+    data/db   Room        data/files   AttachmentStore        security/   Vault
+backup/  importer/  cloud/  media/  quick/     features that talk to the repositories
+domain/    RichDoc, Markdown, SearchText, NoteMath, Ink, SmartRule, Tags     no screens, no database
 ```
 
-`AppContainer` wires everything by hand. The graph is about ten objects, so a DI framework would add build
-time and generated code without solving a problem.
+`AppContainer` in `MyNotesApp.kt` wires everything by hand. The graph is small, so a framework for it would
+add build time without solving a problem.
 
-## Key decisions
+## Decisions
 
 | Topic | Decision | Why |
 |---|---|---|
-| Android version | minSdk 33 (Android 13), target 36 (Android 16) | Lets the app use the system BiometricPrompt and per-app language directly, with no compatibility libraries |
-| Rich text | One native `EditText` with spans, stored as versioned JSON (`RichDoc`) | Best keyboard, selection and Khmer support; block editors break selection across paragraphs |
-| Search | Substring scan over a normalised `searchText` column | Khmer is written without spaces, so SQLite's word-based FTS cannot find words inside a sentence. Zero-width spaces are removed before matching |
-| Font | Kantumruy Pro, bundled | One family designed for both Khmer and Latin; does not depend on the phone's fonts |
-| Autosave | 400 ms debounce, plus immediate flush when the screen stops | A crash can lose at most the last fraction of a second |
-| Edit conflicts | Every note has a `rev`. If something else changed the note, that version is kept as a separate copy | Nothing is silently overwritten |
-| Trash expiry | Checked when the app starts | No background job, no battery cost |
+| Main copy | The database on the phone. The cloud is an optional second copy | Works offline; nothing leaves the phone unasked |
+| Android version | From Android 13, made for Android 16 | System fingerprint dialog and language setting without extra libraries |
+| Text of a note | One native text field with styles, stored as JSON (`RichDoc`) | Best keyboard, selection and Khmer support. Editors made of separate blocks break selection across paragraphs |
+| Pictures, tables, files in the text | One placeholder character on its own line, drawn as a card | They move, copy and undo like text |
+| Search | Looks for the typed letters inside normalised text | Khmer has no spaces between words, so a word index does not find words in a sentence |
+| Autosave | 0.4 seconds after typing stops, and at once when the screen is left | A crash costs at most the last moment |
+| Two edits of one note | Every note has a revision number. A version that would be lost is kept as a separate note | Nothing is overwritten silently |
+| Reading files | On the phone: Tesseract for pictures (English and Khmer), sherpa-onnx for speech, PDFBox for PDFs | Free, works offline, private |
+| Recordings | AAC in a stream format that needs no closing | A crash or empty battery keeps what was recorded |
 
-## Database (Room, version 1, schema exported to `app/schemas`)
+## Database (Room, version 1, exported to `app/schemas`)
 
-- `folders` – id, parentId, name, color, pinned, aiHidden, createdAt, updatedAt
-- `notes` – id, folderId, title, doc (JSON), plainText, searchText, preview, checklist counts, pinned, isPrivate, cipher, createdAt, updatedAt, deletedAt, rev
-- `attachments` – id, noteId, name, mime, size, sha256, width, height, isPrivate, meta (encrypted name), createdAt
-- `import_records` – content hash of each import, for duplicate warnings
-- `ai_log` – what Claude did, with the data needed to undo it
+`folders` (also Smart Folders, with their filters in `rule`), `notes`, `attachments`, `import_records`, `vault`,
+`sync_dirty` and `sync_state`. IDs are random, so backups and phones can be merged.
 
-IDs are UUIDs so that backups from different phones can be merged. Destructive migration is not enabled:
-a future schema change without a migration fails in tests instead of deleting notes.
+- An attachment's `ref` is how the note's text refers to it. It stays the same when a note is copied, so text that
+  is encrypted never has to be rewritten. A drawing on top of a PDF or picture is an attachment whose `parentId`
+  is the `ref` of that file; the original is never changed.
+- Text found in a file is kept with the attachment, at most 150,000 characters, because Android cannot read rows
+  above 2 MB.
+- Triggers note every change in `sync_dirty`. That way no code can forget to tell the cloud.
+- Destructive migration is off: a change to the tables without a migration fails instead of deleting notes.
 
 ## Private notes
 
 ```
-vault password --PBKDF2-HMAC-SHA256 (600,000 rounds)--> KEK --AES-256-GCM--> wrapped data key
-fingerprint --Android Keystore key (user authentication required)---------> wrapped data key (optional)
-data key --AES-256-GCM--> title, text, attachment names, attachment files
+password --PBKDF2-HMAC-SHA256, 600,000 rounds--> key --AES-256-GCM--> locked data key
+fingerprint --Android Keystore key-------------------------------------> locked data key (optional)
+data key --AES-256-GCM--> title, text, names and contents of files
 ```
 
-- The data key is random and only in memory while private notes are unlocked.
-- The password copy exists because Android destroys fingerprint-bound keys when the screen lock is removed.
-  Without it, that would permanently destroy the notes.
-- There is no back door. Losing the password *and* the fingerprint key loses the private notes.
-- App lock (fingerprint to open the app) is only a gate. It is described that way in the app.
+- The data key is random and only in memory while private notes are open.
+- The copy with the password exists because Android destroys fingerprint keys when the screen lock is removed.
+- There is no back door. Without the password and the fingerprint the notes are lost.
+- Locking an existing note also overwrites the readable copies: free space of the database, its journal, the
+  memory of the last sync and the previews.
+- Private PDFs, sound and video are opened from memory, never from a readable temporary file.
+- The app lock (fingerprint to open the app) is a gate, not encryption, and is described that way in the app.
 
-## Navigation
+## Sync
 
-Home → Folder → Editor → Image / PDF viewer; Home → Search; Home → Settings → Trash, Private notes, Backup,
-Claude, Activity log, Privacy. The share target opens an import confirmation screen.
+The server (`cloud/`) is one Cloudflare Worker with one SQLite database (a Durable Object). It stores items with a
+version number: `f:` folders, `n:` notes, `a:` attachments, `v:` the locked data key.
 
-## Claude integration
+1. The phone asks for everything after the last number it saw.
+2. If an item also changed on the phone, both are compared with the version both started from. Changes to different
+   paragraphs, tags or properties are joined. Changes to the same paragraph become a second note "title (2)".
+3. Then the phone sends its changes with the version they are based on. The server refuses a change that is based
+   on an old version, and the phone starts again at 1.
 
-See [CLAUDE-INTEGRATION.md](CLAUDE-INTEGRATION.md).
+An edit wins over a deletion. Files are split in parts, named by their SHA-256 and checked on both sides, so a file
+is sent once and a broken connection continues. While the app is open a WebSocket tells it about changes; otherwise
+Android's job scheduler runs the sync when there is a connection.
+
+## ChatGPT, Claude and the assistant
+
+ChatGPT and Claude talk to the server, not to the phone, with the Model Context Protocol and OAuth 2.1. A tool's
+change, its undo record and its line in the activity list are written in one transaction. Large changes are stored
+as a request until the phone allows them. The questions inside MyNotes run on the server too, because an AI key in
+an app can be read by anybody who has the app. Set-up, limits and costs: [CLOUD.md](CLOUD.md).

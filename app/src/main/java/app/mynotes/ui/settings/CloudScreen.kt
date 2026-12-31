@@ -1,5 +1,7 @@
 package app.mynotes.ui.settings
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -283,7 +285,7 @@ private fun Request(h: AiRequest, answer: (allow: Boolean, free: Boolean) -> Uni
         Text(pluralStringResource(R.plurals.ai_wants, h.count, h.client, h.count), style = MaterialTheme.typography.titleMedium)
         Text(listOf(stringResource(when (h.tool) { "move_notes" -> R.string.move; "trash_notes" -> R.string.move_to_trash; "archive_notes" -> R.string.archive; "change_tags" -> R.string.tags; else -> R.string.edit }), h.summary).filter { it.isNotBlank() }.joinToString(": "), maxLines = 8, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-            OutlinedButton({ answer(false, false) }, Modifier.weight(1f)) { Text(stringResource(R.string.ai_refuse)) }
+            OutlinedButton({ answer(false, false) }, Modifier.weight(1f), colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onPrimaryContainer), border = BorderStroke(1.dp, MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.5f))) { Text(stringResource(R.string.ai_refuse)) }
             Button({ answer(true, false) }, Modifier.weight(1f)) { Text(stringResource(R.string.ai_allow)) }
         }
         TextButton({ answer(true, true) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.ai_allow_ten)) }

@@ -141,7 +141,7 @@ interface MiscDao {
 }
 
 @Database(
-    entities = [FolderEntity::class, NoteEntity::class, AttachmentEntity::class, ImportRecord::class, VaultRow::class, SyncDirty::class, SyncState::class],
+    entities = [FolderEntity::class, NoteEntity::class, AttachmentEntity::class, ImportRecord::class, VaultRow::class, SyncDirty::class, SyncState::class, MoneyEntry::class, MoneyName::class, MoneyRepeat::class],
     version = 1,
     exportSchema = true,
 )
@@ -151,6 +151,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun attachments(): AttachmentDao
     abstract fun misc(): MiscDao
     abstract fun sync(): SyncDao
+    abstract fun money(): MoneyDao
 
     /**
      * Rewrites the database file and empties its write-ahead log, so that text which was just encrypted or deleted
