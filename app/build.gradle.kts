@@ -20,8 +20,8 @@ android {
         applicationId = "com.imheng.screencoach"
         minSdk = 29
         targetSdk = 34
-        versionCode = 8
-        versionName = "3.1"
+        versionCode = 9
+        versionName = "3.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The address of the user's own relay (see the folder "relay"), so that they need not enter it. Without the secret key.
         buildConfigField("String", "RELAY", "\"${signing.getProperty("relay", "")}\"")

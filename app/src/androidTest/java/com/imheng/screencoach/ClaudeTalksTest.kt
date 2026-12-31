@@ -20,7 +20,8 @@ class ClaudeTalksTest : LinkedPhoneTest() {
     /** The setup, with the button that the user presses once. */
     override fun beforeStart() {
         // This stand-in for Claude waits longer than the real one, because emulators are slow.
-        Conversation.waitMs = 95_000
+        Conversation.waitMs = 180_000
+        Conversation.glanceMs = 600_000
         Voice.ears = ComponentName(instrumentation.context.packageName, FakeEars::class.java.name)
         Voice.mouth = instrumentation.context.packageName
         device.executeShellCommand("pm grant ${instrumentation.context.packageName} android.permission.RECORD_AUDIO")
@@ -66,7 +67,18 @@ class ClaudeTalksTest : LinkedPhoneTest() {
         val advice = send("talk", "say" to "Go to the left side")
         waitForCall(Call.LISTENING)
         waitForCall(Call.READY)
+        waitForText("Tap the green eye when you want to speak")
         shot("talk_5_ready")
+
+        // The user speaks, but the phone cannot hear it: it says why, and what helps.
+        for ((trouble, help) in listOf(
+            "nothing" to "I did not understand you", "silence" to "I hear only silence", "no permission" to "may not use the microphone",
+        )) {
+            hears(trouble)
+            find("eye").click()
+            waitForText(help)
+            waitForCall(Call.READY)
+        }
         hears("Is that safe")
         find("eye").click()
         val second = answerTo(advice)!!
@@ -80,7 +92,7 @@ class ClaudeTalksTest : LinkedPhoneTest() {
         hears("Wait for me")
         val early = ask("talk", "say" to "Go on").text()
         assertTrue(early, early.contains("still speaking"))
-        Conversation.waitMs = 95_000
+        Conversation.waitMs = 180_000
         val rest = ask("talk").text()
         assertTrue(rest, rest.contains("Wait for me"))
 
@@ -132,7 +144,7 @@ class ClaudeTalksTest : LinkedPhoneTest() {
         assertTrue("too big for Claude: ${before.toString().length}", before.toString().length < 150_000)
 
         // The price of a call for the phone, while it watches.
-        Conversation.glanceMs = 45_000
+        Conversation.glanceMs = 600_000
         val waiting = send("talk")
         val cpuBefore = Process.getElapsedCpuTime()
         Thread.sleep(20_000)

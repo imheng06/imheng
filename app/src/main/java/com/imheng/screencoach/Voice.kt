@@ -24,8 +24,11 @@ import kotlinx.coroutines.withTimeoutOrNull
  * voice into text and back; the thinking is Claude's. Main thread only.
  */
 class Voice(private val context: Context) {
-    /** [words] is empty when nothing was said. [problem] is a text for the user if the phone cannot listen. */
-    class Heard(val words: String, val problem: Int? = null)
+    /**
+     * [words] is empty when nothing was said. [problem] is a text for the user if the phone cannot listen. [silent] means
+     * that there was not even a noise.
+     */
+    class Heard(val words: String, val problem: Int? = null, val silent: Boolean = false)
 
     private val audio = context.getSystemService(AudioManager::class.java)
     private val sound = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
@@ -92,13 +95,19 @@ class Voice(private val context: Context) {
 
     /** Listens until the user stops speaking. [onWords] gets the words so far. */
     suspend fun listen(language: Locale, onWords: (String) -> Unit): Heard {
+        if (!EyeService.canHear(context)) return Heard("", R.string.mic_needed)
         var retried = false
+        var problem = R.string.speech_missing
         val left = ArrayDeque(otherServices())
         while (true) {
-            val (words, error) = listenOnce(language, onWords)
+            val levels = mutableListOf<Float>()
+            val (words, error) = listenOnce(language, onWords, levels::add)
             when (error) {
-                null, SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> return Heard(words)
-                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> return Heard("", R.string.mic_needed)
+                null, SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                    // A microphone always hears a little. While another app uses it, Android gives this one only silence.
+                    return Heard(words, silent = levels.size > 10 && levels.distinct().size == 1)
+                // This app may use the microphone, but the speech service has a permission of its own.
+                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> problem = R.string.speech_no_mic
                 SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER ->
                     return Heard(words, R.string.speech_offline.takeIf { words.isEmpty() })
             }
@@ -110,19 +119,19 @@ class Voice(private val context: Context) {
                 // This service does not work here, for example not in this language. Phones often have a second one.
                 val next = left.removeFirstOrNull()
                 service = next ?: ears
-                next ?: return Heard("", R.string.speech_missing)
+                next ?: return Heard("", problem)
             }
         }
     }
 
-    private fun otherServices(): List<ComponentName> =
+    private fun otherServices(): List<ComponentName> = if (ears != null) emptyList() else
         context.packageManager.queryIntentServices(Intent(RecognitionService.SERVICE_INTERFACE), 0)
             .map { ComponentName(it.serviceInfo.packageName, it.serviceInfo.name) }
             // Google's services know the most languages.
             .sortedByDescending { it.packageName.startsWith("com.google.") }
             .filter { it != service }
 
-    private suspend fun listenOnce(language: Locale, onWords: (String) -> Unit): Pair<String, Int?> {
+    private suspend fun listenOnce(language: Locale, onWords: (String) -> Unit, onLevel: (Float) -> Unit): Pair<String, Int?> {
         var words = ""
         val ears = if (service == null) SpeechRecognizer.createSpeechRecognizer(context) else SpeechRecognizer.createSpeechRecognizer(context, service)
         recognizer = ears
@@ -147,7 +156,7 @@ class Voice(private val context: Context) {
 
                         override fun onReadyForSpeech(params: Bundle?) = Unit
                         override fun onBeginningOfSpeech() = Unit
-                        override fun onRmsChanged(rmsdB: Float) = Unit
+                        override fun onRmsChanged(rmsdB: Float) = onLevel(rmsdB)
                         override fun onBufferReceived(buffer: ByteArray?) = Unit
                         override fun onEndOfSpeech() = Unit
                         override fun onEvent(eventType: Int, params: Bundle?) = Unit

@@ -1,27 +1,66 @@
 # Screen Coach
 
-An Android app that puts a green eye on top of your games and apps. Tap the eye, and your own Claude app opens with a picture of your screen and a ready question. You tap Send and read the advice.
+Talk with Claude while you play or use your phone. Claude sees your screen during the call, answers you by voice, and can use your phone for you when you ask. A green eye stays on top of your games and apps, so you never have to leave them.
 
-It costs $0. There is no key, no paid service and no advertising. The app has no internet permission, so it cannot use or pay for any service, not even by mistake.
+Claude is the only AI in it. It costs nothing extra: it works with your own Claude app and the normal limits of your Claude plan.
 
-[ភាសាខ្មែរ](#ភាសាខ្មែរ)
+[ភាសាខ្មែរ](README.km.md) · [Permissions](#what-android-asks-and-why) · [Costs](#what-it-costs) · [Test report](TESTS.md)
 
 ## Install
 
 1. Install the [Claude app](https://play.google.com/store/apps/details?id=com.anthropic.claude) and sign in once.
-2. Download the Screen Coach APK on your phone and tap it. Allow installing from this source if your phone asks. A warning about an unknown app is normal, because Screen Coach is not in the Play Store.
-3. Open Screen Coach and tap **Start**. The first time, allow what Android asks.
+2. Tap the Screen Coach file on your phone. Allow installing from this source if your phone asks. A warning about an unknown app is normal, because Screen Coach is not in the Play Store. An older Screen Coach is updated and keeps your settings.
+3. Open Screen Coach.
 
 In 2027 Google plans to [restrict apps installed from a file](https://developer.android.com/developer-verification) worldwide. Installing or updating Screen Coach will then need a one-time setting on your phone, with a wait of one day. It stays free.
 
-## Use
+## Set up talking, once
 
-1. Open Screen Coach and tap **Start**. Android asks to share your screen every time. Allow it.
-2. Open your game or app. Tap the green eye when you want help. You can drag the eye to another place.
-3. Your Claude app opens with a picture of the screen and the question. Tap **Send** and read the advice.
-4. Go back to your game.
+This takes about 2 minutes and connects your own Claude with your phone.
 
-To finish, tap **Stop** in the app, in the notification or in the controls of the eye.
+1. In Screen Coach, tap **Copy my link**.
+2. Tap **Open Claude** and sign in. Tap **Add**, then **Add custom connector**.
+3. Paste the link and tap **Continue**. Choose **No sign-in**, then tap **Add**.
+4. Set the tools of Screen Coach to **Always allow**.
+5. Go back to Screen Coach.
+
+Paste this link only into Claude. Whoever has it can see your screen while Screen Coach is running.
+
+## Talk
+
+1. Tap **Start** and allow what Android asks. It asks to share your screen every time.
+2. Claude opens with a ready message. Tap **Send**. If Claude asks about Screen Coach, choose **Always allow**.
+3. Open your game. After a moment Claude greets you. Just answer.
+4. Later, whenever you want to say something, tap the green eye and speak.
+
+| The eye | Means |
+|---|---|
+| Green | Tap it to speak |
+| Red | It is listening. Tap it when you have finished, or just stop speaking. |
+| Dots | Claude is thinking |
+| Loudspeaker | Claude is speaking. Tap it to interrupt. |
+| Grey | Paused. Nothing is seen or heard. |
+
+You can say, for example:
+
+- "What should I do now?" or "What did I do wrong?"
+- "Open YouTube and search for marketing lessons."
+- "Write: I am on my way. Then send it."
+- "Goodbye." This ends the call.
+
+For calls, Screen Coach chooses Claude's quickest model, so that you wait less and your limit lasts much longer. For a difficult game, choose a stronger model in Claude before you tap **Send**.
+
+With **Live tips** on, Claude also looks by itself about once a minute and speaks up when it matters. This uses more of your Claude limit.
+
+Without the setup, a tap on the eye opens your Claude app with one picture of the screen and a ready question.
+
+## Let Claude use your phone
+
+Switch on **Let Claude control my phone** in the app and follow the two steps. Then Claude can open apps, search, type, tap and scroll when you ask for it.
+
+- An orange frame shows that Claude is using your phone. **STOP** at the top of the screen ends everything at once.
+- The phone asks you before anything is sent, bought, paid or deleted.
+- Claude never touches bank and password apps, the settings of the phone, or games. Online games such as Mobile Legends [punish automatic play](https://www.mobilelegends.com/news/articleldetail?newsid=2729660), and you could lose your account.
 
 ## Controls of the eye
 
@@ -31,110 +70,66 @@ Hold the eye to open them. The size and place are remembered.
 |---|---|
 | **Drag the eye** | Moves it anywhere on the screen |
 | **Smaller**, **Bigger** | Changes its size |
-| **Hide** | The eye disappears, and Screen Coach stays ready. Tap **Show the eye** in the notification or in the app to bring it back. While it is hidden, a tap on the notification asks Claude. |
-| **Pause** | The eye turns grey, and no picture can be taken until you tap **Resume** |
-| **Stop** | Ends screen sharing |
+| **Hide** | The eye disappears, and the call goes on. Tap **Show the eye** in the notification or in the app to bring it back. While it is hidden, tap the notification to speak. |
+| **Pause** | Nothing is seen, heard or sent until you tap **Resume** |
+| **Stop** | Ends the call and screen sharing |
 
 **Pause** and **Stop** are also in the notification and in the app.
 
-You leave the game for a few seconds. The best moments are while waiting to respawn, in a menu, or after a match.
-
 ## What it costs
 
-Nothing. Every question counts toward the normal limit of your Claude app. When the limit is used up, Claude tells you when you can go on. If you have a paid Claude plan, leave [usage credits](https://support.claude.com/en/articles/12429409-extra-usage-for-paid-claude-plans) off in Claude's settings, so that nothing is charged beyond your plan.
+Nothing extra.
+
+| Part | Cost |
+|---|---|
+| Claude | Your normal plan. Each call counts toward its limits. When they are used up, the call ends, and Claude tells you when you can go on. Leave [usage credits](https://support.claude.com/en/articles/12429409-extra-usage-for-paid-claude-plans) off in Claude's settings, so that nothing can be charged beyond your plan. |
+| The connection | A small program in your own free Cloudflare account. When the [free amount of a day](https://developers.cloudflare.com/workers/platform/pricing/) is used up, it stops until the next day instead of costing money. |
+| The voice | The free speech services of your phone |
+| Screen Coach | Free, without advertising |
+
+## What Android asks and why
+
+| Permission | Why | When |
+|---|---|---|
+| Share the screen | So that Claude can see what you see | At every Start. No app can skip this. |
+| Microphone | So that you can speak with Claude. It is used only while the eye is red. | Once |
+| Show over other apps | For the green eye and the STOP button | Once |
+| Notifications | For Pause, Stop and the hidden eye | Once |
+| Run in the background | So that the battery saver does not end your call. You can refuse. | Once |
+| Accessibility | So that Claude can tap and type. This permission is powerful: it lets the app read the screen and tap. | Only if you switch on phone control |
+| Internet | For the connection with Claude | Android does not ask |
 
 ## Privacy
 
-- A picture is taken only when you tap. Between taps the app does nothing.
-- The picture shows your whole screen, including open messages and codes. Do not tap the eye while private things are open, and look at the picture again before you tap Send.
-- The picture goes only to your Claude app. A copy stays in the private folder of Screen Coach until the next Start, then it is deleted. In the Claude app it stays in your chat until you delete that chat.
+- During a call, Claude gets a picture of your whole screen each time you speak, and also when it looks by itself. The pictures and words go through your own connection to your own Claude, and nowhere else. The connection passes them on and keeps nothing.
+- **Pause** before you open something private. While phone control is on, Screen Coach also recognises bank and password apps and does not show them to Claude.
+- Your phone turns your voice into text with its own speech service, on most phones the one by Google. Claude gets the text, not the sound. That service may use the internet.
+- While the call is on, the phone keeps small pictures of the last 12 seconds in its memory, so that you can ask "What just happened?". They are never stored in a file.
 
 ## If something does not work
 
 | You see | Do this |
 |---|---|
-| The switch for the eye is grey | Tap it once and tap OK. Go back to Screen Coach, tap **App info**, then ⋮ at the top right, then **Allow restricted settings**. Now turn the switch on. |
-| You do not want the eye | Tap **Skip**. Use **Ask Claude** in the notification at the top of your phone. |
-| Claude does not open by itself | Tap the notification that appears at the top of the screen. On a Vivo phone you can end this for good: phone settings → **Apps** → Screen Coach → **Permissions** → **Background pop-ups** → allow. The names can differ a little on your phone. |
+| The switch for the eye or for phone control is grey | Tap it once and tap OK. Go back to Screen Coach, tap **App info**, then ⋮ at the top right, then **Allow restricted settings**. Now turn the switch on. |
+| Claude does not greet you | Look into the Claude app: did you tap **Send**, and does Claude ask for permission to use Screen Coach? Choose **Always allow**. |
+| "Claude did not answer" | Tap the eye to call again. Perhaps your Claude limit is used up; the Claude app tells you until when. |
+| Claude does not open by itself | Tap the notification at the top of the screen. On a Vivo phone you can end this for good: phone settings → **Apps** → Screen Coach → **Permissions** → **Background pop-ups** → allow. The names can differ a little on your phone. |
+| It does not understand you | Speak close to the phone and turn the game's own voice chat off, because only one app can use the microphone. |
+| "The speech service of this phone may not use the microphone" | Phone settings → **Apps** → **Google** → **Permissions** → **Microphone** → allow it. Then tap the eye again. |
+| The phone has no voice | Install [Speech Recognition and Synthesis by Google](https://play.google.com/store/apps/details?id=com.google.android.tts). |
 | The eye is gone | Open Screen Coach and tap **Start** again. Newer Android versions end screen sharing when the phone locks. |
 | A Vivo phone stops the app by itself | Phone settings → **Battery** → **Background power consumption management** → Screen Coach → allow it. The names can differ a little on your phone. |
-| The text of other notifications is hidden | Android 15 and newer can do this while the screen is shared. Tap **Stop** when you have finished. |
+| The text of other notifications is hidden | Android does this while the screen is shared. Tap **Stop** when you have finished. |
 | "The screen is black" | That app blocks pictures of the screen (banking, some video). |
-| "App not installed" | Delete the old Screen Coach first, then try again. |
+| "App not installed" | Do not delete the old Screen Coach, or you must do the setup again. Restart the phone and try once more. |
 
 ## What it cannot do
 
-- Claude cannot watch by itself all the time. That is only possible through Anthropic's paid service, so this app does not offer it.
-- An answer takes a few seconds, and Claude can be wrong.
-- Some games and tournaments forbid helpers. Check the rules before ranked matches.
-
-## ភាសាខ្មែរ
-
-Screen Coach ជាកម្មវិធី Android ដែលដាក់រូបភ្នែកពណ៌បៃតងនៅលើហ្គេម និងកម្មវិធីរបស់អ្នក។ ពេលអ្នកចុចរូបភ្នែក កម្មវិធី Claude របស់អ្នកនឹងបើកឡើង ជាមួយរូបអេក្រង់ និងសំណួររួចជាស្រេច។ អ្នកចុច ផ្ញើ (Send) រួចអានដំបូន្មានជាភាសាខ្មែរ ឬអង់គ្លេស។
-
-វាមិនគិតលុយទេ៖ គ្មាន key គ្មានសេវាបង់លុយ និងគ្មានការផ្សាយពាណិជ្ជកម្ម។ កម្មវិធីនេះគ្មានសិទ្ធិប្រើអ៊ីនធឺណិត ដូច្នេះវាមិនអាចប្រើ ឬបង់លុយឱ្យសេវាណាមួយបានឡើយ។
-
-### ដំឡើង
-
-1. ដំឡើង[កម្មវិធី Claude](https://play.google.com/store/apps/details?id=com.anthropic.claude) ហើយចូលគណនីម្ដង។
-2. ទាញយកឯកសារ APK របស់ Screen Coach មកទូរស័ព្ទ រួចចុចលើវា។ បើទូរស័ព្ទសួរ សូមអនុញ្ញាតឱ្យដំឡើងពីប្រភពនេះ។ ការព្រមានថាកម្មវិធីមិនស្គាល់ គឺធម្មតា ព្រោះ Screen Coach មិននៅក្នុង Play Store ទេ។
-3. បើក Screen Coach រួចចុច **ចាប់ផ្ដើម**។ លើកដំបូង សូមអនុញ្ញាតអ្វីដែល Android សួរ។
-
-នៅឆ្នាំ ២០២៧ Google គ្រោង[រឹតបន្តឹងកម្មវិធីដែលដំឡើងពីឯកសារ](https://developer.android.com/developer-verification) នៅទូទាំងពិភពលោក។ ពេលនោះ ការដំឡើង ឬធ្វើបច្ចុប្បន្នភាព Screen Coach នឹងត្រូវការការកំណត់ម្ដងគត់ក្នុងទូរស័ព្ទរបស់អ្នក ដោយរង់ចាំមួយថ្ងៃ។ វានៅតែឥតគិតថ្លៃ។
-
-### ប្រើ
-
-1. បើក Screen Coach រួចចុច **ចាប់ផ្ដើម**។ Android សួរអំពីការចែករំលែកអេក្រង់រាល់ពេល។ សូមអនុញ្ញាត។
-2. បើកហ្គេម ឬកម្មវិធីរបស់អ្នក។ ចុចរូបភ្នែកពណ៌បៃតង ពេលអ្នកត្រូវការជំនួយ។ អ្នកអាចអូសរូបភ្នែកទៅកន្លែងផ្សេង។
-3. កម្មវិធី Claude របស់អ្នកនឹងបើកឡើង ជាមួយរូបអេក្រង់ និងសំណួរ។ ចុច **ផ្ញើ (Send)** រួចអានដំបូន្មាន។
-4. ត្រឡប់ទៅហ្គេមរបស់អ្នកវិញ។
-
-ដើម្បីបញ្ចប់ ចុច **ឈប់** ក្នុងកម្មវិធី ក្នុងការជូនដំណឹង ឬក្នុងប៊ូតុងបញ្ជារបស់រូបភ្នែក។
-
-### ប៊ូតុងបញ្ជារបស់រូបភ្នែក
-
-ចុចរូបភ្នែកឱ្យជាប់ ដើម្បីបើកវា។ ទំហំ និងទីតាំងត្រូវបានចងចាំ។
-
-| | |
-|---|---|
-| **អូសរូបភ្នែក** | ផ្លាស់ទីវាទៅកន្លែងណាក៏បានលើអេក្រង់ |
-| **តូចជាង**, **ធំជាង** | ប្ដូរទំហំរបស់វា |
-| **លាក់** | រូបភ្នែកបាត់ ប៉ុន្តែ Screen Coach នៅតែរួចរាល់។ ចុច **បង្ហាញរូបភ្នែក** ក្នុងការជូនដំណឹង ឬក្នុងកម្មវិធី ដើម្បីបង្ហាញវាវិញ។ ពេលវាត្រូវបានលាក់ ការចុចលើការជូនដំណឹងគឺសួរ Claude។ |
-| **ផ្អាក** | រូបភ្នែកប្រែពណ៌ប្រផេះ ហើយមិនអាចថតរូបបានទេ រហូតដល់អ្នកចុច **បន្ត** |
-| **ឈប់** | បញ្ចប់ការចែករំលែកអេក្រង់ |
-
-**ផ្អាក** និង **ឈប់** ក៏មានក្នុងការជូនដំណឹង និងក្នុងកម្មវិធីដែរ។
-
-អ្នកចាកចេញពីហ្គេមពីរបីវិនាទី។ ពេលល្អបំផុតគឺ ពេលរង់ចាំកើតឡើងវិញ (respawn) ពេលនៅក្នុងម៉ឺនុយ ឬក្រោយពេលប្រកួតចប់។
-
-### តម្លៃ
-
-ឥតគិតថ្លៃ។ សំណួរនីមួយៗរាប់ចូលក្នុងដែនកំណត់ប្រើប្រាស់ធម្មតានៃកម្មវិធី Claude របស់អ្នក។ ពេលអស់ដែនកំណត់ Claude នឹងប្រាប់អ្នកថាពេលណាអាចបន្តបាន។ បើអ្នកមានគម្រោង Claude បង់លុយ សូមទុក [usage credits](https://support.claude.com/en/articles/12429409-extra-usage-for-paid-claude-plans) ឱ្យបិទក្នុងការកំណត់របស់ Claude ដើម្បីកុំឱ្យគិតលុយលើសពីគម្រោងរបស់អ្នក។
-
-### ភាពឯកជន
-
-- រូបត្រូវបានថតតែពេលអ្នកចុចប៉ុណ្ណោះ។ ពេលអ្នកមិនចុច កម្មវិធីមិនធ្វើអ្វីទេ។
-- រូបថតបង្ហាញអេក្រង់ទាំងមូលរបស់អ្នក រួមទាំងសារ និងលេខកូដដែលកំពុងបើក។ សូមកុំចុចរូបភ្នែក ពេលមានរឿងឯកជននៅលើអេក្រង់ ហើយសូមមើលរូបម្ដងទៀត មុនពេលចុច ផ្ញើ។
-- រូបថតត្រូវបានបញ្ជូនទៅតែកម្មវិធី Claude របស់អ្នកប៉ុណ្ណោះ។ ច្បាប់ចម្លងមួយនៅក្នុងថតឯកជនរបស់ Screen Coach រហូតដល់អ្នកចុច ចាប់ផ្ដើម លើកក្រោយ រួចត្រូវបានលុប។ ក្នុងកម្មវិធី Claude វានៅក្នុងការសន្ទនារបស់អ្នក រហូតដល់អ្នកលុបការសន្ទនានោះ។
-
-### បើមានបញ្ហា
-
-| អ្នកឃើញ | សូមធ្វើ |
-|---|---|
-| កុងតាក់សម្រាប់រូបភ្នែកមានពណ៌ប្រផេះ | ចុចលើវាម្ដង រួចចុច OK។ ត្រឡប់ទៅ Screen Coach ចុច **ព័ត៌មានកម្មវិធី** ចុច ⋮ នៅខាងលើស្ដាំ រួចចុច **Allow restricted settings**។ ឥឡូវបើកកុងតាក់។ |
-| អ្នកមិនចង់បានរូបភ្នែក | ចុច **រំលង**។ ប្រើ **សួរ Claude** ក្នុងការជូនដំណឹងនៅខាងលើទូរស័ព្ទ។ |
-| Claude មិនបើកដោយខ្លួនឯង | ចុចលើការជូនដំណឹងដែលបង្ហាញនៅខាងលើអេក្រង់។ ក្នុងទូរស័ព្ទ Vivo អ្នកអាចដោះស្រាយរឿងនេះជារៀងរហូត៖ ការកំណត់ទូរស័ព្ទ → **Apps** → Screen Coach → **Permissions** → **Background pop-ups** → អនុញ្ញាត។ ឈ្មោះអាចខុសគ្នាបន្តិចក្នុងទូរស័ព្ទរបស់អ្នក។ |
-| រូបភ្នែកបាត់ | បើក Screen Coach រួចចុច **ចាប់ផ្ដើម** ម្ដងទៀត។ Android ជំនាន់ថ្មីបញ្ចប់ការចែករំលែកអេក្រង់ ពេលទូរស័ព្ទចាក់សោ។ |
-| ទូរស័ព្ទ Vivo បិទកម្មវិធីដោយខ្លួនឯង | ការកំណត់ទូរស័ព្ទ → **Battery** → **Background power consumption management** → Screen Coach → អនុញ្ញាត។ ឈ្មោះអាចខុសគ្នាបន្តិចក្នុងទូរស័ព្ទរបស់អ្នក។ |
-| អក្សរក្នុងការជូនដំណឹងផ្សេងទៀតត្រូវបានលាក់ | Android 15 ឡើងទៅអាចធ្វើដូច្នេះ ពេលកំពុងចែករំលែកអេក្រង់។ ចុច **ឈប់** ពេលអ្នកប្រើរួច។ |
-| "អេក្រង់ខ្មៅ" | កម្មវិធីនោះហាមថតអេក្រង់ (ធនាគារ វីដេអូខ្លះ)។ |
-| "App not installed" | លុប Screen Coach ចាស់ចេញសិន រួចព្យាយាមម្ដងទៀត។ |
-
-### អ្វីដែលវាធ្វើមិនបាន
-
-- Claude មិនអាចមើលដោយខ្លួនឯងគ្រប់ពេលបានទេ។ រឿងនោះអាចធ្វើបានតែតាមសេវាបង់លុយរបស់ Anthropic ដូច្នេះកម្មវិធីនេះគ្មានមុខងារនោះទេ។
-- ចម្លើយត្រូវការពេលពីរបីវិនាទី ហើយ Claude អាចខុស។
-- ហ្គេម និងការប្រកួតខ្លះហាមប្រើជំនួយ។ សូមពិនិត្យច្បាប់ មុនពេលលេង ranked។
+- **No live video.** An ordinary Claude plan has no live video connection for other apps. Claude gets pictures instead: from the moment you speak and a few seconds before, and about once a minute by itself.
+- **One tap on Send for each call.** Anthropic does not let other apps send a message for you.
+- **No instant answers.** They take a few seconds, and Claude can be wrong.
+- **No endless calls.** A call lasts until your Claude limit is used up.
+- **No automatic playing.** Some games and tournaments also forbid helpers that give advice. Check the rules before ranked matches.
 
 ## Development
 
@@ -142,8 +137,9 @@ Screen Coach ជាកម្មវិធី Android ដែលដាក់រូ�
 |---|---|
 | `./gradlew assembleRelease` | builds `app/build/outputs/apk/release/app-release.apk` |
 | `./gradlew testReleaseUnitTest lintRelease` | unit tests and lint |
-| `./gradlew connectedReleaseAndroidTest` | uses the whole app on a phone or emulator, with a stand-in for the Claude app |
+| `./gradlew connectedReleaseAndroidTest` | uses the whole app on a phone or emulator, with stand-ins for Claude and for the speech services |
+| `cd relay && npm ci && npm test` | tests the connection in Cloudflare's own runtime |
 
-Releases are signed with a private key described by `signing.properties`, which is not in this repository. Without that file, builds are signed with a throwaway key and cannot update an installed release.
+How it works: Claude cannot be built into another app for free, because Anthropic [allows signing in with a Claude plan only in its own apps](https://code.claude.com/docs/en/legal-and-compliance). So it works the other way round. The phone is a [custom connector](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) for the user's own Claude. The folder `relay` holds a small Cloudflare Worker that passes on Claude's requests to the phone. The first phone that connects owns it, and everybody else gets nothing.
 
-Another app may not sign in with a Claude plan: Anthropic [allows that only for its own apps](https://code.claude.com/docs/en/legal-and-compliance). That is why Screen Coach hands the picture to the Claude app and the user taps Send there.
+Releases are signed with a private key described by `signing.properties`, which is not in this repository. Without that file, builds are signed with a throwaway key and cannot update an installed release. The line `relay=` in the same file builds in the address of the user's own relay, and `model=` the Claude model that a call asks for. The address stays private as well, so the finished app file is given to its user directly and not published here.

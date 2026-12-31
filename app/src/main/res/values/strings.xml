@@ -73,6 +73,10 @@
     <string name="tap_to_call">Tap to open Claude for your call</string>
     <string name="claude_lost">Claude did not answer. Tap the eye to call again. If you have used up your Claude limit, wait until it is free again.</string>
     <string name="mic_needed">I may not use the microphone. Tap Stop, then Start in the app, and allow it.</string>
+    <string name="speech_no_mic">The speech service of this phone may not use the microphone. Open the settings of the phone, then Apps, Google, Permissions, Microphone, and allow it. Then tap the eye again.</string>
+    <string name="mic_silent">I hear only silence. Perhaps another app uses the microphone, for example the voice chat of your game. Turn it off there, then tap the eye again.</string>
+    <string name="not_understood">I did not understand you. Tap the eye and speak close to the phone.</string>
+    <string name="tap_to_speak">Tap the green eye when you want to speak.</string>
     <string name="speech_missing">This phone has no speech service that understands you. Install Speech Recognition and Synthesis by Google from the Play Store.</string>
     <string name="speech_offline">Listening needs the internet at the moment. Check your connection and try again.</string>
     <string name="listening">Listening. Speak now</string>

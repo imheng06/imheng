@@ -56,6 +56,9 @@ class Conversation(private val scope: CoroutineScope, private val voice: Voice, 
 
     /** In the middle of a conversation the user need not tap before the next sentence. */
     private var conversing = false
+
+    /** The user knows how to speak later. Told once in each call. */
+    private var toldToTap = false
     private var lastNews = 0L
 
     /** When Claude last saw the screen or spoke. It looks by itself only some time after that. */
@@ -82,6 +85,7 @@ class Conversation(private val scope: CoroutineScope, private val voice: Voice, 
             lastNews = now()
             lastGlance = now()
             conversing = true
+            toldToTap = false
         }
         isHere = true
         thinking = false
@@ -91,7 +95,7 @@ class Conversation(private val scope: CoroutineScope, private val voice: Voice, 
             if (say.isNotBlank() && !host.paused) {
                 speak(say.take(LONGEST_SPEECH))
                 lastGlance = now()
-                if (conversing && !hangUp && said.value.isEmpty()) hear()
+                if (conversing && !hangUp && said.value.isEmpty()) hear(tapped = false)
             }
             if (!hangUp) return waitForUser(end)
             leave()
@@ -188,10 +192,11 @@ class Conversation(private val scope: CoroutineScope, private val voice: Voice, 
 
     /** Speak now, or finished speaking. While Claude speaks, it interrupts. */
     fun onTap() {
-        if (listening) voice.finishListening() else hear()
+        toldToTap = true
+        if (listening) voice.finishListening() else hear(tapped = true)
     }
 
-    private fun hear() {
+    private fun hear(tapped: Boolean) {
         if (listening || host.paused) return
         voice.stopSpeaking()
         listening = true
@@ -199,10 +204,17 @@ class Conversation(private val scope: CoroutineScope, private val voice: Voice, 
         ears = scope.launch {
             try {
                 val heard = voice.listen(host.language, host::showWords)
-                heard.problem?.let(host::showProblem)
                 if (heard.words.isNotEmpty()) {
                     thinking = true
                     said.value = "${said.value} ${heard.words}".trim()
+                } else {
+                    val hint = when {
+                        tapped -> if (heard.silent) R.string.mic_silent else R.string.not_understood
+                        toldToTap -> null
+                        else -> R.string.tap_to_speak
+                    }
+                    toldToTap = true
+                    (heard.problem ?: hint)?.let(host::showProblem)
                 }
             } finally {
                 listening = false

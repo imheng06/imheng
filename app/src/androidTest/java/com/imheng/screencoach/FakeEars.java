@@ -23,6 +23,15 @@ public class FakeEars extends RecognitionService {
     protected void onStartListening(Intent intent, Callback listener) {
         String words = heard().equals("nothing") ? "" : heard();
         handler.postDelayed(() -> run(() -> {
+            if (words.equals("no permission")) {
+                listener.error(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS);
+                return;
+            }
+            if (words.equals("silence")) {
+                for (int i = 0; i < 20; i++) listener.rmsChanged(-2f);
+                listener.error(SpeechRecognizer.ERROR_SPEECH_TIMEOUT);
+                return;
+            }
             if (words.isEmpty()) {
                 listener.error(SpeechRecognizer.ERROR_SPEECH_TIMEOUT);
                 return;
