@@ -54,7 +54,7 @@ class FolderRepository(private val db: AppDatabase, private val now: () -> Long 
         val f = tree.byId[id] ?: return@withTransaction
         when (how) {
             is FolderDeletion.MoveNotes -> {
-                db.notes().moveAll(listOf(id), how.target?.takeIf { it != id && it in tree.byId })
+                db.notes().moveAll(listOf(id), how.target?.takeIf { it != id && tree.byId[it]?.rule == null && it in tree.byId })
                 dao.reparent(id, f.parentId)
                 dao.delete(listOf(id))
             }

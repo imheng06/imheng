@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -260,6 +261,6 @@ private fun SignatureDialog(close: () -> Unit, use: (Ink) -> Unit) {
     val s = saved
     AlertDialog(close, title = { Text(stringResource(R.string.signature)) }, text = { if (ready) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (s != null && !fresh) { val b = remember(s) { InkRenderer.bitmap(s, 900, false) }; Image(b.asImageBitmap(), stringResource(R.string.signature), Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)); TextButton({ fresh = true }) { Text(stringResource(R.string.new_signature)) }; TextButton({ scope.launch { app.settings.setSignature(null); saved = null } }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) } }
-        else { Text(stringResource(R.string.sign_here)); AndroidView({ pad }, Modifier.fillMaxWidth().height(118.dp).border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small).clip(MaterialTheme.shapes.small)) }
+        else { Text(stringResource(R.string.sign_here)); AndroidView({ pad }, Modifier.fillMaxWidth().aspectRatio(1000f / 420f).border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small).clip(MaterialTheme.shapes.small)) }
     } }, confirmButton = { TextButton({ if (s != null && !fresh) use(s) else { val i = pad.content(); scope.launch { app.settings.setSignature(i.toJson()); use(i) } } }, enabled = s != null && !fresh || some) { Text(stringResource(R.string.insert)) } }, dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } })
 }

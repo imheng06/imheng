@@ -150,6 +150,13 @@ class NotesTest {
         assertTrue(c.notes.save(n.id, r.rev, "t2", doc(true))!!.updatedAt > n.updatedAt)
     }
 
+    @Test fun nothingCanBeMovedIntoASmartFolder() = test {
+        val smart = c.folders.create("Smart"); c.folders.update(smart.id) { it.copy(rule = "{}") }
+        val a = c.folders.create("A"); val n = c.notes.create("t", text("x"), a.id)
+        c.notes.move(listOf(n.id), smart.id); assertEquals(a.id, c.notes.load(n.id)!!.folderId)
+        c.folders.delete(a.id, FolderDeletion.MoveNotes(smart.id)); assertNull(c.notes.load(n.id)!!.folderId); assertNull(c.notes.load(n.id)!!.let { x -> c.notes.trash.first().firstOrNull { it.id == x.id } })
+    }
+
     @Test fun aNoteWithOnlyAFileIsCalledLikeTheFile() = test {
         val n = c.notes.create("", text("")); c.notes.attach(n.id, c.files.stage("x".byteInputStream()), "exam.pdf", "application/pdf")
         assertEquals("exam.pdf", c.notes.active.first().single().heading)

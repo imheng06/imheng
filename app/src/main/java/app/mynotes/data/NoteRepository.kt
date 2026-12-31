@@ -205,7 +205,8 @@ class NoteRepository(
     }
 
     suspend fun setPinned(ids: Collection<String>, pinned: Boolean) = each(ids) { dao.setPinned(it, pinned) }
-    suspend fun move(ids: Collection<String>, folderId: String?) = each(ids) { dao.setFolder(it, folderId) }
+    /** A Smart Folder only shows notes and can hold none, so nothing can be moved there. */
+    suspend fun move(ids: Collection<String>, folderId: String?) { if (folderId == null || db.folders().get(folderId)?.rule == null) each(ids) { dao.setFolder(it, folderId) } }
     suspend fun trash(ids: Collection<String>) = each(ids) { dao.setDeleted(it, now()) }
     suspend fun restore(ids: Collection<String>) = each(ids) { dao.setDeleted(it, null) }
 

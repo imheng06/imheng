@@ -135,7 +135,7 @@ fun DeleteFolderDialog(folder: FolderEntity, tree: FolderTree, notes: Int, dismi
                     Text(stringResource(R.string.delete_folder_body))
                     Text(stringResource(R.string.delete_folder_move), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleSmall)
                     RadioRow(stringResource(R.string.no_folder), target == FolderDeletion.MoveNotes(null)) { target = FolderDeletion.MoveNotes(null) }
-                    tree.flattened().filter { it.first.id != folder.id }.forEach { (f, _) ->
+                    tree.flattened().filter { it.first.id != folder.id && it.first.rule == null }.forEach { (f, _) ->
                         RadioRow(tree.pathName(f.id), target == FolderDeletion.MoveNotes(f.id)) { target = FolderDeletion.MoveNotes(f.id) }
                     }
                     RadioRow(stringResource(R.string.delete_folder_trash), target == FolderDeletion.TrashNotes) { target = FolderDeletion.TrashNotes }
