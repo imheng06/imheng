@@ -1,6 +1,6 @@
 # Test report
 
-Version 3.2, 31 December 2026. The automatic tests run on **simulated phones with Android 16**. A real phone has held real calls too, but not everything is known about them. This page says honestly what is tested and what is not.
+Version 3.3, 31 December 2026. The automatic tests run on **simulated phones with Android 16**. A real phone has held real calls too, but not everything is known about them. This page says honestly what is tested and what is not.
 
 ## Verified
 
@@ -15,6 +15,8 @@ These tests run automatically after every change ([results](https://github.com/i
 | Claude does not come back, or the connection breaks: the app says so, and the next tap starts a new call | Passed |
 | Phone control: open an app, type, scroll, tap | Passed |
 | Safety: the phone asks before sending, STOP ends everything at once, and passwords are not read | Passed |
+| Telegram without a call: find a chat, read long and Khmer messages in order, tell what is new | Passed with a stand-in for Telegram |
+| Telegram safety: the phone shows the whole message and the name before sending, a refusal sends nothing, leaving a group asks first, sign-in codes stay hidden, STOP ends the connection | Passed with a stand-in for Telegram |
 | Bank and password apps, the phone's settings and games are refused | Passed as a test of these rules, without the real apps |
 | Claude gets an answer within its limit of 60 seconds, and words from the last moment are not lost | Passed |
 | Speed and battery: 20 seconds of waiting take 10 ms of computing time, 20 seconds of a call about 340 ms | Measured |
@@ -35,6 +37,8 @@ These tests run automatically after every change ([results](https://github.com/i
 
 ## Untested
 
+- **The real Telegram app.** The tests use a stand-in that is built like it. The real one may name its buttons differently.
+- **Telegram help on a real phone,** also whether a Vivo keeps the connection alive in the background.
 - **Battery and warmth** of a real phone over hours, and how the battery saver of a Vivo treats the app.
 - **The phone's own speech service,** in English and in Khmer, above all in a loud game. The automatic tests use a stand-in for it.
 - **Real games** such as Mobile Legends.
