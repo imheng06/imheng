@@ -66,6 +66,8 @@ fun FoldersScreen(vm: NotesViewModel, open: (String) -> Unit, go: (String) -> Un
             PlaceRow(R.drawable.ic_archive, R.string.archive, u.archived) { go("archive") }; Line()
             PlaceRow(R.drawable.ic_trash, R.string.trash, null) { go("trash") }
         }
+        Spacer(Modifier.height(12.dp))
+        Panel { PlaceRow(R.drawable.ic_money, R.string.money, null, R.string.money_only_here) { go("money") } }
         val shut = u.settings.openFolders
         Section(R.string.my_folders, FOLDERS !in shut, { vm.openFolder(FOLDERS, FOLDERS !in shut) }) {
             Box {
@@ -117,10 +119,10 @@ private fun TagChip(text: String, click: () -> Unit) = Surface(click, shape = Ma
 private fun Count(n: Int) = Text(n.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 
 @Composable
-private fun PlaceRow(icon: Int, label: Int, count: Int?, click: () -> Unit) = Surface(click, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+private fun PlaceRow(icon: Int, label: Int, count: Int?, hint: Int? = null, click: () -> Unit) = Surface(click, color = MaterialTheme.colorScheme.surfaceContainerLow) {
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         AppIcon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Column(Modifier.weight(1f).padding(vertical = if (hint != null) 10.dp else 0.dp)) { Text(stringResource(label), style = MaterialTheme.typography.bodyLarge); if (hint != null) Text(stringResource(hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
         if (count != null) Count(count)
         AppIcon(R.drawable.ic_chevron, null, Modifier.size(18.dp), MaterialTheme.colorScheme.outline)
     }

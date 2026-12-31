@@ -31,7 +31,8 @@ add build time without solving a problem.
 ## Database (Room, version 1, exported to `app/schemas`)
 
 `folders` (also Smart Folders, with their filters in `rule`), `notes`, `attachments`, `import_records`, `vault`,
-`sync_dirty` and `sync_state`. IDs are random, so backups and phones can be merged.
+`sync_dirty` and `sync_state`; for income and expenses `money_entries`, `money_names` (accounts and categories) and
+`money_repeats`. IDs are random, so backups and phones can be merged.
 
 - An attachment's `ref` is how the note's text refers to it. It stays the same when a note is copied, so text that
   is encrypted never has to be rewritten. A drawing on top of a PDF or picture is an attachment whose `parentId`
@@ -40,6 +41,16 @@ add build time without solving a problem.
   above 2 MB.
 - Triggers note every change in `sync_dirty`. That way no code can forget to tell the cloud.
 - Destructive migration is off: a change to the tables without a migration fails instead of deleting notes.
+
+## Income and expenses
+
+- Amounts are whole numbers of the smallest unit (cents, riel), never decimal fractions, so sums are exact.
+- An entry has a calendar date, not a moment, so it stays on its day when the phone travels.
+- Transfers between accounts and corrections of a balance count neither as income nor as expense.
+- Currencies are never added together, except at a rate that the user enters. That sum is marked with "≈".
+- What repeats is written on its day with an ID made from the series and the date, so it cannot be written twice.
+- The three tables have no sync trigger, so nothing of them can reach the server or an AI. A test checks this.
+- These pages are always in English (`InEnglish.kt`).
 
 ## Private notes
 

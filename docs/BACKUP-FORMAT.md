@@ -4,10 +4,11 @@ File name `MyNotes-YYYY-MM-DD.mynotes`. Without a password it is an ordinary ZIP
 
 | Entry, in this order | Content |
 |---|---|
-| `manifest.json` | `format` = `mynotes-backup`, `version`, `createdAt` (ms), `appVersion`, counts of `notes`, `folders`, `files`, `fileBytes`, `privateNotes`, and `vault` if there are private notes |
+| `manifest.json` | `format` = `mynotes-backup`, `version`, `createdAt` (ms), `appVersion`, counts of `notes`, `folders`, `files`, `fileBytes`, `privateNotes`, `money`, and `vault` if there are private notes |
 | `folders.json` | list of `id, parentId, name, color, pinned, aiHidden, rule, position, icon, createdAt, updatedAt`; `rule` holds the filters of a Smart Folder |
 | `files/<attachment id>` | pictures, PDFs, recordings, drawings and other files, unchanged; those of private notes are encrypted |
 | `notes.jsonl` | one JSON object per line: `id, folderId, title, doc, icon, pinned, archived, position, paper, createdAt, updatedAt, deletedAt, files[]`; private notes have `private`, `head` and `cipher` instead of title, icon and doc |
+| `money.jsonl` | income and expenses, only in a backup of everything. First line: `names` (accounts and categories) and `repeats`; then one entry per line: `id, kind` (0 income, 1 expense, 2 transfer, 3 correction), `amount` in the smallest unit of `currency`, `category, account, toAccount, toAmount, toCurrency, day` (days since 1970-01-01), `minute, note, description, tags, photo, favorite, repeatId, createdAt, updatedAt` |
 | `checksums.json` | SHA-256 of every entry above. It comes last: without it the file is incomplete |
 
 A file in `files[]` has `id, name, mime, size, sha256, width, height, createdAt`, `ref` (how the text refers to it),
@@ -44,4 +45,5 @@ They stay encrypted with the password for private notes, also inside an unprotec
 
 Everything is read and checked first. The restore is one database transaction: if anything goes wrong,
 nothing changes. If a note exists in a different version the user chooses: keep both, keep the phone's, or
-use the backup's; in the last case the phone's version goes to Trash.
+use the backup's; in the last case the phone's version goes to Trash. Of an income or expense entry that
+exists on both sides, the one that was changed last stays.

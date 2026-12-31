@@ -2,16 +2,20 @@ package app.mynotes
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.mynotes.data.FolderTree
+import app.mynotes.data.MoneyReport
 import app.mynotes.data.MoneyRepository
-import app.mynotes.data.db.Balance
+import app.mynotes.data.db.AppDatabase
 import app.mynotes.data.db.MoneyEntry
 import app.mynotes.data.db.MoneyName
 import app.mynotes.domain.Currency
 import app.mynotes.domain.Every
 import app.mynotes.domain.MoneyKind
 import app.mynotes.domain.Period
+import app.mynotes.domain.Shown
 import app.mynotes.domain.Span
 import app.mynotes.domain.Sums
+import app.mynotes.ui.money.amountOf
+import app.mynotes.ui.money.scale
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
 import org.junit.Test
@@ -22,7 +26,9 @@ import java.util.UUID
 /** The money book: what is stored, what is added up and what comes back by itself. */
 @RunWith(AndroidJUnit4::class)
 class MoneyBookTest {
-    private val c = app.container; private val m = c.money
+    private val c = app.container
+    /** Its own database: the app itself writes what is due today when it starts. */
+    private val db = AppDatabase.open(app, null); private val m = MoneyRepository(db, c.files)
     private val today = LocalDate.of(2026, 3, 15)
     private fun e(kind: MoneyKind, amount: Long, day: LocalDate = today, currency: String = "USD", account: String = MoneyRepository.CASH, to: String? = null, toAmount: Long? = null, toCurrency: String? = null, note: String = "") =
         MoneyEntry(UUID.randomUUID().toString(), kind.ordinal, amount, currency, if (kind == MoneyKind.EXPENSE) "e-food" else null, account, to, toAmount, toCurrency, day.toEpochDay().toInt(), 600, note, createdAt = 0, updatedAt = 0)
@@ -59,7 +65,7 @@ class MoneyBookTest {
     @Test fun repeatedEntriesAreWrittenWhenTheyAreDue() = test {
         // Rent on the 31st of January, first seen in the middle of March: February's is made up for.
         val rent = m.save(e(MoneyKind.EXPENSE, 20_000, LocalDate.of(2026, 1, 31), note = "Rent"), Every.MONTH, today)
-        suspend fun days() = c.db.money().all().filter { it.note == "Rent" }.map { it.date.toString() }
+        suspend fun days() = db.money().all().filter { it.note == "Rent" }.map { it.date.toString() }
         assertEquals(listOf("2026-01-31", "2026-02-28"), days()); assertEquals(0, m.open(today)); assertEquals(1, m.open(LocalDate.of(2026, 3, 31))); assertEquals(listOf("2026-01-31", "2026-02-28", "2026-03-31"), days())
         // The next one copies the latest one, so a new price stays.
         val last = m.latest(rent.repeatId!!)!!; m.save(last.copy(amount = 22_000), Every.MONTH, LocalDate.of(2026, 4, 1)); m.open(LocalDate.of(2026, 4, 30)); assertEquals(22_000L, m.latest(rent.repeatId!!)!!.amount)
@@ -70,8 +76,31 @@ class MoneyBookTest {
 
     @Test fun moneyNeverReachesTheCloudOrTheAssistant() = test {
         val before = c.db.sync().dirty().size
-        m.open(today); m.save(e(MoneyKind.INCOME, 123_456, note = "Secret salary"), null, today)
+        c.money.open(); c.money.save(e(MoneyKind.INCOME, 123_456, note = "Secret salary"), null)
         assertEquals("nothing is waiting to be sent", before, c.db.sync().dirty().size)
         assertTrue(c.notes.search("salary", FolderTree(emptyList())).isEmpty())
+    }
+
+    @Test fun theOverviewAddsUpWhatItShows() {
+        val y = Period(Span.YEAR, today); val l = listOf(e(MoneyKind.INCOME, 50_000, today), e(MoneyKind.EXPENSE, 1_000, LocalDate.of(2026, 1, 31)), e(MoneyKind.EXPENSE, 3_000, LocalDate.of(2026, 3, 1)).copy(category = "e-home"), e(MoneyKind.EXPENSE, 41_000, today, "KHR"), e(MoneyKind.TRANSFER, 9_999, today, to = "a-bank"))
+        val r = MoneyReport(l, y, Shown(Currency.USD)); assertEquals(12, r.bars.size); assertEquals(listOf(1_000L, 0L, 3_000L), r.bars.take(3).map { it.expense }); assertEquals(50_000L, r.bars[2].income)
+        assertEquals(listOf("e-home" to 3_000L, "e-food" to 1_000L), r.parts(MoneyKind.EXPENSE).map { it.category to it.amount }); assertEquals(0.75f, r.parts(MoneyKind.EXPENSE)[0].share)
+        assertEquals("January to March", 1_333L, r.average(today, null)); assertEquals("since February", 2_000L, r.average(today, LocalDate.of(2026, 2, 10)))
+        // At 4,100 riel for a dollar, 41,000 riel are ten dollars more for food.
+        val both = MoneyReport(l, y, Shown(Currency.USD, 4_100)); assertEquals(listOf("e-home" to 3_000L, "e-food" to 2_000L), both.parts(MoneyKind.EXPENSE).map { it.category to it.amount }); assertEquals(r.sums.expense, both.sums.expense)
+        assertEquals(31, MoneyReport(l.filter { it.date.monthValue == 3 }, Period(Span.MONTH, today), Shown(Currency.USD)).bars.size)
+        assertEquals(listOf(Shown(Currency.USD), Shown(Currency.KHR)), MoneyReport.choices(r.sums, 0)); assertEquals(3, MoneyReport.choices(r.sums, 4_100).size)
+    }
+
+    @Test fun theTableForSpreadsheetsIsSafeAndComplete() {
+        val l = listOf(e(MoneyKind.EXPENSE, 1_250, note = "=HYPERLINK(\"x\")"), e(MoneyKind.TRANSFER, 1_000, to = "a-bank", toAmount = 41_000, toCurrency = "KHR", note = "ប្តូរ, លុយ"))
+        val t = MoneyReport.csv(l, List(13) { "h$it" }, { it.name }, { it.orEmpty() }).removePrefix("\uFEFF").split("\r\n")
+        assertEquals("2026-03-15,10:00,EXPENSE,-12.50,USD,e-food,a-cash,,,,\"'=HYPERLINK(\"\"x\"\")\",,", t[1]); assertEquals("2026-03-15,10:00,TRANSFER,-10.00,USD,,a-cash,a-bank,41000,KHR,\"ប្តូរ, លុយ\",,", t[2])
+    }
+
+    @Test fun theChartHasRoundNumbers() {
+        assertEquals(listOf(500L, 1_000L, 1_500L), scale(1_234, 2)); assertEquals(listOf(100L), scale(5, 2).take(1)); assertEquals(listOf(20_000L, 40_000L, 60_000L), scale(50_000, 0)); assertTrue(scale(0, 2).isNotEmpty())
+        for (d in listOf(0, 2)) for (v in listOf(0L, 1, 99, 100, 777, 12_345, 987_654, 123_456_789, 1_000_000_000_000)) scale(v, d).let { assertTrue("$v $it", it.size in 1..4 && it.last() >= v && it.first() > 0) }
+        assertEquals(125_050L, amountOf("1,250.50", Currency.USD)); assertEquals(0L, amountOf("0", Currency.USD)); assertEquals(5_000L, amountOf("5 000", Currency.KHR)); for (bad in listOf("", "-5", "abc", "1e30")) assertNull(amountOf(bad, Currency.USD))
     }
 }

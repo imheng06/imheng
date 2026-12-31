@@ -107,6 +107,8 @@ class Exports(private val app: Context, private val notes: NoteRepository, priva
     /** What a file looks like on paper, or null for files without a picture. */
     internal suspend fun picture(a: AttachmentItem, px: Int): Bitmap? = if (a.kind == FileKind.IMAGE || a.kind == FileKind.DRAWING || a.kind == FileKind.VIDEO) thumbnails.load(a.id, px, false, "export") else null
 
+    suspend fun shareText(c: Context, name: String, text: String, mime: String) { val f = withContext(Dispatchers.IO) { notes.files.ensureSpace(0); file(name).apply { writeText(text) } }; send(c, f, mime) }
+
     suspend fun shareFile(c: Context, a: AttachmentItem, view: Boolean = false) {
         val (f, mime) = withContext(Dispatchers.IO) {
             val e = notes.attachmentEntity(a.id) ?: throw IOException("gone")

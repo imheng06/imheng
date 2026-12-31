@@ -118,8 +118,8 @@ import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** NOTE makes a well-ordered note from one picture. */
-enum class CameraUse { PHOTO, SCAN, TEXT, NOTE; val single get() = this == TEXT || this == NOTE }
+/** NOTE makes a well-ordered note from one picture. RECEIPT hands one photo to an entry of the money book. */
+enum class CameraUse { PHOTO, SCAN, TEXT, NOTE, RECEIPT; val single get() = this == TEXT || this == NOTE }
 
 /** One scanned page: the photo stays untouched until the scan is finished, so every step can be undone. */
 class ScanPage(val photo: Bitmap, val quad: Quad, val look: Look = Look.ENHANCED, val turn: Int = 0) {
@@ -138,7 +138,7 @@ fun CameraScreen(noteId: String, use: CameraUse, back: () -> Unit) {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it; asked = true }
     LaunchedEffect(Unit) { if (!allowed) { app.lock.expectResult(); ask.launch(Manifest.permission.CAMERA) } }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        if (allowed) { if (use == CameraUse.PHOTO) Photos(noteId, back) else Scanner(noteId, use, back) }
+        if (allowed) { if (use == CameraUse.PHOTO || use == CameraUse.RECEIPT) Photos(noteId, use == CameraUse.RECEIPT, back) else Scanner(noteId, use, back) }
         else if (asked) Column(Modifier.align(Alignment.Center).padding(32.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) { Body(stringResource(R.string.camera_denied), color = Color.White); Button(back) { Text(stringResource(R.string.back)) } }
     }
 }
@@ -178,7 +178,7 @@ private suspend fun AppContainer.keep(noteId: String, f: File, name: String, mim
 }
 
 @Composable
-private fun Photos(noteId: String, back: () -> Unit) {
+private fun Photos(noteId: String, receipt: Boolean, back: () -> Unit) {
     val context = LocalContext.current; val res = LocalResources.current; val app = context.container; val scope = rememberCoroutineScope(); val snackbar = LocalSnackbar.current
     var front by remember { mutableStateOf(false) }; var video by remember { mutableStateOf(false) }; var flash by remember { mutableIntStateOf(0) }; var busy by remember { mutableStateOf(false) }; var count by remember { mutableIntStateOf(0) }
     val photo = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build() }
@@ -194,6 +194,7 @@ private fun Photos(noteId: String, back: () -> Unit) {
     fun shoot() = scope.launch {
         busy = true; val f = File(app.shots(), "${System.nanoTime()}.jpg")
         try { photo.flashMode = when (flash) { 1 -> ImageCapture.FLASH_MODE_ON; 2 -> ImageCapture.FLASH_MODE_AUTO; else -> ImageCapture.FLASH_MODE_OFF }; photo.shoot(context, f)
+            if (receipt) { app.money.shot.value = f; busy = false; back(); return@launch }
             val private = app.notes.load(noteId)?.isPrivate == true
             if (!private && app.settings.now().savePhotos) withContext(Dispatchers.IO) { app.toGallery(f, res.getString(R.string.photo_name, name())) }
             app.keep(noteId, f, res.getString(R.string.photo_name, name()) + ".jpg", "image/jpeg"); count++
@@ -222,7 +223,7 @@ private fun Photos(noteId: String, back: () -> Unit) {
             BarButton(R.drawable.ic_flip, R.string.flip_camera, run == null, Color.White) { front = !front }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) { AndroidView({ lens.preview }, Modifier.fillMaxSize()); if (lens.failed) Body(stringResource(R.string.camera_failed), color = Color.White); SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) }
-        Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.Center) { FilterChip(!video, { if (run == null) video = false }, { Text(stringResource(R.string.photo)) }); Box(Modifier.size(12.dp)); FilterChip(video, { if (run == null) { video = true; if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { app.lock.expectResult(); mic.launch(Manifest.permission.RECORD_AUDIO) } } }, { Text(stringResource(R.string.video)) }) }
+        if (!receipt) Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.Center) { FilterChip(!video, { if (run == null) video = false }, { Text(stringResource(R.string.photo)) }); Box(Modifier.size(12.dp)); FilterChip(video, { if (run == null) { video = true; if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { app.lock.expectResult(); mic.launch(Manifest.permission.RECORD_AUDIO) } } }, { Text(stringResource(R.string.video)) }) }
         Row(Modifier.fillMaxWidth().padding(20.dp, 8.dp, 20.dp, 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (count > 0) stringResource(R.string.added_count, count) else "", Modifier.weight(1f), Color.White)
             val label = stringResource(if (video) (if (run == null) R.string.start_video else R.string.stop) else R.string.take_photo)

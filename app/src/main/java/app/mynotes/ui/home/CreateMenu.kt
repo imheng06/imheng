@@ -58,6 +58,8 @@ fun CreateButton(new: (String?) -> Unit) {
                     Text(stringResource(c.label), textAlign = TextAlign.Center, maxLines = 2, style = MaterialTheme.typography.labelMedium)
                 }
             } } }
+            // Not a note: it goes to the money book.
+            Surface({ open = false; new("money") }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) { Row(Modifier.padding(16.dp, 14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { AppIcon(R.drawable.ic_money, null); Text(stringResource(R.string.money_add), style = MaterialTheme.typography.bodyLarge) } }
             Text(stringResource(R.string.create_tip), Modifier.fillMaxWidth().padding(8.dp, 2.dp), MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium)
         }
     }

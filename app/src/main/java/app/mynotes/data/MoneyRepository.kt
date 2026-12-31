@@ -1,5 +1,6 @@
 package app.mynotes.data
 
+import kotlinx.coroutines.flow.map
 import androidx.room.withTransaction
 import app.mynotes.data.db.AppDatabase
 import app.mynotes.data.db.Balance
@@ -38,6 +39,7 @@ class MoneyRepository(private val db: AppDatabase, val files: AttachmentStore, p
     fun observeRepeats() = dao.observeRepeats()
     fun observeFavorites() = dao.observeFavorites()
     fun observeBalances(today: LocalDate): Flow<List<Balance>> = dao.observeBalances(today.toEpochDay().toInt())
+    fun observeFirst(): Flow<LocalDate?> = dao.observeFirst().map { d -> d?.let { LocalDate.ofEpochDay(it.toLong()) } }
     suspend fun get(id: String) = dao.get(id)
     suspend fun repeat(id: String) = dao.repeat(id)
     suspend fun latest(repeat: String) = dao.latest(repeat)
@@ -109,6 +111,6 @@ class MoneyRepository(private val db: AppDatabase, val files: AttachmentStore, p
         val usual = list(MoneyName.EXPENSE, "e-food" to "🍜", "e-coffee" to "☕", "e-market" to "🛒", "e-transport" to "🛵", "e-home" to "🏠", "e-bills" to "💡", "e-phone" to "📱", "e-study" to "📚", "e-health" to "💊",
             "e-clothes" to "👕", "e-fun" to "🎬", "e-family" to "👪", "e-gift" to "🎁", "e-other" to "📦") +
             list(MoneyName.INCOME, "i-salary" to "💼", "i-business" to "🏪", "i-side" to "💻", "i-family" to "👪", "i-gift" to "🎁", "i-interest" to "🏦", "i-other" to "📦") +
-            list(MoneyName.ACCOUNT, CASH to "💵", "a-bank" to "🏦", "a-wallet" to "📱")
+            list(MoneyName.ACCOUNT, CASH to "💵", "a-bank" to "🏦", "a-wallet" to "👛")
     }
 }

@@ -18,7 +18,10 @@ class StorageUse(val notes: Long, val files: Map<FileKind, Pair<Long, Int>>, val
 
         suspend fun read(c: AppContainer): StorageUse = withContext(Dispatchers.IO) {
             val db = c.app.getDatabasePath("mynotes.db").parentFile?.listFiles()?.filter { it.name.startsWith("mynotes.db") }?.sumOf { it.length() } ?: 0L
-            val files = c.db.attachments().usage().groupBy { FileKind.of(it.mime) }.mapValues { (_, l) -> l.sumOf { it.bytes } to l.sumOf { it.count } }
+            val files = c.db.attachments().usage().groupBy { FileKind.of(it.mime) }.mapValues { (_, l) -> l.sumOf { it.bytes } to l.sumOf { it.count } }.toMutableMap()
+            // Photos of receipts belong to the money book, not to a note.
+            val receipts = c.db.money().photos().map { it.photo }.distinct().map(c.files::file).filter { it.exists() }
+            if (receipts.isNotEmpty()) files.merge(FileKind.IMAGE, receipts.sumOf { it.length() } to receipts.size) { a, b -> a.first + b.first to a.second + b.second }
             StorageUse(db, files, c.db.attachments().trashBytes(), c.app.cacheDir.bytes(), c.speech.modelBytes(), c.app.filesDir.usableSpace)
         }
 

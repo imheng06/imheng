@@ -70,6 +70,7 @@ interface MoneyDao {
     @Query("SELECT * FROM money_entries ORDER BY day DESC, minute DESC, createdAt DESC") fun observeAll(): Flow<List<MoneyEntry>>
     @Query("SELECT * FROM money_entries ORDER BY day, minute, createdAt") suspend fun all(): List<MoneyEntry>
     @Query("SELECT * FROM money_entries WHERE id = :id") suspend fun get(id: String): MoneyEntry?
+    @Query("SELECT MIN(day) FROM money_entries") fun observeFirst(): Flow<Int?>
     @Query("SELECT COUNT(*) FROM money_entries") suspend fun count(): Int
     @Query("SELECT * FROM money_entries WHERE favorite = 1 ORDER BY updatedAt DESC LIMIT 30") fun observeFavorites(): Flow<List<MoneyEntry>>
     @Query("SELECT * FROM money_entries WHERE repeatId = :id ORDER BY day DESC, updatedAt DESC LIMIT 1") suspend fun latest(id: String): MoneyEntry?

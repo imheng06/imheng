@@ -156,9 +156,9 @@
     <string name="backup_never">No backup yet. If you lose this phone, your notes are lost.</string>
     <string name="backup_last">Last backup: %1$s</string>
     <string name="backup_create">Create a backup</string>
-    <string name="backup_create_body">Saves all notes, folders, pictures and PDFs in one file. Keep it outside this phone, for example in Google Drive or on a computer.</string>
+    <string name="backup_create_body">Saves all notes, folders, pictures, PDFs and your income and expenses in one file. Keep it outside this phone, for example in Google Drive or on a computer.</string>
     <string name="backup_encrypt">Protect with a password</string>
-    <string name="backup_encrypt_off">Without a password, anyone who has the file can read your normal notes. Private notes stay encrypted.</string>
+    <string name="backup_encrypt_off">Without a password, anyone who has the file can read your normal notes and your income and expenses. Private notes stay encrypted.</string>
     <string name="backup_choose">Choose where to save</string>
     <string name="backup_running">Creating backup…</string>
     <string name="backup_checking">Checking the file…</string>
@@ -212,7 +212,7 @@
     <string name="about">About</string>
     <string name="version">Version</string>
     <string name="privacy">Privacy</string>
-    <string name="privacy_text">MyNotes keeps your notes on this phone. There is no advertising and no tracking, and nothing is collected.\n\nThe app uses the internet only for what you switch on yourself: the copy on your own cloud server, the assistant (AI), and the download of the Khmer speech model. All of them are off until you choose them.\n\nWith the cloud on, your notes and files travel encrypted to your server and are stored there. Private notes are encrypted on the phone first, and the server cannot open them.\n\nWith the assistant on, your question and the matching parts of your notes go to your server, where an AI run by Cloudflare reads them. Pictures and transcripts go there only when you tap the button for it. If you also connect ChatGPT or Claude, the notes they read go to OpenAI or Anthropic. Private notes and folders you hide are never given to any of them.\n\nWords in pictures, PDFs and documents are found on this phone, and speech is turned into text on this phone.\n\nPrivate notes are encrypted with AES-256. Normal notes are protected by Android’s own storage encryption and app separation, but are not encrypted a second time.\n\nLocking the app hides your notes from someone holding your unlocked phone. It is not encryption. Use private notes for anything truly sensitive.</string>
+    <string name="privacy_text">MyNotes keeps your notes on this phone. There is no advertising and no tracking, and nothing is collected.\n\nThe app uses the internet only for what you switch on yourself: the copy on your own cloud server, the assistant (AI), and the download of the Khmer speech model. All of them are off until you choose them.\n\nWith the cloud on, your notes and files travel encrypted to your server and are stored there. Private notes are encrypted on the phone first, and the server cannot open them.\n\nWith the assistant on, your question and the matching parts of your notes go to your server, where an AI run by Cloudflare reads them. Pictures and transcripts go there only when you tap the button for it. If you also connect ChatGPT or Claude, the notes they read go to OpenAI or Anthropic. Private notes and folders you hide are never given to any of them.\n\nYour income and expenses stay on this phone. They are never sent to your cloud server or given to any AI. Only a backup or a table that you save yourself takes them out of the app.\n\nWords in pictures, PDFs and documents are found on this phone, and speech is turned into text on this phone.\n\nPrivate notes are encrypted with AES-256. Normal notes are protected by Android’s own storage encryption and app separation, but are not encrypted a second time.\n\nLocking the app hides your notes from someone holding your unlocked phone. It is not encryption. Use private notes for anything truly sensitive.</string>
     <string name="font_credit">Font: Kantumruy Pro, SIL Open Font License 1.1</string>
     <string name="copy">Copy</string>
     <string name="copied">Copied</string>
@@ -761,4 +761,120 @@
     <string name="tool_read_file">Read an attachment</string>
     <string name="tool_tasks">Looked at the open tasks</string>
     <string name="cloud_files_full">The cloud has no more room for files. Notes are still sent; new pictures, recordings and other files stay on this phone.</string>
+    <string name="money" translatable="false">Income and expenses</string>
+    <string name="money_only_here" translatable="false">Only on this phone</string>
+    <string name="money_income" translatable="false">Income</string>
+    <string name="money_expense" translatable="false">Expense</string>
+    <string name="money_expenses" translatable="false">Expenses</string>
+    <string name="money_transfer" translatable="false">Transfer</string>
+    <string name="money_balance" translatable="false">Balance corrected</string>
+    <string name="money_left" translatable="false">Left over</string>
+    <string name="money_day" translatable="false">Day</string>
+    <string name="money_month" translatable="false">Month</string>
+    <string name="money_year" translatable="false">Year</string>
+    <string name="money_earlier" translatable="false">Earlier</string>
+    <string name="money_later" translatable="false">Later</string>
+    <string name="money_together" translatable="false">Both together</string>
+    <string name="money_together_at" translatable="false">Both together, at %1$s for $1</string>
+    <string name="money_by_day" translatable="false">Expenses by day</string>
+    <string name="money_by_month" translatable="false">Income and expenses by month</string>
+    <string name="money_avg_day" translatable="false">On average %1$s a day</string>
+    <string name="money_avg_month" translatable="false">On average %1$s of expenses a month</string>
+    <string name="money_by_category" translatable="false">By category</string>
+    <string name="money_no_category" translatable="false">No category</string>
+    <string name="money_empty" translatable="false">Nothing recorded here</string>
+    <string name="money_empty_body" translatable="false">Tap + each time you spend, receive or move money. The totals for the day, the month and the year follow by themselves.</string>
+    <string name="money_add" translatable="false">Add income or expense</string>
+    <string name="money_date" translatable="false">Date</string>
+    <string name="money_amount" translatable="false">Amount</string>
+    <string name="money_category" translatable="false">Category</string>
+    <string name="money_account" translatable="false">Account</string>
+    <string name="money_from" translatable="false">From</string>
+    <string name="money_to" translatable="false">To</string>
+    <string name="money_received" translatable="false">Arrives</string>
+    <string name="money_same" translatable="false">The same amount</string>
+    <string name="money_note" translatable="false">Note</string>
+    <string name="money_description" translatable="false">Description</string>
+    <string name="money_tag_hint" translatable="false">Tags, with spaces between them</string>
+    <string name="money_repeat" translatable="false">Repeat</string>
+    <string name="money_never" translatable="false">Does not repeat</string>
+    <string name="money_every_day" translatable="false">Every day</string>
+    <string name="money_every_week" translatable="false">Every week</string>
+    <string name="money_every_month" translatable="false">Every month</string>
+    <string name="money_every_year" translatable="false">Every year</string>
+    <string name="money_save_next" translatable="false">Save and add another</string>
+    <string name="money_saved" translatable="false">Saved</string>
+    <string name="money_need_amount" translatable="false">Enter an amount</string>
+    <string name="money_need_category" translatable="false">Choose a category</string>
+    <string name="money_need_two" translatable="false">Choose two different accounts, or another currency for what arrives</string>
+    <string name="money_favorite" translatable="false">Favourite</string>
+    <string name="money_unfavorite" translatable="false">Remove from favourites</string>
+    <string name="money_discard" translatable="false">Leave without saving?</string>
+    <string name="money_discard_body" translatable="false">This entry has not been saved.</string>
+    <string name="money_leave" translatable="false">Leave</string>
+    <string name="money_delete" translatable="false">Delete this entry?</string>
+    <string name="money_delete_body" translatable="false">It is removed from all totals and cannot be brought back, except from a backup.</string>
+    <string name="money_photo_receipt" translatable="false">Photo of the receipt</string>
+    <string name="money_photo_remove" translatable="false">Remove the photo</string>
+    <string name="money_backspace" translatable="false">Delete last digit</string>
+    <string name="money_currency" translatable="false">Currency</string>
+    <string name="money_setup" translatable="false">Accounts and categories</string>
+    <string name="money_accounts" translatable="false">Accounts</string>
+    <string name="money_cat_expense" translatable="false">Categories for expenses</string>
+    <string name="money_cat_income" translatable="false">Categories for income</string>
+    <string name="money_new_account" translatable="false">New account</string>
+    <string name="money_new_category" translatable="false">New category</string>
+    <string name="money_name" translatable="false">Name</string>
+    <string name="money_set_balance" translatable="false">What is in it now</string>
+    <string name="money_set_balance_body" translatable="false">Count the money and enter it. The difference is written down as a correction. It does not count as income or expense.</string>
+    <string name="money_remove_name" translatable="false">Remove “%1$s”?</string>
+    <string name="money_remove_name_body" translatable="false">It is no longer offered for new entries. What is already recorded stays as it is.</string>
+    <string name="money_repeating" translatable="false">Repeating entries</string>
+    <string name="money_repeating_body" translatable="false">MyNotes writes these by itself when their day comes. Check that they really happened.</string>
+    <string name="money_next" translatable="false">next on %1$s</string>
+    <string name="money_stop" translatable="false">Stop repeating?</string>
+    <string name="money_stop_body" translatable="false">Nothing that is already recorded is removed.</string>
+    <string name="money_stop_action" translatable="false">Stop</string>
+    <string name="money_rate" translatable="false">Dollars and riel together</string>
+    <string name="money_rate_off" translatable="false">Shown apart. Enter your own rate to see one total as well.</string>
+    <string name="money_rate_on" translatable="false">$1 = %1$s. Totals with “≈” use this rate.</string>
+    <string name="money_rate_hint" translatable="false">Riel for one dollar</string>
+    <string name="money_rate_body" translatable="false">This is your own rate. MyNotes does not look it up. Leave it empty to show the two apart only.</string>
+    <string name="money_export" translatable="false">Export as a table</string>
+    <string name="money_export_body" translatable="false">A CSV file for Excel or Google Sheets. Whoever gets it can read all amounts.</string>
+    <string name="money_backup" translatable="false">Back up</string>
+    <string name="money_backup_body" translatable="false">Your income and expenses are never sent to your cloud, so only a backup protects them if this phone is lost.</string>
+    <string name="money_search" translatable="false">Search entries</string>
+    <string name="money_found" translatable="false">%1$d found</string>
+    <string name="money_time" translatable="false">Time</string>
+    <string name="money_received_as" translatable="false">Amount that arrives</string>
+    <string name="money_open_day" translatable="false">Open</string>
+    <string name="money_restore">Income and expenses</string>
+    <string name="money_restored">Income and expenses: %1$d entries restored.</string>
+    <string name="c_food" translatable="false">Food and drinks</string>
+    <string name="c_coffee" translatable="false">Coffee</string>
+    <string name="c_market" translatable="false">Market</string>
+    <string name="c_transport" translatable="false">Transport</string>
+    <string name="c_home" translatable="false">Rent and home</string>
+    <string name="c_bills" translatable="false">Water, electricity</string>
+    <string name="c_phone" translatable="false">Phone and internet</string>
+    <string name="c_study" translatable="false">Study</string>
+    <string name="c_health" translatable="false">Health</string>
+    <string name="c_clothes" translatable="false">Clothes</string>
+    <string name="c_fun" translatable="false">Fun</string>
+    <string name="c_family" translatable="false">Family</string>
+    <string name="c_gift" translatable="false">Gifts</string>
+    <string name="c_other" translatable="false">Other</string>
+    <string name="c_salary" translatable="false">Salary</string>
+    <string name="c_business" translatable="false">Business</string>
+    <string name="c_side" translatable="false">Side job</string>
+    <string name="c_interest" translatable="false">Interest</string>
+    <string name="a_cash" translatable="false">Cash</string>
+    <string name="a_bank" translatable="false">Bank</string>
+    <string name="a_wallet" translatable="false">E-wallet</string>
+    <string name="show_all">Show all</string>
+    <string name="show_less">Show less</string>
+    <string name="money_kind" translatable="false">Type</string>
+    <string name="remove">Remove</string>
+    <string name="money_backed_up">Income and expenses: %1$d entries are in the backup.</string>
 </resources>

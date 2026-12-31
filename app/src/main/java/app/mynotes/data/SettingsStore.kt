@@ -1,5 +1,7 @@
 package app.mynotes.data
 
+import app.mynotes.domain.Span
+import app.mynotes.domain.Currency
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -64,6 +66,9 @@ data class AppSettings(
 /** The user's own cloud server and the sign-in of this phone. */
 data class CloudAccount(val url: String, val token: String, /** Large files are only carried over Wi-Fi. */ val wifiOnly: Boolean = true, val lastSync: Long = 0)
 
+/** What the money book remembers for the next entry. [rate] is the user's own: riel for one dollar, 0 if both are only shown apart. */
+data class MoneySettings(val currency: Currency = Currency.USD, val account: String = MoneyRepository.CASH, val rate: Int = 0, val span: Span = Span.MONTH)
+
 class SettingsStore(private val store: DataStore<Preferences>, private val box: SecretBox) {
     private object K {
         val theme = stringPreferencesKey("theme"); val font = floatPreferencesKey("font_scale")
@@ -75,6 +80,7 @@ class SettingsStore(private val store: DataStore<Preferences>, private val box: 
         val savePhotos = booleanPreferencesKey("save_photos"); val paper = intPreferencesKey("paper"); val speech = stringPreferencesKey("speech"); val openEditing = booleanPreferencesKey("open_editing")
         val simple = booleanPreferencesKey("simple_list"); val phoneFont = booleanPreferencesKey("phone_font"); val black = booleanPreferencesKey("black"); val accent = intPreferencesKey("accent"); val openFolders = stringPreferencesKey("open_folders"); val todoNote = stringPreferencesKey("todo_note")
         val readPictures = booleanPreferencesKey("read_pictures"); val assistant = booleanPreferencesKey("assistant")
+        val moneyCurrency = stringPreferencesKey("money_currency"); val moneyAccount = stringPreferencesKey("money_account"); val moneyRate = intPreferencesKey("money_rate"); val moneySpan = stringPreferencesKey("money_span")
         val cloudUrl = stringPreferencesKey("cloud_url"); val cloudToken = stringPreferencesKey("cloud_token"); val cloudWifi = booleanPreferencesKey("cloud_wifi"); val cloudLast = longPreferencesKey("cloud_last")
     }
 
@@ -94,6 +100,11 @@ class SettingsStore(private val store: DataStore<Preferences>, private val box: 
         val token = p[K.cloudToken]?.let(box::open)
         if (p[K.cloudUrl] == null || token.isNullOrEmpty()) null else CloudAccount(p[K.cloudUrl]!!, token, p[K.cloudWifi] ?: true, p[K.cloudLast] ?: 0)
     }.distinctUntilChanged()
+
+    val money: Flow<MoneySettings> = store.data.map { p -> MoneySettings(Currency.of(p[K.moneyCurrency]), p[K.moneyAccount] ?: MoneyRepository.CASH, p[K.moneyRate] ?: 0, pick(p[K.moneySpan], Span.MONTH)) }.distinctUntilChanged()
+    suspend fun setMoneyLast(c: Currency, account: String) { store.edit { it[K.moneyCurrency] = c.name; it[K.moneyAccount] = account } }
+    suspend fun setMoneyRate(v: Int) { store.edit { it[K.moneyRate] = v } }
+    suspend fun setMoneySpan(v: Span) { store.edit { it[K.moneySpan] = v.name } }
 
     suspend fun now() = settings.first()
     suspend fun cloudNow() = cloud.first()

@@ -10,7 +10,10 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.mynotes.data.ThemeMode
 import app.mynotes.data.ViewMode
+import app.mynotes.data.MoneyReport
+import app.mynotes.data.db.MoneyEntry
 import app.mynotes.domain.Markdown
+import app.mynotes.domain.MoneyKind
 import app.mynotes.ui.editor.EditorFields
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -129,6 +132,58 @@ class ScreensTest {
         ui.waitUntil(10_000) { fields().let { f -> f.isNotEmpty() && f.none { "stay" in it } } }
         icon(R.string.back)
         runBlocking { assert(c.notes.load(id)!!.doc.checkTotal == 0) }
+    }
+
+    private fun desc(id: Int) = ui.onAllNodesWithContentDescription(str(id))
+    private fun keys(k: String) = ui.waitUntil(10_000) { ui.onAllNodes(hasText("7") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }.also { k.split(' ').filter { it.isNotEmpty() }.forEach { x -> if (x == "done") ui.onAllNodesWithText(str(R.string.done)).onLast().performClick() else ui.onAllNodes(hasText(x) and hasClickAction()).onLast().performClick(); ui.waitForIdle() } }
+
+    /** A few weeks of ordinary life, ending today. */
+    private fun money(today: java.time.LocalDate) = runBlocking {
+        c.money.open(today); val r = kotlin.random.Random(7)
+        suspend fun add(kind: MoneyKind, amount: Long, cur: String, cat: String?, d: java.time.LocalDate, note: String = "", account: String = "a-cash", to: String? = null, toAmount: Long? = null, toCur: String? = null) =
+            c.money.save(MoneyEntry(java.util.UUID.randomUUID().toString(), kind.ordinal, amount, cur, cat, account, to, toAmount, toCur, d.toEpochDay().toInt(), 480 + r.nextInt(700), note, createdAt = 0, updatedAt = 0), null, today)
+        for (m in 0L..5L) add(MoneyKind.INCOME, 45_000 + m * 1_500, "USD", "i-salary", today.minusMonths(m).withDayOfMonth(1), "Salary", "a-bank")
+        for (n in 0L until 170) { val d = today.minusDays(n); if (r.nextInt(4) > 0) add(MoneyKind.EXPENSE, 100L + r.nextInt(900), "USD", listOf("e-food", "e-coffee", "e-transport", "e-study")[r.nextInt(4)], d); if (r.nextInt(3) == 0) add(MoneyKind.EXPENSE, 1_000L * (2 + r.nextInt(30)), "KHR", listOf("e-market", "e-food")[r.nextInt(2)], d, "នំបញ្ចុក") }
+        add(MoneyKind.TRANSFER, 10_000, "USD", null, today, account = "a-bank", to = "a-cash"); add(MoneyKind.TRANSFER, 2_000, "USD", null, today, account = "a-cash", to = "a-cash", toAmount = 82_000, toCur = "KHR")
+        add(MoneyKind.EXPENSE, 12_000, "USD", "e-home", today.withDayOfMonth(1), "Rent", "a-bank")
+    }
+    private fun moneyTour(p: String) {
+        tab(R.string.folders); ui.onAllNodesWithText(str(R.string.money)).onFirst().performScrollTo(); shot("${p}_folders"); ui.onAllNodesWithText(str(R.string.money)).onFirst().performClick(); see(str(R.string.money_by_day)); Thread.sleep(300); shot("${p}_month")
+        ui.onAllNodes(hasScrollToIndexAction()).onLast().performScrollToIndex(6); shot("${p}_month2"); ui.onAllNodes(hasScrollToIndexAction()).onLast().performScrollToIndex(0)
+        tap(str(R.string.money_year)); see(str(R.string.money_by_month)); Thread.sleep(300); shot("${p}_year"); tap(str(R.string.money_day)); Thread.sleep(300); shot("${p}_day")
+        icon(R.string.money_add); see(str(R.string.money_amount)); Thread.sleep(300); shot("${p}_entry"); tap(str(R.string.money_transfer)); shot("${p}_transfer"); s.onActivity { it.onBackPressedDispatcher.onBackPressed() }; ui.waitForIdle()
+        icon(R.string.money_setup); see(str(R.string.money_accounts)); Thread.sleep(300); shot("${p}_setup");
+        ui.onAllNodesWithText(str(R.string.money_backup)).onFirst().performScrollTo(); shot("${p}_setup2")
+    }
+    @Test fun moneyLight() { runBlocking { c.settings.setMoneyRate(4_100) }; money(java.time.LocalDate.now()); start(); moneyTour("money_en") }
+    @Test fun moneyKhmerDark() { runBlocking { c.settings.setTheme(ThemeMode.DARK) }; money(java.time.LocalDate.now()); RuntimeEnvironment.setQualifiers("+km"); start(); moneyTour("money_km") }
+    @Test fun moneyLargeFont() { runBlocking { c.settings.setFontScale(1.6f) }; money(java.time.LocalDate.now()); RuntimeEnvironment.setQualifiers("+w320dp-h640dp"); start(); moneyTour("money_big") }
+
+    /** The way of every day: amount, category, save. */
+    @Test fun recordIncomeExpenseAndTransfer() {
+        start(); tab(R.string.folders); ui.onAllNodesWithText(str(R.string.money)).onFirst().performScrollTo().performClick(); see(str(R.string.money_empty)); shot("money_empty")
+        fun month() = runBlocking { MoneyReport.sums(c.db.money().all()) }
+        icon(R.string.money_add); see(str(R.string.money_amount)); keys("1 2 . 5 0 + 3 × 2"); see("= $18.50"); shot("money_sum"); keys("done"); see(str(R.string.c_coffee)); shot("money_categories"); tap(str(R.string.c_coffee))
+        ui.onNode(hasSetTextAction() and hasContentDescription(str(R.string.money_note))).performTextInput("Coffee with a friend"); ui.onAllNodesWithText(str(R.string.save)).onLast().performClick(); see("Coffee with a friend"); see("−$18.50"); shot("money_first")
+        // Riel have no cents: their pad has 000 in place of the point.
+        icon(R.string.money_add); see(str(R.string.money_amount)); ui.onAllNodesWithContentDescription(str(R.string.money_currency) + " KHR").onFirst().performClick(); keys("5 000 done"); tap(str(R.string.c_market)); tap(str(R.string.money_save_next)); see(str(R.string.money_saved))
+        assertEquals(mapOf("USD" to 1_850L, "KHR" to 5_000L), month().expense)
+        // The next one keeps the currency. Income, then a transfer that is also an exchange.
+        keys(""); tap(str(R.string.money_income)); ui.onAllNodesWithContentDescription(str(R.string.money_currency) + " USD").onFirst().performClick(); keys("5 00 done"); tap(str(R.string.c_salary)); tap(str(R.string.money_save_next)); ui.waitForIdle()
+        keys(""); tap(str(R.string.money_transfer)); keys("1 0 done"); see(str(R.string.a_bank)); ui.onAllNodesWithText(str(R.string.a_cash)).onLast().performClick(); ui.waitForIdle()
+        ui.onAllNodesWithText(str(R.string.save)).onLast().performClick(); see(str(R.string.money_need_two)); s.onActivity { it.onBackPressedDispatcher.onBackPressed() }; ui.waitForIdle()
+        tap(str(R.string.money_received)); ui.onAllNodesWithContentDescription(str(R.string.money_currency) + " KHR").onFirst().performClick(); keys("4 1 000 done"); shot("money_exchange"); ui.onAllNodesWithText(str(R.string.save)).onLast().performClick(); see("→ 41,000៛"); shot("money_all")
+        assertEquals(mapOf("USD" to 50_000L), month().income); assertEquals(mapOf("USD" to 1_850L, "KHR" to 5_000L), month().expense)
+        assertEquals(mapOf("USD" to 47_150L, "KHR" to 36_000L), runBlocking { c.money.observeBalances(java.time.LocalDate.now()).first() }.associate { it.currency to it.amount })
+        // Leaving with something typed asks first; deleting asks too.
+        icon(R.string.money_add); keys("7"); s.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        shot("money_leave"); see(str(R.string.money_discard))
+        ui.onNodeWithText(str(R.string.money_leave)).performClick()
+        shot("money_left"); see(str(R.string.money_by_day))
+        ui.onAllNodes(hasScrollToIndexAction()).onLast().performScrollToNode(hasText("Coffee with a friend")); ui.onAllNodesWithText("Coffee with a friend").onFirst().performClick(); see(str(R.string.money_category)); shot("money_edit"); icon(R.string.delete); see(str(R.string.money_delete)); ui.onAllNodesWithText(str(R.string.delete)).onLast().performClick(); ui.waitForIdle(); see(str(R.string.money_by_day))
+        assertEquals(mapOf("KHR" to 5_000L), month().expense)
+        // Search looks through everything and adds up what it finds.
+        icon(R.string.money_search); ui.onAllNodes(hasSetTextAction()).onFirst().performTextInput("market"); see(app.getString(R.string.money_found, 1)); shot("money_search")
     }
 
     @Test fun emptyApp() { start(); shot("empty_home"); ui.onAllNodesWithText("Study").assertCountEquals(0) }

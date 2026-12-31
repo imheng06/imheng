@@ -68,8 +68,8 @@ object Amount {
         return BigDecimal.valueOf(d).setScale(c.digits, RoundingMode.HALF_UP).unscaledValue().toLong().takeIf { it in 1..MAX }
     }
 
-    /** An amount as it would have been typed. */
-    fun text(minor: Long, c: Currency) = c.plain(minor).let { if ('.' in it) it.trimEnd('0').trimEnd('.') else it }
+    /** An amount as it would have been typed: 12.50, but 12 and not 12.00. */
+    fun text(minor: Long, c: Currency) = c.plain(minor).let { s -> val p = s.indexOf('.'); if (p >= 0 && s.drop(p + 1).all { it == '0' }) s.take(p) else s }
 }
 
 enum class Span { DAY, MONTH, YEAR }

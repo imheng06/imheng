@@ -156,10 +156,10 @@ fun BackupScreen(vm: BackupViewModel, back: () -> Unit) {
             is BackupUi.Preview -> PreviewPart(u, vault, vm)
             else -> {
                 when (u) {
-                    is BackupUi.Exported -> Notice(stringResource(R.string.backup_done, u.r.notes, u.r.folders, u.r.files) + if (u.r.missingFiles > 0) "\n" + stringResource(R.string.backup_missing, u.r.missingFiles) else "")
+                    is BackupUi.Exported -> Notice(stringResource(R.string.backup_done, u.r.notes, u.r.folders, u.r.files) + (if (u.r.missingFiles > 0) "\n" + stringResource(R.string.backup_missing, u.r.missingFiles) else "") + (if (u.r.money > 0) "\n" + stringResource(R.string.money_backed_up, u.r.money) else ""))
                     is BackupUi.Restored -> Notice(
                         stringResource(R.string.restore_done, u.r.added + u.r.copied + u.r.replaced, u.r.skipped) +
-                            (if (u.r.adoptedVault) "\n" + stringResource(R.string.restore_vault) else "") + (if (u.r.privateSkipped > 0) "\n" + stringResource(R.string.restore_private_skipped, u.r.privateSkipped) else ""),
+                            (if (u.r.money > 0) "\n" + stringResource(R.string.money_restored, u.r.money) else "") + (if (u.r.adoptedVault) "\n" + stringResource(R.string.restore_vault) else "") + (if (u.r.privateSkipped > 0) "\n" + stringResource(R.string.restore_private_skipped, u.r.privateSkipped) else ""),
                     )
                     is BackupUi.Failed -> Notice(if (u.export) stringResource(R.string.backup_failed, stringResource(u.text)) else stringResource(u.text), true)
                     else -> {}
@@ -200,6 +200,7 @@ private fun PreviewPart(u: BackupUi.Preview, vault: VaultState, vm: BackupViewMo
         line(R.string.restore_different, u.p.count(NoteStatus.DIFFERENT))
         line(R.string.folders, u.p.manifest.folders)
         line(R.string.storage_files, u.p.manifest.files)
+        if (u.p.hasMoney) line(R.string.money_restore, u.p.manifest.money)
     }
     if (u.p.count(NoteStatus.DIFFERENT) > 0) Column {
         Text(stringResource(R.string.restore_conflict), style = MaterialTheme.typography.titleSmall)

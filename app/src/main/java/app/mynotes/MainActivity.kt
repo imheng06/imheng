@@ -1,5 +1,10 @@
 package app.mynotes
 
+import app.mynotes.ui.money.InEnglish
+import app.mynotes.ui.money.MoneyViewModel
+import app.mynotes.ui.money.MoneyEntryScreen
+import app.mynotes.ui.money.MoneySetupScreen
+import app.mynotes.ui.money.MoneyScreen
 import app.mynotes.ui.ask.AskViewModel
 import app.mynotes.ui.ask.AskScreen
 import android.content.Intent
@@ -118,7 +123,7 @@ private fun Navigation(target: String?, consumed: () -> Unit) {
     fun goNote(id: String, rest: String = "") { val e = nav.currentBackStackEntry; if (e?.destination?.route?.startsWith("note/") != true || e.arguments?.getString("id") != id) nav.navigate("note/$id$rest") }
     LaunchedEffect(target) { if (target != null) { goNote(target.removePrefix("note/").substringBefore('?'), target.dropWhile { it != '?' }); consumed() } }
     val note = { id: String -> goNote(id) }
-    val new = { folder: String?, start: String? -> go("note/${UUID.randomUUID()}?new=true" + (folder?.let { "&folder=$it" } ?: "") + (start?.let { "&start=$it" } ?: "")) }
+    val new = { folder: String?, start: String? -> if (start == "money") go("money/entry/new") else go("note/${UUID.randomUUID()}?new=true" + (folder?.let { "&folder=$it" } ?: "") + (start?.let { "&start=$it" } ?: "")) }
     val folder = { id: String -> nav.navigate("folder/$id") }
 
     val at by nav.currentBackStackEntryAsState()
@@ -152,6 +157,9 @@ private fun Navigation(target: String?, consumed: () -> Unit) {
         composable("camera/{note}/{use}") { e -> CameraScreen(e.arguments!!.getString("note")!!, CameraUse.valueOf(e.arguments!!.getString("use")!!), back) }
         composable("search") { SearchScreen(viewModel { SearchViewModel(c, createSavedStateHandle()) }, back, note, folder) { go("ask?q=${Uri.encode(it)}") } }
         composable("ask?q={q}") { e -> AskScreen(viewModel { AskViewModel(c, e.arguments?.getString("q")) }, back, note, ::go) }
+        composable("money") { val vm = viewModel { MoneyViewModel(c) }; InEnglish { MoneyScreen(vm, back, ::go) } }
+        composable("money/setup") { val vm = viewModel { MoneyViewModel(c) }; InEnglish { MoneySetupScreen(vm, back, ::go) } }
+        composable("money/entry/{id}?day={day}") { e -> InEnglish { MoneyEntryScreen(e.arguments!!.getString("id")!!, e.arguments!!.getString("day")?.toIntOrNull(), back, { go("camera/money/${CameraUse.RECEIPT}") }) { go("money/setup") } } }
         composable("trash") { TrashScreen(back) }
         composable("settings") { SettingsScreen(null, ::go) }
         composable("private") { PrivateScreen(back) }
