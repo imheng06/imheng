@@ -110,6 +110,14 @@ fun markColors(dark: Boolean) = if (dark) MarkDark else MarkLight
 private val FolderLight = listOf(0xFF1F6F5C, 0xFF2F62B5, 0xFF7A4BB0, 0xFFB43A6B, 0xFFC2491D, 0xFF9A6A00, 0xFF56761B, 0xFF5C6A66).map { Color(it) }
 private val FolderDark = listOf(0xFF86D3BB, 0xFF9DBDF7, 0xFFCDADF5, 0xFFF5A3C1, 0xFFF8AE8D, 0xFFF2C25C, 0xFFB7D27C, 0xFFB4C1BC).map { Color(it) }
 const val FOLDER_COLORS = 8
+/** The same colours for glass, where a thin line has to be told apart on grey water. */
+private val FolderGlass = listOf(0xFF0B8457, 0xFF1A62DB, 0xFF8636CC, 0xFFD0266F, 0xFFC94A08, 0xFF9C6700, 0xFF4F7A08, 0xFF68747C).map { Color(it) }
+private val FolderGlassDark = listOf(0xFF5FDDAE, 0xFF8AB6FF, 0xFFCF9EFF, 0xFFFF94BD, 0xFFFF9F73, 0xFFFFCB52, 0xFFB9E064, 0xFFAEBBC2).map { Color(it) }
+
+/** In glass a folder is clear until somebody chooses a colour for it. Chosen ones are stored from [FOLDER_COLORS] on, and a Smart Folder starts with number 6. */
+fun folderTint(index: Int, smart: Boolean, dark: Boolean): Color? = if (index >= FOLDER_COLORS || index > 0 && !smart) (if (dark) FolderGlassDark else FolderGlass)[index.mod(FOLDER_COLORS)] else null
+/** What is stored for the colour [i] of the palette, or for none. */
+fun chosenColor(i: Int?, smart: Boolean): Int = if (i != null) i + FOLDER_COLORS else if (smart) 6 else 0
 
 val LocalDark = staticCompositionLocalOf { false }
 /** For large filled areas such as the button for a new note: the full theme colour, and what is drawn on it. */
@@ -117,9 +125,9 @@ val LocalFill = staticCompositionLocalOf { Color.Black to Color.White }
 /** Whether text uses the font of the phone. */
 val LocalPhoneFont = staticCompositionLocalOf { false }
 
-@Composable fun folderColor(index: Int): Color = if (LocalGlass.current != null) MaterialTheme.colorScheme.onSurface else folderPaint(index)
+@Composable fun folderColor(index: Int, smart: Boolean = false): Color = if (LocalGlass.current != null) folderTint(index, smart, LocalDark.current) ?: MaterialTheme.colorScheme.onSurface else folderPaint(index)
 /** The colour itself, where one is chosen. */
-@Composable fun folderPaint(index: Int): Color = (if (LocalDark.current) FolderDark else FolderLight)[index.mod(FOLDER_COLORS)]
+@Composable fun folderPaint(index: Int): Color = (if (LocalGlass.current != null) { if (LocalDark.current) FolderGlassDark else FolderGlass } else if (LocalDark.current) FolderDark else FolderLight)[index.mod(FOLDER_COLORS)]
 /** Parts of a chart: the folder colours, or steps of grey in glass. */
 @Composable fun chartColor(index: Int): Color = if (LocalGlass.current == null) folderPaint(index) else MaterialTheme.colorScheme.onSurface.copy(alpha = floatArrayOf(0.92f, 0.5f, 0.74f, 0.34f, 0.84f, 0.42f, 0.62f, 0.26f)[index.mod(8)])
 

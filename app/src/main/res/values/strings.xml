@@ -43,6 +43,8 @@
     <string name="folder_name">Folder name</string>
     <string name="color">Color</string>
     <string name="edit_folder">Edit folder</string>
+    <string name="change_color">Change colour</string>
+    <string name="color_below_icon">This folder shows its own icon. Remove the icon under Edit folder to see the colour.</string>
     <string name="hide_from_claude">Hide from AI (assistant, ChatGPT, Claude)</string>
     <string name="show_to_claude">Show to ChatGPT and Claude</string>
     <string name="hidden_from_claude">Hidden from ChatGPT and Claude</string>

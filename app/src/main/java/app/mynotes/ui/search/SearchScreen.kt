@@ -134,7 +134,7 @@ fun SearchScreen(vm: SearchViewModel, back: () -> Unit, openNote: (String) -> Un
                     items(u.titles.distinct(), { "t$it" }) { Suggestion(R.drawable.ic_search, it) { vm.set(it) } }
                 }
             } else if (u.query == q) {
-                items(u.folders, { "f${it.id}" }) { f -> Suggestion(R.drawable.ic_folder, u.tree.pathName(f.id), folderColor(f.color)) { vm.remember(); openFolder(f.id) } }
+                items(u.folders, { "f${it.id}" }) { f -> Suggestion(R.drawable.ic_folder, u.tree.pathName(f.id), folderColor(f.color, f.rule != null)) { vm.remember(); openFolder(f.id) } }
                 if (q.isNotBlank() && u.filter == null) item(key = "ask") { Suggestion(R.drawable.ic_spark, stringResource(R.string.ask_search, q.trim()), MaterialTheme.colorScheme.primary) { vm.remember(); ask(q.trim()) } }
                 items(u.results, { it.note.id }) { r -> NoteCard(r.note, false, false, u.tree.byId[r.note.folderId], snippet = r.snippet.ifBlank { null }, find = remember(u.query) { SearchText.terms(u.query) }, hit = r.file) { vm.remember(); openNote(r.note.id) } }
                 if (u.results.isEmpty() && u.folders.isEmpty()) item { EmptyState(R.drawable.ic_search, if (q.isBlank()) stringResource(R.string.nothing_here) else stringResource(R.string.no_results, q)) }

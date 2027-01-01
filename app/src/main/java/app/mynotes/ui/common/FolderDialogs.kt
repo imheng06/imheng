@@ -63,6 +63,8 @@ import app.mynotes.ui.theme.folderColor
 import androidx.compose.material3.BottomSheetDefaults
 import app.mynotes.ui.theme.glass
 import app.mynotes.ui.theme.folderPaint
+import app.mynotes.ui.theme.folderTint
+import app.mynotes.ui.theme.chosenColor
 import app.mynotes.ui.theme.LocalGlass
 import app.mynotes.ui.theme.danger
 import androidx.compose.foundation.layout.WindowInsets
@@ -74,7 +76,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 /** The emoji of a folder or, without one, the folder symbol in its colour. */
 @Composable
 fun FolderIcon(icon: String, color: Int, smart: Boolean, modifier: Modifier = Modifier) = Box(modifier.size(26.dp), Alignment.Center) {
-    if (icon.isEmpty()) AppIcon(if (smart) R.drawable.ic_smart else R.drawable.ic_folder, null, tint = folderColor(color)) else Text(icon, maxLines = 1, softWrap = false, style = MaterialTheme.typography.titleMedium)
+    if (icon.isEmpty()) AppIcon(if (smart) R.drawable.ic_smart else R.drawable.ic_folder, null, tint = folderColor(color, smart)) else Text(icon, maxLines = 1, softWrap = false, style = MaterialTheme.typography.titleMedium)
 }
 @Composable fun FolderIcon(f: FolderEntity, modifier: Modifier = Modifier) = FolderIcon(f.icon, f.color, f.rule != null, modifier)
 
@@ -112,20 +114,39 @@ fun FolderDialog(folder: FolderEntity?, dismiss: () -> Unit, save: (name: String
                 Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { picking = true }.heightIn(min = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     FolderIcon(icon, color, false); Text(stringResource(if (icon.isEmpty()) R.string.add_icon else R.string.change_icon), style = MaterialTheme.typography.bodyLarge)
                 }
-                val label = stringResource(R.string.color)
-                // Glass has no colours; the one chosen before is kept for the plain look.
-                if (LocalGlass.current == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    repeat(FOLDER_COLORS) { i ->
-                        Box(Modifier.size(48.dp).clip(CircleShape).selectable(i == color, role = Role.RadioButton) { color = i }.semantics { contentDescription = "$label ${i + 1}" }, Alignment.Center) {
-                            Box(Modifier.size(if (i == color) 38.dp else 0.dp).border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape))
-                            Box(Modifier.size(28.dp).background(folderPaint(i), CircleShape))
-                        }
-                    }
-                }
+                FolderColors(color, folder?.rule != null) { color = it }
             }
         },
     )
 }
+
+/** The palette. In glass it starts with a clear one, for a folder without a colour. */
+@Composable
+private fun FolderColors(color: Int, smart: Boolean, pick: (Int) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    val label = stringResource(R.string.color); val none = stringResource(R.string.color_none); val glass = LocalGlass.current != null
+    val now = if (glass && folderTint(color, smart, false) == null) null else color.mod(FOLDER_COLORS)
+    (if (glass) listOf(null) else emptyList<Int?>()).plus(0 until FOLDER_COLORS).forEach { i ->
+        Box(Modifier.size(48.dp).clip(CircleShape).selectable(i == now, role = Role.RadioButton) { pick(chosenColor(i, smart)) }.semantics { contentDescription = if (i == null) none else "$label ${i + 1}" }, Alignment.Center) {
+            Box(Modifier.size(if (i == now) 38.dp else 0.dp).border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape))
+            if (i == null) Box(Modifier.size(28.dp).border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape), Alignment.Center) { AppIcon(R.drawable.ic_close, null, Modifier.size(16.dp), MaterialTheme.colorScheme.onSurfaceVariant) }
+            else Box(Modifier.size(28.dp).background(folderPaint(i), CircleShape))
+        }
+    }
+}
+
+/** Only the colour, one tap. */
+@Composable
+fun FolderColorDialog(f: FolderEntity, dismiss: () -> Unit, save: (Int) -> Unit) = AlertDialog(
+    onDismissRequest = dismiss,
+    title = { Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { FolderIcon(f); Text(f.name, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
+    confirmButton = { TextButton(dismiss) { Text(stringResource(R.string.cancel)) } },
+    text = {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FolderColors(f.color, f.rule != null) { save(it); dismiss() }
+            if (f.icon.isNotEmpty()) Text(stringResource(R.string.color_below_icon), style = MaterialTheme.typography.bodyMedium)
+        }
+    },
+)
 
 /** Never deletes notes without asking what should happen to them. */
 @Composable

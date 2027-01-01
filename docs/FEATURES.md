@@ -1,4 +1,4 @@
-# Features and test report, version 1.1.0
+# Features and test report, version 1.1.1
 
 Tested on 31 December 2026 in the cloud. Nobody has run this version on a Vivo V50 Lite yet: whatever only a real
 phone can show is listed in part 5 and has to be checked there.
@@ -15,9 +15,9 @@ phone can show is listed in part 5 and has to be checked there.
 
 | | Run | Passed | Failed | Skipped |
 |---|---|---|---|---|
-| App tests (`./gradlew testDebugUnitTest`, with a real local server for the sync and assistant tests) | 162 | 162 | 0 | 0 |
+| App tests (`./gradlew testDebugUnitTest`, with a real local server for the sync and assistant tests) | 163 | 163 | 0 | 0 |
 | Server tests (`cd cloud && npm test`) | 38 | 38 | 0 | 0 |
-| **Together** | **200** | **200** | 0 | 0 |
+| **Together** | **201** | **201** | 0 | 0 |
 
 Known critical errors in this version: none. The tests found real errors on the way; the important ones are in part 4.
 
@@ -45,7 +45,7 @@ Known critical errors in this version: none. The tests found real errors on the 
 | Import by Share: text, formatted text, pictures, PDF, Word, sound, several files | Automatic, emulator | Your phone: what the Vivo Notes app really shares |
 | Backup and restore, with or without password | Automatic | Choosing the file is part of Android. Your phone |
 | Storage page, warning when space is low | Automatic, emulator | Nothing is ever deleted by itself, except Trash after 30 days |
-| Glass like water: clear panes without colours, light and dark; one switch in Settings brings the plain look back | Automatic (the switch), emulator | How smooth it runs on your phone: the emulator has no real graphics chip |
+| Glass like water: clear panes without colours, light and dark; a colour for each folder if you want one; one switch in Settings brings the plain look back | Automatic (the switch, folder colours), emulator | How smooth it runs on your phone: the emulator has no real graphics chip |
 | Home screen widgets: to-do list (tick and add without opening the app), notes of one folder, folders, newest notes | Automatic; emulator with a small test home screen: tick, add, choose a folder | Your phone: the home screen of OriginOS, and "Add to home screen" in the app |
 | Quick tile, app shortcuts, quick note | Shortcuts and quick note: emulator | Your phone: the tile in OriginOS |
 | English and Khmer, light, dark, pure black, colours, letter size | Automatic, emulator | Income and expenses are always in English |

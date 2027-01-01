@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.toArgb
+import app.mynotes.ui.theme.folderTint
 
 /**
  * What the widgets have in common. Everybody who holds the phone can see the home screen: private notes never
@@ -199,7 +201,11 @@ class FoldersWidget : AppWidget() {
                 RemoteViews(c.packageName, R.layout.widget_folders_row).apply {
                     val d = c.resources.displayMetrics.density; setViewPadding(R.id.row, ((8 + minOf(r.depth, 4) * 18) * d).toInt(), 0, (10 * d).toInt(), 0)
                     val own = r.folder.icon.isNotBlank(); setViewVisibility(R.id.icon, if (own) View.GONE else View.VISIBLE); setTextViewText(R.id.emoji, r.folder.icon); setImageViewResource(R.id.icon, if (r.folder.rule != null) R.drawable.ic_smart else R.drawable.ic_folder)
-                    if (glass) setColor(R.id.icon, "setColorFilter", R.color.widget_text)
+                    if (glass) {
+                        fun tint(dark: Boolean) = folderTint(r.folder.color, r.folder.rule != null, dark)?.toArgb()
+                        val day = tint(false); val night = tint(true)
+                        if (day != null && night != null) setColorInt(R.id.icon, "setColorFilter", day, night) else setColor(R.id.icon, "setColorFilter", R.color.widget_text)
+                    }
                     setTextViewText(R.id.name, r.folder.name); setTextViewText(R.id.count, r.count.toString()); setColor(R.id.count, "setTextColor", TodoWidget.soft(glass))
                     setOnClickFillInIntent(R.id.row, Intent().putExtra(MainActivity.EXTRA_FOLDER, r.folder.id))
                 }

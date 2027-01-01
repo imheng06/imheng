@@ -416,6 +416,7 @@ private fun SortAndView(s: AppSettings, vm: NotesViewModel) = Row {
 internal fun FolderMenu(open: Boolean, f: FolderEntity, shift: Pair<Boolean, Boolean>?, close: () -> Unit, vm: NotesViewModel, tree: Boolean = false, dialog: (String) -> Unit) = DropdownMenu(open, close) {
     @Composable fun row(icon: Int, label: Int, danger: Boolean = false, g: () -> Unit) = MenuRow(icon, label, danger) { close(); g() }
     if (f.rule != null) row(R.drawable.ic_smart, R.string.edit_folder) { dialog("smart") } else row(R.drawable.ic_edit, R.string.edit_folder) { dialog("edit") }
+    row(R.drawable.ic_palette, R.string.change_color) { dialog("color") }
     row(R.drawable.ic_pin, if (f.pinned) R.string.unpin else R.string.pin) { vm.updateFolder(f.id) { it.copy(pinned = !it.pinned) } }
     if (shift?.first == true) row(if (tree) R.drawable.ic_up else R.drawable.ic_back, if (tree) R.string.move_up else R.string.move_left) { vm.shiftFolder(f.id, -1) }
     if (shift?.second == true) row(if (tree) R.drawable.ic_down else R.drawable.ic_chevron, if (tree) R.string.move_down else R.string.move_right) { vm.shiftFolder(f.id, 1) }
@@ -459,6 +460,7 @@ internal fun FolderDialogs(d: String, here: String?, u: NotesUi, vm: NotesViewMo
         "new" -> FolderDialog(null, done) { n, col, i -> vm.saveFolder(null, here, n, col, i) }
         "sub" -> if (f != null) FolderDialog(null, done) { n, col, i -> vm.saveFolder(null, f.id, n, col, i) }
         "edit" -> if (f != null) FolderDialog(f, done) { n, col, i -> vm.saveFolder(f.id, null, n, col, i) }
+        "color" -> if (f != null) app.mynotes.ui.common.FolderColorDialog(f, done) { n -> vm.updateFolder(f.id) { it.copy(color = n) } }
         "delete" -> if (f?.rule != null) ConfirmDialog(stringResource(R.string.delete_folder_title, f.name), stringResource(R.string.delete_smart_body), stringResource(R.string.delete), dismiss = done) { vm.deleteFolder(f.id, app.mynotes.data.FolderDeletion.MoveNotes(null)); if (inOwn) back() }
             else if (f != null) DeleteFolderDialog(f, u.tree, u.counts[f.id] ?: 0, done) { vm.deleteFolder(f.id, it); if (inOwn) back() }
         "parent" -> if (f != null) FolderPicker(u.tree, stringResource(R.string.parent_folder), f.parentId, u.tree.subtree(f.id), done) { vm.moveFolder(f.id, it) }

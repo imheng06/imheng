@@ -25,6 +25,7 @@ import org.robolectric.RuntimeEnvironment
 import java.io.ByteArrayOutputStream
 import java.io.File
 import androidx.compose.ui.test.performSemanticsAction
+import app.mynotes.ui.theme.folderTint
 
 /** Drives the real app through its screens. With -Dshots.dir=… it also saves a picture of each one. */
 @RunWith(AndroidJUnit4::class)
@@ -259,6 +260,16 @@ class ScreensTest {
         ui.onNode(hasSetTextAction()).performTextInput("Buy paper"); icon(R.string.add); see("Buy paper"); shot("todo")
         assertEquals(listOf("Buy paper"), runBlocking { c.notes.todos().first().flatMap { it.items }.filter { !it.done }.map { it.text } })
         assertTrue(inner.isNotEmpty())
+    }
+
+    /** In glass a folder is clear until it gets a colour, and it can be made clear again. */
+    @Test fun aFolderGetsAColour() {
+        val id = runBlocking { c.folders.create("Work").id }; fun now() = runBlocking { c.folders.get(id)!!.color }
+        fun menu() { ui.onAllNodesWithText("Work").onFirst().performTouchInput { longClick() }; ui.waitForIdle(); tap(str(R.string.change_color)) }
+        assertEquals(null, folderTint(0, false, false)); assertEquals(null, folderTint(6, true, false)); assertEquals(folderTint(1, false, true), folderTint(9, false, true))
+        start(); tab(R.string.folders); see("Work"); menu(); shot("colour"); icon(R.string.color_none); assertEquals(0, now())
+        menu(); ui.onNodeWithContentDescription(str(R.string.color) + " 2").performClick(); ui.waitUntil(15_000) { now() == 9 }; shot("coloured")
+        assertTrue(folderTint(now(), false, false) != null); menu(); icon(R.string.color_none); ui.waitUntil(15_000) { now() == 0 }
     }
 
     @Test fun writeANoteFromScratch() {

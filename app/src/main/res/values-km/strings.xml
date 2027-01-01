@@ -43,6 +43,8 @@
     <string name="folder_name">ឈ្មោះថត</string>
     <string name="color">ពណ៌</string>
     <string name="edit_folder">កែថត</string>
+    <string name="change_color">ប្តូរពណ៌</string>
+    <string name="color_below_icon">ថតនេះបង្ហាញរូបតំណាងផ្ទាល់ខ្លួន។ ដករូបនោះចេញក្នុង «កែថត» ដើម្បីឃើញពណ៌។</string>
     <string name="hide_from_claude">លាក់ពី AI (ជំនួយការ ChatGPT Claude)</string>
     <string name="show_to_claude">បង្ហាញដល់ ChatGPT និង Claude</string>
     <string name="hidden_from_claude">បានលាក់ពី ChatGPT និង Claude</string>

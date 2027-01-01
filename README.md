@@ -18,7 +18,7 @@ the old name stays, so that updates, old backups and connections go on working.
 
 ## Install
 
-1. Copy `Jarvis-Note-1.1.0.apk` to the phone and tap it in the file manager.
+1. Copy `Jarvis-Note-1.1.1.apk` to the phone and tap it in the file manager.
 2. Android asks whether this app may install unknown apps: allow it for that file manager, then tap Install.
    You can turn the permission off again afterwards.
 3. Open Jarvis Note. Once you have notes, make a first backup under Settings > Backup and restore.
