@@ -1,4 +1,4 @@
-# Features and test report, version 1.1.1
+# Features and test report, version 1.1.2
 
 Tested on 31 December 2026 in the cloud. Nobody has run this version on a Vivo V50 Lite yet: whatever only a real
 phone can show is listed in part 5 and has to be checked there.
