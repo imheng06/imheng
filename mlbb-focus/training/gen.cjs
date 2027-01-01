@@ -1,0 +1,6 @@
+const{chromium}=require('playwright'),fs=require('fs');const[,,out,a,b,mode]=process.argv;fs.mkdirSync(out,{recursive:true});
+(async()=>{const br=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+let p;const open=async()=>{p=await br.newPage({viewport:{width:960,height:432}});p.on('console',m=>/LOADFAIL/.test(m.text())&&console.log(m.text()));p.on('pageerror',e=>console.log('ERR',e.message));await p.goto('http://127.0.0.1:8123/page.html');await p.waitForFunction('window.ready',null,{timeout:120000})};await open();
+const sv=(n,r)=>{for(const k of['rgb','mask'])fs.writeFileSync(`${out}/${n}_${k}.png`,Buffer.from(r[k].split(',')[1],'base64'));fs.writeFileSync(`${out}/${n}.json`,JSON.stringify(r.meta))};
+for(let i=+a;i<+b;i++){if(fs.existsSync(`${out}/${String(i).padStart(5,"0")}_1.json`))continue;if((i-a)%150==149){await p.close();await open()}try{await p.evaluate(s=>makeScene(s),i*7919+13);if(mode=='seq'){for(let f=0;f<90;f++)sv(`${String(i).padStart(5,'0')}_${String(f).padStart(3,'0')}`,await p.evaluate(([t,d])=>frame(t,d),[f/15,f?1/15:0]))}else for(const f of[0,1])sv(`${String(i).padStart(5,'0')}_${f}`,await p.evaluate(f=>frame(f*3,f*.4),f))}catch(e){console.log('fail',i,e.message.slice(0,200))}}
+await br.close()})();
