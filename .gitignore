@@ -1,0 +1,17 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+# Signing material must never be committed (this repository is public)
+*.jks
+*.keystore
+keystore.properties
+# Cloud server
+node_modules/
+.wrangler/
+.dev.vars
+# Downloaded by tools/fetch-libs.sh
+app/libs/
+app/src/main/assets/speech/

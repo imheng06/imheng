@@ -1,0 +1,901 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Jarvis Note</string>
+    <string name="search_hint">Search notes</string>
+    <string name="settings">Settings</string>
+    <string name="folders">Folders</string>
+    <string name="new_folder">New folder</string>
+    <string name="new_subfolder">New folder inside</string>
+    <string name="new_note">New note</string>
+    <string name="pinned">Pinned</string>
+    <string name="recent">Recently edited</string>
+    <string name="older">Older notes</string>
+    <string name="all_notes">All notes</string>
+    <string name="sort">Sort</string>
+    <string name="sort_edited">Last edited</string>
+    <string name="sort_created">Date created</string>
+    <string name="sort_title">Title</string>
+    <string name="view_list">Show as list</string>
+    <string name="view_grid">Show as grid</string>
+    <string name="empty_home_title">Write your first note</string>
+    <string name="empty_home_body">Tap + to start. Everything is saved automatically on this phone.</string>
+    <string name="empty_folder">No notes in this folder yet</string>
+    <string name="untitled">Untitled</string>
+    <string name="empty_note">Empty note</string>
+    <string name="locked_note">Private note</string>
+    <string name="locked_hint">Locked. Tap to unlock.</string>
+    <string name="back">Back</string>
+    <string name="close">Close</string>
+    <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
+    <string name="save">Save</string>
+    <string name="delete">Delete</string>
+    <string name="rename">Rename</string>
+    <string name="more">More options</string>
+    <string name="undo">Undo</string>
+    <string name="redo">Redo</string>
+    <string name="pin">Pin</string>
+    <string name="unpin">Unpin</string>
+    <string name="move">Move to folder</string>
+    <string name="no_folder">No folder</string>
+    <string name="share">Share</string>
+    <string name="select_all">Select all</string>
+    <string name="folder_name">Folder name</string>
+    <string name="color">Color</string>
+    <string name="edit_folder">Edit folder</string>
+    <string name="change_color">Change colour</string>
+    <string name="color_below_icon">This folder shows its own icon. Remove the icon under Edit folder to see the colour.</string>
+    <string name="hide_from_claude">Hide from AI (assistant, ChatGPT, Claude)</string>
+    <string name="show_to_claude">Show to ChatGPT and Claude</string>
+    <string name="hidden_from_claude">Hidden from ChatGPT and Claude</string>
+    <string name="parent_folder">Inside folder</string>
+    <string name="delete_folder">Delete folder</string>
+    <string name="delete_folder_title">Delete “%1$s”?</string>
+    <string name="delete_folder_body">What should happen to the notes in this folder?</string>
+    <string name="delete_folder_empty">This folder has no notes.</string>
+    <string name="delete_folder_move">Keep the notes and move them to:</string>
+    <string name="delete_folder_trash">Move the notes to Trash, including folders inside</string>
+    <string name="title_hint">Title</string>
+    <string name="body_hint">Start writing…</string>
+    <string name="edited_at">Edited %1$s</string>
+    <string name="saved">Saved</string>
+    <string name="saving">Saving…</string>
+    <string name="save_failed">Not saved: %1$s</string>
+    <string name="bold">Bold</string>
+    <string name="italic">Italic</string>
+    <string name="underline">Underline</string>
+    <string name="heading">Heading</string>
+    <string name="bullets">Bullet list</string>
+    <string name="numbers">Numbered list</string>
+    <string name="checklist">Checklist</string>
+    <string name="toggle_check">Tick or untick this line</string>
+    <string name="attach">Attach</string>
+    <string name="attach_photos">Photos</string>
+    <string name="attach_pdf">PDF or file</string>
+    <string name="attaching">Adding files…</string>
+    <string name="attach_unsupported">Only pictures and PDF files can be attached: %1$s</string>
+    <string name="remove_attachment">Remove attachment</string>
+    <string name="remove_attachment_body">The file is removed from this note and cannot be recovered.</string>
+    <string name="save_copy">Save a copy</string>
+    <string name="copy_saved">Copy saved</string>
+    <string name="open_failed">This file cannot be shown</string>
+    <string name="page_of">Page %1$d of %2$d</string>
+    <string name="make_normal">Remove from private</string>
+    <string name="now_private">This note is now encrypted</string>
+    <string name="now_normal">This note is no longer private</string>
+    <string name="conflict_copy">This note was changed elsewhere. The other version was kept as a separate note.</string>
+    <string name="note_updated">Updated by Claude</string>
+    <string name="too_long">This note has reached its maximum length</string>
+    <string name="moved_to_trash">Moved to Trash</string>
+    <string name="note_gone">This note no longer exists</string>
+    <string name="trash">Trash</string>
+    <string name="trash_info">Notes are deleted for good after 30 days.</string>
+    <string name="trash_empty">Trash is empty</string>
+    <string name="empty_trash">Empty Trash</string>
+    <string name="empty_trash_body">All notes in Trash will be deleted for good. This cannot be undone.</string>
+    <string name="restore">Restore</string>
+    <string name="restored">Restored</string>
+    <string name="delete_forever">Delete forever</string>
+    <string name="delete_forever_body">This note and its attachments cannot be recovered.</string>
+    <string name="recent_searches">Recent searches</string>
+    <string name="clear">Clear</string>
+    <string name="no_results">Nothing found for “%1$s”</string>
+    <string name="search_locked">Private notes are not searched while locked.</string>
+    <string name="suggestions">Suggestions</string>
+    <string name="appearance">Appearance</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">Follow system</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="language">Language</string>
+    <string name="language_system">Follow system</string>
+    <string name="font_size">Text size</string>
+    <string name="font_sample">Aa កខគ The quick note</string>
+    <string name="notes_section">Notes</string>
+    <string name="default_sort">Default sorting</string>
+    <string name="default_view">Default view</string>
+    <string name="list">List</string>
+    <string name="grid">Grid</string>
+    <string name="security">Security</string>
+    <string name="app_lock">Lock the app</string>
+    <string name="app_lock_body">Ask for fingerprint or screen lock when opening Jarvis Note</string>
+    <string name="app_lock_none">Set up a screen lock or fingerprint in your phone settings first</string>
+    <string name="lock_after">Lock after leaving the app</string>
+    <string name="lock_now">Immediately</string>
+    <string name="lock_30s">30 seconds</string>
+    <string name="lock_1m">1 minute</string>
+    <string name="lock_5m">5 minutes</string>
+    <string name="app_locked">Jarvis Note is locked</string>
+    <string name="unlock">Unlock</string>
+    <string name="private_notes">Private notes</string>
+    <string name="private_intro">Private notes are encrypted with a password that only you know. Even someone who copies this phone’s storage cannot read them.</string>
+    <string name="private_warning">If you forget this password, private notes cannot be recovered. Nobody can reset it. Write it down and keep it somewhere safe.</string>
+    <string name="private_none">Not set up</string>
+    <string name="private_locked">Locked</string>
+    <string name="private_unlocked">Unlocked</string>
+    <string name="private_setup">Create password</string>
+    <string name="private_how">To protect a note, open it and choose “Lock” in the menu.</string>
+    <string name="password">Password</string>
+    <string name="password_new">New password</string>
+    <string name="password_repeat">Repeat password</string>
+    <string name="password_short">At least 6 characters</string>
+    <string name="password_mismatch">The passwords are different</string>
+    <string name="password_wrong">Wrong password</string>
+    <string name="password_change">Change password</string>
+    <string name="password_changed">Password changed</string>
+    <string name="password_show">Show password</string>
+    <string name="password_understood">I understand that a forgotten password cannot be recovered</string>
+    <string name="unlock_private">Unlock private notes</string>
+    <string name="lock_private">Lock private notes now</string>
+    <string name="use_password">Use password</string>
+    <string name="use_fingerprint">Use fingerprint</string>
+    <string name="fingerprint_unlock">Unlock with fingerprint</string>
+    <string name="fingerprint_body">The password still works. If fingerprints on this phone change, the password is asked for once.</string>
+    <string name="fingerprint_none">No fingerprint is registered on this phone</string>
+    <string name="fingerprint_confirm">Confirm with your fingerprint</string>
+    <string name="data">Data</string>
+    <string name="backup">Backup and restore</string>
+    <string name="backup_never">No backup yet. If you lose this phone, your notes are lost.</string>
+    <string name="backup_last">Last backup: %1$s</string>
+    <string name="backup_create">Create a backup</string>
+    <string name="backup_create_body">Saves all notes, folders, pictures, PDFs and your income and expenses in one file. Keep it outside this phone, for example in Google Drive or on a computer.</string>
+    <string name="backup_encrypt">Protect with a password</string>
+    <string name="backup_encrypt_off">Without a password, anyone who has the file can read your normal notes and your income and expenses. Private notes stay encrypted.</string>
+    <string name="backup_choose">Choose where to save</string>
+    <string name="backup_running">Creating backup…</string>
+    <string name="backup_checking">Checking the file…</string>
+    <string name="backup_done">Backup complete and checked: %1$d notes, %2$d folders, %3$d files</string>
+    <string name="backup_missing">%1$d attachments could not be found on this phone and are not in the backup.</string>
+    <string name="backup_failed">The backup failed: %1$s</string>
+    <string name="restore_title">Restore a backup</string>
+    <string name="restore_body">Your current notes are kept. You see what is in the backup before anything changes.</string>
+    <string name="restore_choose">Choose backup file</string>
+    <string name="restore_password">This backup is protected. Enter its password.</string>
+    <string name="restore_from">Backup from %1$s</string>
+    <string name="restore_total">Notes in backup</string>
+    <string name="restore_new">New on this phone</string>
+    <string name="restore_same">Already here, unchanged</string>
+    <string name="restore_different">Different on this phone</string>
+    <string name="restore_conflict">When a note is different:</string>
+    <string name="restore_both">Keep both versions</string>
+    <string name="restore_phone">Keep the version on this phone</string>
+    <string name="restore_backup">Use the backup, move the current version to Trash</string>
+    <string name="restore_foreign">This backup has %1$d private notes with a different private password. Enter the private password used in that backup, or leave it empty to skip them.</string>
+    <string name="restore_unlock_first">Unlock your private notes first</string>
+    <string name="restore_start">Restore now</string>
+    <string name="restore_running">Restoring…</string>
+    <string name="restore_done">Restored %1$d notes. Unchanged or kept: %2$d.</string>
+    <string name="restore_vault">Private notes were restored too. Unlock them with the private password you used when the backup was made.</string>
+    <string name="restore_private_skipped">%1$d private notes were skipped.</string>
+    <string name="err_not_backup">This is not a Jarvis Note backup file</string>
+    <string name="err_newer">This backup was made by a newer version of Jarvis Note. Update the app first.</string>
+    <string name="err_damaged">The backup file is damaged or incomplete. Nothing was changed.</string>
+    <string name="err_storage">Not enough free storage</string>
+    <string name="err_general">Something went wrong</string>
+    <string name="storage">Storage</string>
+    <string name="storage_notes">Notes and folders</string>
+    <string name="storage_files">Pictures and PDFs</string>
+    <string name="storage_free">Free on this phone</string>
+    <string name="import_title">Import into Jarvis Note</string>
+    <string name="import_files">Import files</string>
+    <string name="import_files_body">Text, Word, pictures, PDF, sound and other files</string>
+    <string name="import_vivo">Move notes from Vivo Notes</string>
+    <string name="import_vivo_steps">1. Open a note in Vivo Notes and tap Share.\n2. Choose Jarvis Note. If you can choose a format, choose text; pictures and PDF work too.\n3. Check the preview here and tap Import.\n\nIf Jarvis Note is not in the list: save or export the note as a file and use “Import files”, or copy the text and use “Paste from clipboard”.\n\nVivo does not let other apps read its notes directly, so each note has to be shared once.</string>
+    <string name="import_clipboard">Paste from clipboard</string>
+    <string name="import_clipboard_empty">There is no text to paste</string>
+    <string name="import_reading">Reading…</string>
+    <string name="import_nothing">There is nothing here that Jarvis Note can import</string>
+    <string name="import_skipped">Could not be read, so left out: %1$s</string>
+    <string name="import_duplicate">You already imported this</string>
+    <string name="import_anyway">Import again</string>
+    <string name="import_action">Import</string>
+    <string name="import_done">Imported</string>
+    <string name="import_open">Open note</string>
+    <string name="about">About</string>
+    <string name="version">Version</string>
+    <string name="privacy">Privacy</string>
+    <string name="privacy_text">Jarvis Note keeps your notes on this phone. There is no advertising and no tracking, and nothing is collected.\n\nThe app uses the internet only for what you switch on yourself: the copy on your own cloud server, the assistant (AI), and the download of the Khmer speech model. All of them are off until you choose them.\n\nWith the cloud on, your notes and files travel encrypted to your server and are stored there. Private notes are encrypted on the phone first, and the server cannot open them.\n\nWith the assistant on, your question and the matching parts of your notes go to your server, where an AI run by Cloudflare reads them. Pictures and transcripts go there only when you tap the button for it. If you also connect ChatGPT or Claude, the notes they read go to OpenAI or Anthropic. Private notes and folders you hide are never given to any of them.\n\nYour income and expenses stay on this phone. They are never sent to your cloud server or given to any AI. Only a backup or a table that you save yourself takes them out of the app.\n\nWords in pictures, PDFs and documents are found on this phone, and speech is turned into text on this phone.\n\nPrivate notes are encrypted with AES-256. Normal notes are protected by Android’s own storage encryption and app separation, but are not encrypted a second time.\n\nLocking the app hides your notes from someone holding your unlocked phone. It is not encryption. Use private notes for anything truly sensitive.</string>
+    <string name="font_credit">Font: Kantumruy Pro, SIL Open Font License 1.1</string>
+    <string name="copy">Copy</string>
+    <string name="copied">Copied</string>
+    <string name="activity">Activity</string>
+    <string name="activity_empty">Nothing was done yet</string>
+    <string name="activity_denied">Refused</string>
+    <string name="undone">Undone</string>
+    <string name="undo_failed">This can no longer be undone</string>
+    <string name="tool_list_folders">Looked at the folder list</string>
+    <string name="tool_list_notes">Looked at the note list</string>
+    <string name="tool_search_notes">Searched</string>
+    <string name="tool_read_note">Read a note</string>
+    <string name="tool_create_folder">Created a folder</string>
+    <string name="tool_update_folder">Changed a folder</string>
+    <string name="tool_create_note">Created a note</string>
+    <string name="tool_append_to_note">Added to a note</string>
+    <string name="tool_edit_note">Edited a note</string>
+    <string name="tool_move_notes">Moved notes</string>
+    <string name="tool_pin_note">Pinned or unpinned</string>
+    <string name="tool_trash_notes">Moved notes to Trash</string>
+    <plurals name="n_notes">
+        <item quantity="one">%d note</item>
+        <item quantity="other">%d notes</item>
+    </plurals>
+    <plurals name="n_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="n_files">
+        <item quantity="one">%d attachment</item>
+        <item quantity="other">%d attachments</item>
+    </plurals>
+    <plurals name="days_left">
+        <item quantity="one">%d day left</item>
+        <item quantity="other">%d days left</item>
+    </plurals>
+    <plurals name="import_n">
+        <item quantity="one">Import %d note</item>
+        <item quantity="other">Import %d notes</item>
+    </plurals>
+    <string name="add_to_graph">Add to graph</string>
+    <string name="add_to_note">Add to note</string>
+    <string name="added_count">%1$d added</string>
+    <string name="again">Do it again</string>
+    <string name="align_center">Centre</string>
+    <string name="align_end">Align right</string>
+    <string name="align_start">Align left</string>
+    <string name="all_large">Show all large</string>
+    <string name="all_small">Show all small</string>
+    <string name="archive">Archive</string>
+    <string name="archive_note">Archive</string>
+    <string name="archived_done">Moved to the archive</string>
+    <string name="unarchive">Take out of archive</string>
+    <string name="unarchived_done">Taken out of the archive</string>
+    <string name="attach_file">Attach a file</string>
+    <string name="attachments">Attachments</string>
+    <string name="auto_capture">Automatic</string>
+    <string name="back_10">Back 10 seconds</string>
+    <string name="forward_10">Forward 10 seconds</string>
+    <string name="camera">Camera</string>
+    <string name="camera_denied">Jarvis Note may not use the camera. You can allow it in the phone\'s settings under Apps, Jarvis Note, Permissions.</string>
+    <string name="camera_failed">The camera did not work. Please try again.</string>
+    <string name="clear_format">Remove formatting</string>
+    <string name="clear_sheet">Clear the sheet</string>
+    <string name="clear_sheet_text">Everything drawn on this sheet is removed. You can undo this until you leave.</string>
+    <string name="color_none">None</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_green">Green</string>
+    <string name="color_grey">Grey</string>
+    <string name="color_orange">Orange</string>
+    <string name="color_pink">Pink</string>
+    <string name="color_purple">Purple</string>
+    <string name="color_red">Red</string>
+    <string name="color_yellow">Yellow</string>
+    <string name="column_left">Add column left</string>
+    <string name="column_right">Add column right</string>
+    <string name="column_options">Column options</string>
+    <string name="copy_column">Copy column</string>
+    <string name="delete_column">Delete column</string>
+    <string name="row_above">Add row above</string>
+    <string name="row_below">Add row below</string>
+    <string name="row_options">Row options</string>
+    <string name="copy_row">Copy row</string>
+    <string name="delete_row">Delete row</string>
+    <string name="copy_table">Copy table</string>
+    <string name="delete_table">Delete table</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="move_left">Move left</string>
+    <string name="move_right">Move right</string>
+    <string name="move_line_up">Move line up</string>
+    <string name="move_line_down">Move line down</string>
+    <string name="wider">Wider</string>
+    <string name="narrower">Narrower</string>
+    <string name="table">Table</string>
+    <string name="table_cell">Row %1$d, column %2$d</string>
+    <string name="copy_note">Copy whole note</string>
+    <string name="copy_result">Copy result</string>
+    <string name="insert_result">Write result into the note</string>
+    <string name="corners_hint">Drag the corners to the edges of the page</string>
+    <string name="crop">Crop</string>
+    <string name="rotate">Rotate</string>
+    <string name="retake">Retake</string>
+    <string name="keep">Keep</string>
+    <string name="whole_picture">Whole picture</string>
+    <string name="page_preview">Preview of the page</string>
+    <string name="look_color">Colour</string>
+    <string name="look_enhanced">Clean</string>
+    <string name="look_grey">Grey</string>
+    <string name="look_bw">Black and white</string>
+    <string name="dashes">Dashed list</string>
+    <string name="delete_ticked">Delete ticked items</string>
+    <string name="sort_ticked">Move ticked items down</string>
+    <string name="tick_all">Tick all</string>
+    <string name="untick_all">Untick all</string>
+    <string name="discard">Discard</string>
+    <string name="discard_scan">Discard these pages?</string>
+    <string name="discard_scan_text">The scanned pages have not been saved yet.</string>
+    <string name="divider">Dividing line</string>
+    <string name="done">Done</string>
+    <string name="download_khmer">Download Khmer speech (%1$s)</string>
+    <string name="downloading">Downloading: %1$d %%</string>
+    <string name="draw">Draw</string>
+    <string name="drawing">Drawing</string>
+    <string name="drawing_area">Drawing area</string>
+    <string name="duplicate">Duplicate</string>
+    <string name="eraser">Eraser</string>
+    <string name="erase_part">Part of a line</string>
+    <string name="erase_line">Whole line</string>
+    <string name="export_failed">The file could not be prepared</string>
+    <string name="extract_text">Read text</string>
+    <string name="file_missing">This file is missing</string>
+    <string name="find">Find</string>
+    <string name="find_in_note">Find in this note</string>
+    <string name="find_in_transcript">Find in transcript</string>
+    <string name="find_next">Next match</string>
+    <string name="find_previous">Previous match</string>
+    <string name="replace">Replace</string>
+    <string name="replace_all">Replace all</string>
+    <string name="replace_with">Replace with</string>
+    <string name="flash">Flash</string>
+    <string name="flash_auto">Auto</string>
+    <string name="flash_off">Off</string>
+    <string name="flash_on">On</string>
+    <string name="flip_camera">Switch camera</string>
+    <string name="photo">Photo</string>
+    <string name="video">Video</string>
+    <string name="photo_name">Photo %1$s</string>
+    <string name="video_name">Video %1$s</string>
+    <string name="take_photo">Take picture</string>
+    <string name="start_video">Start video</string>
+    <string name="stop">Stop</string>
+    <string name="format">Text format</string>
+    <string name="graph">Graph</string>
+    <string name="graph_explain">An equation with x and y. It can be drawn as a graph.</string>
+    <string name="graph_hint">One equation per line, for example y = 5x + 3</string>
+    <string name="insert_graph">Insert graph</string>
+    <string name="highlight">Highlight</string>
+    <string name="highlight_color">Highlight colour: %1$s</string>
+    <string name="text_color">Text colour: %1$s</string>
+    <string name="highlighter">Highlighter</string>
+    <string name="indent">More indent</string>
+    <string name="outdent">Less indent</string>
+    <string name="ink_color">Colour %1$d</string>
+    <string name="insert">Insert</string>
+    <string name="insert_picture">Insert picture</string>
+    <string name="insert_text">Insert text</string>
+    <string name="keep_writing">Keep writing</string>
+    <string name="lasso">Select</string>
+    <string name="link">Link</string>
+    <string name="remove_link">Remove link</string>
+    <string name="lock">Lock</string>
+    <string name="make_transcript">Write down what was said</string>
+    <string name="marker">Marker</string>
+    <string name="markup">Draw on it</string>
+    <string name="pen">Pen</string>
+    <string name="pencil">Pencil</string>
+    <string name="ruler">Ruler</string>
+    <string name="opacity">Opacity</string>
+    <string name="thickness">Thickness</string>
+    <string name="math_arguments">This function needs a different number of values</string>
+    <string name="math_deep">This expression is too deeply nested</string>
+    <string name="math_large">The result is too large</string>
+    <string name="math_not_real">There is no real number as a result</string>
+    <string name="math_syntax">This expression is not complete</string>
+    <string name="math_unknown">A name is not defined above</string>
+    <string name="math_zero">Division by zero</string>
+    <string name="maths">Maths</string>
+    <string name="maths_defined">%1$s is defined here and can be used below</string>
+    <string name="move_to">Move to</string>
+    <string name="move_to_trash">Move to trash</string>
+    <string name="n_pages">Pages: %1$d</string>
+    <string name="page_n">Page %1$d</string>
+    <string name="next_page">Next page</string>
+    <string name="previous_page">Previous page</string>
+    <string name="new_signature">New signature</string>
+    <string name="signature">Signature</string>
+    <string name="sign_here">Sign with your finger. It is kept encrypted on this phone only.</string>
+    <string name="no_app_for_file">No app on this phone can open this file</string>
+    <string name="note_counts">%1$d words, %2$d characters</string>
+    <string name="ocr_check">Read by the phone. Please check it: small, slanted or handwritten letters are often read wrongly.</string>
+    <string name="ocr_failed">The text could not be read</string>
+    <string name="ocr_nothing">No text was found</string>
+    <string name="open">Open</string>
+    <string name="open_elsewhere">Open in another app</string>
+    <string name="open_elsewhere_hint">Jarvis Note keeps this file but cannot show it.</string>
+    <string name="paper">Background</string>
+    <string name="paper_plain">Plain</string>
+    <string name="paper_lines">Lines</string>
+    <string name="paper_grid">Grid</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Continue</string>
+    <string name="position">Position</string>
+    <string name="print">Print</string>
+    <string name="record_audio">Record sound</string>
+    <string name="record_denied">Jarvis Note may not use the microphone. You can allow it in the phone\'s settings under Apps, Jarvis Note, Permissions.</string>
+    <string name="record_done">Finish and save</string>
+    <string name="record_failed">The recording did not work</string>
+    <string name="record_full">Recording stopped because the phone\'s storage is almost full. What was recorded is saved.</string>
+    <string name="record_hint">You can go on writing while it records.</string>
+    <string name="record_kept">Recording stopped early. What was recorded is saved.</string>
+    <string name="record_paused">Paused</string>
+    <string name="record_silenced">Another app is using the microphone</string>
+    <string name="record_waiting">Unlock private notes to save the recording</string>
+    <string name="recording">Recording</string>
+    <string name="recording_name">Recording %1$s</string>
+    <string name="start_recording">Start recording</string>
+    <string name="write_along">Write down speech while recording</string>
+    <string name="remove_attachment_text">“%1$s” is deleted from this note, together with its text and anything drawn on it.</string>
+    <string name="scan_document">Scan a document</string>
+    <string name="scan_failed">The scan could not be saved</string>
+    <string name="scan_hold">Hold still</string>
+    <string name="scan_name">Scan %1$s</string>
+    <string name="scan_search">Point the camera at a page</string>
+    <string name="scan_text">Read text with the camera</string>
+    <string name="search">Search</string>
+    <string name="selected">Selected: %1$d</string>
+    <string name="share_html">Web page (HTML)</string>
+    <string name="share_markdown">Markdown file</string>
+    <string name="share_pdf">PDF</string>
+    <string name="share_text">Text</string>
+    <string name="share_private">This is a private note. The app you choose gets a readable copy.</string>
+    <string name="speech_download_failed">The download did not finish. Please check the internet connection and free storage.</string>
+    <string name="speech_failed">The speech could not be written down</string>
+    <string name="speech_note_en">Written down on this phone. Names, accents and noise cause mistakes, so please check it.</string>
+    <string name="speech_note_km">Written down on this phone. Khmer speech is still imprecise: some letters are wrong, and spoken numbers are often left out. Please check it.</string>
+    <string name="speech_nothing">No speech was found</string>
+    <string name="transcribing">Writing down…</string>
+    <string name="transcript">Transcript</string>
+    <string name="strike">Strikethrough</string>
+    <string name="style_title">Title</string>
+    <string name="style_subheading">Subheading</string>
+    <string name="style_body">Body</string>
+    <string name="style_mono">Monospaced</string>
+    <string name="style_quote">Quote</string>
+    <string name="view_large">Show large</string>
+    <string name="view_small">Show small</string>
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="last_7_days">Previous 7 days</string>
+    <string name="last_30_days">Previous 30 days</string>
+    <string name="last_90_days">Last 90 days</string>
+    <string name="last_year">Last 12 months</string>
+    <string name="before_date">Before…</string>
+    <string name="after_date">From…</string>
+    <string name="recently_viewed">Recently viewed</string>
+    <string name="tags">Tags</string>
+    <string name="tag">Tag</string>
+    <string name="new_tag">New tag</string>
+    <string name="edit_tags">Tags</string>
+    <string name="add">Add</string>
+    <string name="any_tag">Any of these</string>
+    <string name="every_tag">All of these</string>
+    <string name="has_tag">Has a tag</string>
+    <string name="no_tag">No tags</string>
+    <string name="no_tags_yet">There are no tags yet. Write # and a word in a note, for example #exam.</string>
+    <string name="tags_not_private">Private notes are left out: a tag would be readable without the password.</string>
+    <string name="delete_tag">Delete #%1$s?</string>
+    <string name="delete_tag_body">The tag is removed from all notes. The notes themselves stay.</string>
+    <string name="moved">Moved</string>
+    <string name="sort_manual">By hand</string>
+    <string name="group_by_date">Group by date</string>
+    <string name="new_smart_folder">New Smart Folder</string>
+    <string name="smart_folder">Smart Folder</string>
+    <string name="smart_body">Shows every note that fits these filters. Notes stay in their own folders.</string>
+    <string name="empty_smart">No note fits these filters</string>
+    <string name="delete_smart_body">Only the Smart Folder is deleted. All notes stay where they are.</string>
+    <string name="nothing_here">Nothing here yet</string>
+    <string name="match">A note must fit</string>
+    <string name="match_all">All filters</string>
+    <string name="match_any">Any filter</string>
+    <string name="checklists">Checklists</string>
+    <string name="with_checklist">With checklist</string>
+    <string name="unfinished">Unfinished</string>
+    <string name="all_done">All done</string>
+    <string name="other">Other</string>
+    <string name="not_pinned">Not pinned</string>
+    <string name="not_private">Not private</string>
+    <string name="in_folder">In folder</string>
+    <string name="any_folder">Any folder</string>
+    <string name="photos">Photos</string>
+    <string name="videos">Videos</string>
+    <string name="recordings">Recordings</string>
+    <string name="pdfs">PDFs and scans</string>
+    <string name="drawings">Drawings</string>
+    <string name="other_files">Other files</string>
+    <string name="largest_first">Largest first</string>
+    <string name="no_files">No attachments</string>
+    <string name="show_in_note">Show in note</string>
+    <string name="files_private">Files of private notes are not listed here.</string>
+    <string name="notes_tab">Notes</string>
+    <string name="todo">To-do</string>
+    <string name="add_todo">Add a to-do</string>
+    <string name="todo_empty">Nothing left to do</string>
+    <string name="todo_empty_body">Unticked items from the checklists of all your notes appear here.</string>
+    <string name="done_item">Done</string>
+    <string name="uncategorized">Uncategorized</string>
+    <string name="locked_place">Locked</string>
+    <string name="my_folders">My folders</string>
+    <string name="no_folders_yet">No folders yet. Tap + to make one.</string>
+    <string name="show_subfolders">Show subfolders</string>
+    <string name="hide_subfolders">Hide subfolders</string>
+    <string name="simple_list">Simple list</string>
+    <string name="icon">Icon</string>
+    <string name="add_icon">Add an icon</string>
+    <string name="change_icon">Change icon</string>
+    <string name="remove_icon">Remove</string>
+    <string name="new_page">New page</string>
+    <string name="page_gone">This page is in Trash or was deleted</string>
+    <string name="remove_from_note">Remove from this note</string>
+    <plurals name="n_characters">
+        <item quantity="one">%d character</item>
+        <item quantity="other">%d characters</item>
+    </plurals>
+    <string name="all_tags">All tags</string>
+    <string name="accent">Theme colour</string>
+    <string name="accent_yellow">Yellow</string>
+    <string name="accent_green">Green</string>
+    <string name="accent_blue">Blue</string>
+    <string name="accent_purple">Purple</string>
+    <string name="accent_pink">Pink</string>
+    <string name="accent_red">Red</string>
+    <string name="accent_grey">Grey</string>
+    <string name="edit">Edit</string>
+    <string name="collapse">Collapse</string>
+    <string name="expand">Expand</string>
+    <string name="glass">Glass like water</string>
+    <string name="glass_body">Clear glass without colours. Turn this off to get the plain look and your colour back.</string>
+    <string name="black_theme">Pure black background</string>
+    <string name="black_theme_body">Used with the dark theme. Saves a little battery on this kind of screen.</string>
+    <string name="phone_font">Use the font of my phone</string>
+    <string name="phone_font_body">Off: the font of the app, which draws Khmer and English in one style.</string>
+    <string name="simple_list_body">Thin lines between notes instead of cards</string>
+    <string name="paper_default">Background of new notes</string>
+    <string name="open_editing">Open notes ready to write</string>
+    <string name="open_editing_body">The keyboard appears at once</string>
+    <string name="sort_ticked_auto">Move ticked items down by themselves</string>
+    <string name="photos_sound">Photos and sound</string>
+    <string name="shrink_photos">Make large photos smaller</string>
+    <string name="shrink_photos_body">Photos over 3 MB are saved at up to 3000 pixels. Turn off to keep originals.</string>
+    <string name="save_gallery">Also save to the gallery</string>
+    <string name="save_gallery_body">Photos taken in the app. Never those of private notes.</string>
+    <string name="speech_language">Language of recordings</string>
+    <string name="storage_of">Jarvis Note uses %s</string>
+    <string name="storage_free_n">%s free on this phone</string>
+    <string name="storage_low">This phone is almost full. Free some space so that new notes and files can be saved.</string>
+    <string name="storage_trash">Files of notes in Trash</string>
+    <string name="storage_cache">Temporary files</string>
+    <string name="storage_cache_body">Previews and copies made for sharing. They are made again when needed.</string>
+    <string name="cache_cleared">Temporary files cleared</string>
+    <string name="khmer_model">Khmer speech recognition</string>
+    <string name="khmer_model_body">Works without the internet once downloaded. It makes mistakes, and often leaves out numbers.</string>
+    <string name="storage_never">Jarvis Note never deletes notes or files to free space. Only you can do that.</string>
+    <string name="storage_large">See the largest files</string>
+    <string name="signature_delete">Delete saved signature</string>
+    <string name="n_files_size">%1$d, %2$s</string>
+    <plurals name="cloud_dirty">
+        <item quantity="one">%d change is waiting to be sent</item>
+        <item quantity="other">%d changes are waiting to be sent</item>
+    </plurals>
+    <plurals name="cloud_wifi_waiting">
+        <item quantity="one">%d file is waiting for Wi-Fi</item>
+        <item quantity="other">%d files are waiting for Wi-Fi</item>
+    </plurals>
+    <plurals name="cloud_copies">
+        <item quantity="one">%d note was changed in two places. Both versions were kept; the second is named “(2)”.</item>
+        <item quantity="other">%d notes were changed in two places. Both versions were kept; the second is named “(2)”.</item>
+    </plurals>
+    <plurals name="cloud_not_sent">
+        <item quantity="one">%d item could not be synchronised. It is safe on this phone.</item>
+        <item quantity="other">%d items could not be synchronised. They are safe on this phone.</item>
+    </plurals>
+    <plurals name="ai_wants">
+        <item quantity="one">%1$s wants to change %2$d note</item>
+        <item quantity="other">%1$s wants to change %2$d notes at once</item>
+    </plurals>
+    <plurals name="ai_some_folders">
+        <item quantity="one">%d chosen folder</item>
+        <item quantity="other">%d chosen folders</item>
+    </plurals>
+    <string name="cloud_title">Cloud account</string>
+    <string name="cloud_off">Off. Notes are only on this phone.</string>
+    <string name="cloud_signed_out">This phone was signed out. Your notes are still here.</string>
+    <string name="cloud_syncing">Synchronising…</string>
+    <string name="cloud_offline">No connection to the cloud. It will try again.</string>
+    <string name="cloud_full">The cloud is full or its free daily limit is used up. Your notes are safe on this phone.</string>
+    <string name="cloud_failed">The cloud reported a problem. Your notes are safe on this phone.</string>
+    <string name="cloud_waiting">Waiting to synchronise</string>
+    <string name="cloud_done">Up to date, %1$s</string>
+    <string name="cloud_intro">Keeps a copy of your notes on your own cloud server, up to date by itself. You need it for a second phone and for ChatGPT and Claude. The app works fully without it.</string>
+    <string name="cloud_private">Private notes are sent only in encrypted form; the server cannot read them. Other notes can be read by the server, so protect it with a good password.</string>
+    <string name="cloud_address">Server address</string>
+    <string name="cloud_next">Continue</string>
+    <string name="cloud_new_body">This server is new. Enter the setup code you chose when you set it up, and choose a password.</string>
+    <string name="cloud_setup">Setup code</string>
+    <string name="cloud_password">Cloud password</string>
+    <string name="cloud_password_short">At least %1$d characters</string>
+    <string name="cloud_create">Create account</string>
+    <string name="cloud_sign_in">Sign in</string>
+    <string name="cloud_wrong_setup">The setup code is not right</string>
+    <string name="cloud_not_mynotes">There is no Jarvis Note server at this address</string>
+    <string name="cloud_too_many">Too many attempts. Wait 10 minutes.</string>
+    <string name="cloud_other_vault">The cloud holds private notes with a different password. The private notes of this phone stay here only.</string>
+    <string name="cloud_now">Synchronise now</string>
+    <string name="cloud_wifi">Large files on Wi-Fi only</string>
+    <string name="cloud_wifi_body">Notes and small files use any connection</string>
+    <string name="cloud_stored">In the cloud: %1$d notes, %2$d files (%3$s of %4$s for files)</string>
+    <string name="cloud_devices">Phones</string>
+    <string name="cloud_this_phone">This phone</string>
+    <string name="cloud_seen">Last used %1$s</string>
+    <string name="cloud_account">Account</string>
+    <string name="cloud_change_password">Change cloud password</string>
+    <string name="cloud_change_body">Other phones are signed out and have to sign in again.</string>
+    <string name="cloud_sign_out">Sign out</string>
+    <string name="cloud_sign_out_body">Notes stay on this phone and in the cloud, but no longer follow each other.</string>
+    <string name="cloud_erase">Erase the cloud copy</string>
+    <string name="cloud_erase_body">Notes on this phone stay</string>
+    <string name="cloud_erase_warn">Everything in the cloud is deleted for good, and ChatGPT and Claude are disconnected. The notes on this phone stay. Enter the cloud password to confirm.</string>
+    <string name="cloud_device_remove">This phone will be signed out. The notes on it stay there.</string>
+    <string name="ai_title">ChatGPT and Claude</string>
+    <string name="ai_short">Connect, choose what they may do, activity</string>
+    <string name="ai_intro">Lets ChatGPT or Claude find, read, write and organise your notes when you ask them to. What they read is sent to OpenAI or Anthropic.</string>
+    <string name="ai_needs_cloud">They work with your cloud copy, so set up the cloud account first.</string>
+    <string name="ai_on">Allow access</string>
+    <string name="ai_on_body">Only the connections below can use it</string>
+    <string name="ai_off_body">Nobody can see or change anything</string>
+    <string name="ai_connect">Connect</string>
+    <string name="ai_steps">1. In ChatGPT or Claude on a computer, add a custom connector (MCP server) with the address below.\n2. Choose OAuth if it asks for a sign-in method.\n3. A page of your server opens. Type the code shown here.</string>
+    <string name="ai_code">Show a code</string>
+    <string name="ai_code_left">Works once, for %1$d:%2$02d</string>
+    <string name="ai_connections">Connections</string>
+    <string name="ai_none">Nothing is connected yet</string>
+    <string name="ai_write">May change notes</string>
+    <string name="ai_write_on">Create, edit, move, put in Trash</string>
+    <string name="ai_write_off">Reading only</string>
+    <string name="ai_folders">Folders it can use</string>
+    <string name="ai_all_folders">All folders that are not hidden</string>
+    <string name="ai_choose_folders">Only chosen folders</string>
+    <string name="ai_folders_body">Folders inside a chosen folder are included. Notes without a folder are not.</string>
+    <string name="ai_disconnect">Disconnect</string>
+    <string name="ai_never">They can never read private notes and never delete anything for good. Changing more than 10 notes at once needs your permission here.</string>
+    <string name="ai_clear">Clear activity log</string>
+    <string name="ai_clear_body">The changes stay, but can no longer be undone from here.</string>
+    <string name="ai_undo_body">%1$s: put back what was there before?</string>
+    <string name="ai_undo_copy">The note was changed since, so the old version came back as a second note</string>
+    <string name="tool_list_tags">Looked at the tags</string>
+    <string name="tool_read_folder">Read a folder</string>
+    <string name="tool_similar">Looked for similar notes</string>
+    <string name="tool_checklist">Changed a checklist</string>
+    <string name="tool_tags">Changed tags</string>
+    <string name="tool_archive">Archived or unarchived</string>
+    <string name="tool_other">Did something</string>
+    <string name="online_section">Cloud and AI</string>
+    <string name="link_note">Link to a note</string>
+    <string name="link_address">Address</string>
+    <string name="link_name">Text</string>
+    <string name="link_failed">This link cannot be opened</string>
+    <string name="quick_note">Quick note</string>
+    <string name="quick_more">Open in Jarvis Note</string>
+    <string name="quick_hint">What is on your mind?</string>
+    <string name="quick_discard">Discard</string>
+    <string name="quick_saved">Saved in Jarvis Note</string>
+    <string name="widget_locked">Notes are hidden here because Jarvis Note is locked</string>
+    <string name="widget_empty">No notes yet</string>
+    <string name="widget_body">Your latest notes, and buttons for a new one</string>
+    <string name="widget_todo_body">Your to-do list. Tap a line to tick it off.</string>
+    <string name="widget_folder_body">The notes of one folder that you choose</string>
+    <string name="widget_folders_body">Your folders, one tap away</string>
+    <string name="widget_folder_name">Notes of one folder</string>
+    <string name="widget_change_folder">Choose another folder</string>
+    <string name="widget_choose">Tap here to choose a folder</string>
+    <string name="widget_folder_gone">This folder is not there any more. Tap here to choose another one.</string>
+    <string name="widget_folder_empty">No notes in this folder yet</string>
+    <string name="widget_no_folders">No folders yet</string>
+    <string name="widget_sample_1">Call the market</string>
+    <string name="widget_sample_2">Plan the week</string>
+    <string name="widget_sample_3">Work</string>
+    <string name="widget_sample_4">Ideas</string>
+    <string name="home_screen">Home screen</string>
+    <string name="add_widget">Add to home screen</string>
+    <string name="widget_how">Your phone does not let the app do this by itself. Hold an empty place on the home screen, tap Widgets, then Jarvis Note.</string>
+    <string name="widget_sent">Now confirm it on the home screen</string>
+    <string name="backup_some">Only some folders</string>
+    <string name="backup_some_off">Everything is saved</string>
+    <string name="loose_notes">Notes without a folder</string>
+    <string name="backup_some_hint">Folders inside a chosen folder are included.</string>
+    <string name="err_files_coming">Some files of this note are still being downloaded. Try again in a moment.</string>
+    <string name="backup_never_cloud">No backup yet. Your notes are in your cloud account, but whatever is deleted or changed by mistake changes there too. A backup protects you from that too.</string>
+    <string name="create_text">Text note</string>
+    <string name="create_dictate">Speech to text</string>
+    <string name="create_voice">Voice recording</string>
+    <string name="create_picture">Picture to note</string>
+    <string name="create_scan">Scan to PDF</string>
+    <string name="create_tip">Hold the pencil button to start an empty note at once</string>
+    <string name="ask">Ask your notes</string>
+    <string name="ask_hint">Ask anything…</string>
+    <string name="ask_send">Send question</string>
+    <string name="ask_new">New chat</string>
+    <string name="ask_start">Ask across all your notes</string>
+    <string name="ask_example1">Summarize what I have been working on lately</string>
+    <string name="ask_example2">What is still open in my checklists?</string>
+    <string name="ask_example3">Which dates and deadlines are coming up?</string>
+    <string name="ask_example4">List open questions and next steps from my notes</string>
+    <string name="ask_about">It uses text, checklists, transcripts, and words found in pictures, PDFs and documents. AI can be wrong: tap a number to see the note. This chat is not stored.</string>
+    <string name="ask_intro">Get answers from what you wrote, recorded, scanned and attached, in English or Khmer, with a link to the note each answer comes from.</string>
+    <string name="ask_needs_cloud">The assistant runs on your own cloud account, so set that up first in Settings. Everything else works without it.</string>
+    <string name="ask_turn_on">Turn on</string>
+    <string name="ask_setting">Assistant (AI)</string>
+    <string name="ask_setting_on">Can answer questions about your notes, and read pictures and recordings when you ask</string>
+    <string name="ask_setting_off">Off. No note is sent to an AI from this app</string>
+    <string name="ask_consent">When you ask something, your question and the parts of notes that fit it are sent to your own cloud server and read there by an AI that Cloudflare runs. Pictures and transcripts are sent only when you tap the button for it.\n\nNever sent: locked notes, the Trash, and folders you hide from AI.\n\nCloudflare states that it does not keep this text or train AI with it. It is free up to a daily amount; after that it stops until the next day.</string>
+    <string name="ask_working">Looking through your notes…</string>
+    <string name="ask_save">Save as note</string>
+    <string name="ask_cut">The answer was cut off because it became too long.</string>
+    <string name="ask_used">%1$d%% of today\'s free amount used</string>
+    <string name="ask_is_off">The assistant is off. You can turn it on in Settings.</string>
+    <string name="ask_limit">Today\'s free AI amount is used up. It starts again at 7 in the morning, Cambodian time (0:00 UTC).</string>
+    <string name="ask_busy">The AI is busy right now. Please try again in a moment.</string>
+    <string name="ask_failed">The AI gave no usable answer. Please try again.</string>
+    <string name="ask_long">This is too much text for one request.</string>
+    <string name="ask_private">Locked notes are never sent to an AI.</string>
+    <string name="ask_hidden">This folder is hidden from AI, so nothing was sent.</string>
+    <string name="ask_old_server">Your cloud server does not have the assistant yet. Update it with the newest version.</string>
+    <string name="ask_search">Ask: %1$s</string>
+    <string name="summarize">Summary and next steps</string>
+    <string name="smart_read">Read with AI (handwriting)</string>
+    <string name="smart_check">Read by AI. Please compare it with the picture.</string>
+    <string name="picture_make">Make a note</string>
+    <string name="picture_plain">Read on the phone. The assistant reads handwriting, headings and lists better; you can turn it on in Settings.</string>
+    <string name="picture_name">Picture %1$s</string>
+    <string name="read_pictures">Find words in pictures</string>
+    <string name="read_pictures_body">New pictures are read on this phone, so search finds the words in them. Nothing is sent.</string>
+    <string name="dictate_title">Speech to text</string>
+    <string name="dictate_hint">Speak, then tap Finish. The text goes into the note, and the recording stays with it.</string>
+    <string name="choose_picture">Choose a picture</string>
+    <string name="picture_failed">This picture cannot be opened.</string>
+    <string name="ai_asks">ChatGPT or Claude wants to change many notes at once. Tap to decide.</string>
+    <string name="ai_allow">Allow</string>
+    <string name="ai_refuse">Refuse</string>
+    <string name="ai_allow_ten">Allow, and do not ask again for 10 minutes</string>
+    <string name="ai_not_done">This could not be done any more. The notes were changed since.</string>
+    <string name="ai_history">ChatGPT and Claude in this note</string>
+    <string name="ai_note_none">They have not opened or changed this note.</string>
+    <string name="tool_read_file">Read an attachment</string>
+    <string name="tool_tasks">Looked at the open tasks</string>
+    <string name="cloud_files_full">The cloud has no more room for files. Notes are still sent; new pictures, recordings and other files stay on this phone.</string>
+    <string name="money" translatable="false">Income and expenses</string>
+    <string name="money_only_here" translatable="false">Only on this phone</string>
+    <string name="money_income" translatable="false">Income</string>
+    <string name="money_expense" translatable="false">Expense</string>
+    <string name="money_expenses" translatable="false">Expenses</string>
+    <string name="money_transfer" translatable="false">Transfer</string>
+    <string name="money_balance" translatable="false">Balance corrected</string>
+    <string name="money_left" translatable="false">Left over</string>
+    <string name="money_day" translatable="false">Day</string>
+    <string name="money_month" translatable="false">Month</string>
+    <string name="money_year" translatable="false">Year</string>
+    <string name="money_earlier" translatable="false">Earlier</string>
+    <string name="money_later" translatable="false">Later</string>
+    <string name="money_together" translatable="false">Both together</string>
+    <string name="money_together_at" translatable="false">Both together, at %1$s for $1</string>
+    <string name="money_by_day" translatable="false">Expenses by day</string>
+    <string name="money_by_month" translatable="false">Income and expenses by month</string>
+    <string name="money_avg_day" translatable="false">On average %1$s a day</string>
+    <string name="money_avg_month" translatable="false">On average %1$s of expenses a month</string>
+    <string name="money_by_category" translatable="false">By category</string>
+    <string name="money_no_category" translatable="false">No category</string>
+    <string name="money_empty" translatable="false">Nothing recorded here</string>
+    <string name="money_empty_body" translatable="false">Tap + each time you spend, receive or move money. The totals for the day, the month and the year follow by themselves.</string>
+    <string name="money_add" translatable="false">Add income or expense</string>
+    <string name="money_date" translatable="false">Date</string>
+    <string name="money_amount" translatable="false">Amount</string>
+    <string name="money_category" translatable="false">Category</string>
+    <string name="money_account" translatable="false">Account</string>
+    <string name="money_from" translatable="false">From</string>
+    <string name="money_to" translatable="false">To</string>
+    <string name="money_received" translatable="false">Arrives</string>
+    <string name="money_same" translatable="false">The same amount</string>
+    <string name="money_note" translatable="false">Note</string>
+    <string name="money_description" translatable="false">Description</string>
+    <string name="money_tag_hint" translatable="false">Tags, with spaces between them</string>
+    <string name="money_repeat" translatable="false">Repeat</string>
+    <string name="money_never" translatable="false">Does not repeat</string>
+    <string name="money_every_day" translatable="false">Every day</string>
+    <string name="money_every_week" translatable="false">Every week</string>
+    <string name="money_every_month" translatable="false">Every month</string>
+    <string name="money_every_year" translatable="false">Every year</string>
+    <string name="money_save_next" translatable="false">Save and add another</string>
+    <string name="money_saved" translatable="false">Saved</string>
+    <string name="money_need_amount" translatable="false">Enter an amount</string>
+    <string name="money_need_category" translatable="false">Choose a category</string>
+    <string name="money_need_two" translatable="false">Choose two different accounts, or another currency for what arrives</string>
+    <string name="money_favorite" translatable="false">Favourite</string>
+    <string name="money_unfavorite" translatable="false">Remove from favourites</string>
+    <string name="money_discard" translatable="false">Leave without saving?</string>
+    <string name="money_discard_body" translatable="false">This entry has not been saved.</string>
+    <string name="money_leave" translatable="false">Leave</string>
+    <string name="money_delete" translatable="false">Delete this entry?</string>
+    <string name="money_delete_body" translatable="false">It is removed from all totals and cannot be brought back, except from a backup.</string>
+    <string name="money_photo_receipt" translatable="false">Photo of the receipt</string>
+    <string name="money_photo_remove" translatable="false">Remove the photo</string>
+    <string name="money_backspace" translatable="false">Delete last digit</string>
+    <string name="money_currency" translatable="false">Currency</string>
+    <string name="money_setup" translatable="false">Accounts and categories</string>
+    <string name="money_accounts" translatable="false">Accounts</string>
+    <string name="money_cat_expense" translatable="false">Categories for expenses</string>
+    <string name="money_cat_income" translatable="false">Categories for income</string>
+    <string name="money_new_account" translatable="false">New account</string>
+    <string name="money_new_category" translatable="false">New category</string>
+    <string name="money_name" translatable="false">Name</string>
+    <string name="money_set_balance" translatable="false">What is in it now</string>
+    <string name="money_set_balance_body" translatable="false">Count the money and enter it. The difference is written down as a correction. It does not count as income or expense.</string>
+    <string name="money_remove_name" translatable="false">Remove “%1$s”?</string>
+    <string name="money_remove_name_body" translatable="false">It is no longer offered for new entries. What is already recorded stays as it is.</string>
+    <string name="money_repeating" translatable="false">Repeating entries</string>
+    <string name="money_repeating_body" translatable="false">Jarvis Note writes these by itself when their day comes. Check that they really happened.</string>
+    <string name="money_next" translatable="false">next on %1$s</string>
+    <string name="money_stop" translatable="false">Stop repeating?</string>
+    <string name="money_stop_body" translatable="false">Nothing that is already recorded is removed.</string>
+    <string name="money_stop_action" translatable="false">Stop</string>
+    <string name="money_rate" translatable="false">Dollars and riel together</string>
+    <string name="money_rate_off" translatable="false">Shown apart. Enter your own rate to see one total as well.</string>
+    <string name="money_rate_on" translatable="false">$1 = %1$s. Totals with “≈” use this rate.</string>
+    <string name="money_rate_hint" translatable="false">Riel for one dollar</string>
+    <string name="money_rate_body" translatable="false">This is your own rate. Jarvis Note does not look it up. Leave it empty to show the two apart only.</string>
+    <string name="money_export" translatable="false">Export as a table</string>
+    <string name="money_export_body" translatable="false">A CSV file for Excel or Google Sheets. Whoever gets it can read all amounts.</string>
+    <string name="money_backup" translatable="false">Back up</string>
+    <string name="money_backup_body" translatable="false">Your income and expenses are never sent to your cloud, so only a backup protects them if this phone is lost.</string>
+    <string name="money_search" translatable="false">Search entries</string>
+    <string name="money_found" translatable="false">%1$d found</string>
+    <string name="money_time" translatable="false">Time</string>
+    <string name="money_received_as" translatable="false">Amount that arrives</string>
+    <string name="money_open_day" translatable="false">Open</string>
+    <string name="money_restore">Income and expenses</string>
+    <string name="money_restored">Income and expenses: %1$d entries restored.</string>
+    <string name="c_food" translatable="false">Food and drinks</string>
+    <string name="c_coffee" translatable="false">Coffee</string>
+    <string name="c_market" translatable="false">Market</string>
+    <string name="c_transport" translatable="false">Transport</string>
+    <string name="c_home" translatable="false">Rent and home</string>
+    <string name="c_bills" translatable="false">Water, electricity</string>
+    <string name="c_phone" translatable="false">Phone and internet</string>
+    <string name="c_study" translatable="false">Study</string>
+    <string name="c_health" translatable="false">Health</string>
+    <string name="c_clothes" translatable="false">Clothes</string>
+    <string name="c_fun" translatable="false">Fun</string>
+    <string name="c_family" translatable="false">Family</string>
+    <string name="c_gift" translatable="false">Gifts</string>
+    <string name="c_other" translatable="false">Other</string>
+    <string name="c_salary" translatable="false">Salary</string>
+    <string name="c_business" translatable="false">Business</string>
+    <string name="c_side" translatable="false">Side job</string>
+    <string name="c_interest" translatable="false">Interest</string>
+    <string name="a_cash" translatable="false">Cash</string>
+    <string name="a_bank" translatable="false">Bank</string>
+    <string name="a_wallet" translatable="false">E-wallet</string>
+    <string name="show_all">Show all</string>
+    <string name="show_less">Show less</string>
+    <string name="money_kind" translatable="false">Type</string>
+    <string name="remove">Remove</string>
+    <string name="money_backed_up">Income and expenses: %1$d entries are in the backup.</string>
+</resources>

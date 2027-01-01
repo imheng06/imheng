@@ -1,0 +1,8 @@
+{
+  // The real server with a stand-in for Workers AI, which would need a Cloudflare login. For tests and development.
+  "name": "mynotes-cloud",
+  "main": "worker.js",
+  "compatibility_date": "2025-11-01",
+  "durable_objects": { "bindings": [{ "name": "WORKSPACE", "class_name": "Workspace" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Workspace"] }]
+}

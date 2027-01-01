@@ -1,0 +1,11 @@
+{
+  "name": "mynotes-cloud",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-11-01",
+  // Requests contain notes, so nothing is logged.
+  "observability": { "enabled": false },
+  // The assistant inside the app. Workers AI belongs to the same account and needs no key; without it, everything else works.
+  "ai": { "binding": "AI" },
+  "durable_objects": { "bindings": [{ "name": "WORKSPACE", "class_name": "Workspace" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Workspace"] }]
+}
