@@ -61,6 +61,8 @@ data class AppSettings(
     val readPictures: Boolean = true,
     /** The assistant may send notes to the AI of the user's own cloud. Off until the user turns it on. */
     val assistant: Boolean = false,
+    /** Everything is made of clear glass, without colours. Off brings back the plain look with the chosen colour. */
+    val glass: Boolean = true,
 )
 
 /** The user's own cloud server and the sign-in of this phone. */
@@ -79,7 +81,7 @@ class SettingsStore(private val store: DataStore<Preferences>, private val box: 
         val group = booleanPreferencesKey("group_date"); val sortChecked = booleanPreferencesKey("sort_checked"); val shrink = booleanPreferencesKey("shrink_photos")
         val savePhotos = booleanPreferencesKey("save_photos"); val paper = intPreferencesKey("paper"); val speech = stringPreferencesKey("speech"); val openEditing = booleanPreferencesKey("open_editing")
         val simple = booleanPreferencesKey("simple_list"); val phoneFont = booleanPreferencesKey("phone_font"); val black = booleanPreferencesKey("black"); val accent = intPreferencesKey("accent"); val openFolders = stringPreferencesKey("open_folders"); val todoNote = stringPreferencesKey("todo_note")
-        val readPictures = booleanPreferencesKey("read_pictures"); val assistant = booleanPreferencesKey("assistant")
+        val readPictures = booleanPreferencesKey("read_pictures"); val assistant = booleanPreferencesKey("assistant"); val glass = booleanPreferencesKey("glass")
         val moneyCurrency = stringPreferencesKey("money_currency"); val moneyAccount = stringPreferencesKey("money_account"); val moneyRate = intPreferencesKey("money_rate"); val moneySpan = stringPreferencesKey("money_span")
         val cloudUrl = stringPreferencesKey("cloud_url"); val cloudToken = stringPreferencesKey("cloud_token"); val cloudWifi = booleanPreferencesKey("cloud_wifi"); val cloudLast = longPreferencesKey("cloud_last")
     }
@@ -91,7 +93,7 @@ class SettingsStore(private val store: DataStore<Preferences>, private val box: 
             pick(p[K.theme], ThemeMode.SYSTEM), (p[K.font] ?: 1f).coerceIn(MIN_FONT, MAX_FONT), pick(p[K.sort], SortOrder.EDITED), pick(p[K.view], ViewMode.LIST),
             p[K.lock] ?: false, p[K.lockAfter] ?: 30_000, strings(p[K.recent]), p[K.lastBackup] ?: 0,
             p[K.group] ?: true, p[K.sortChecked] ?: false, p[K.shrink] ?: true, p[K.savePhotos] ?: false, p[K.paper] ?: 0, p[K.speech] ?: "en", p[K.openEditing] ?: false,
-            p[K.simple] ?: true, p[K.phoneFont] ?: true, p[K.black] ?: true, p[K.accent] ?: 0, strings(p[K.openFolders]).toSet(), p[K.todoNote].orEmpty(), p[K.readPictures] ?: true, p[K.assistant] ?: false,
+            p[K.simple] ?: true, p[K.phoneFont] ?: true, p[K.black] ?: true, p[K.accent] ?: 0, strings(p[K.openFolders]).toSet(), p[K.todoNote].orEmpty(), p[K.readPictures] ?: true, p[K.assistant] ?: false, p[K.glass] ?: true,
         )
     }.distinctUntilChanged()
 
@@ -126,6 +128,7 @@ class SettingsStore(private val store: DataStore<Preferences>, private val box: 
     suspend fun setOpenEditing(v: Boolean) { store.edit { it[K.openEditing] = v } }
     suspend fun setSimpleList(v: Boolean) { store.edit { it[K.simple] = v } }
     suspend fun setPhoneFont(v: Boolean) { store.edit { it[K.phoneFont] = v } }
+    suspend fun setGlass(v: Boolean) { store.edit { it[K.glass] = v } }
     suspend fun setBlack(v: Boolean) { store.edit { it[K.black] = v } }
     suspend fun setAccent(v: Int) { store.edit { it[K.accent] = v } }
     suspend fun setReadPictures(v: Boolean) { store.edit { it[K.readPictures] = v } }

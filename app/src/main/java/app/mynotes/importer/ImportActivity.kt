@@ -59,6 +59,7 @@ import app.mynotes.ui.common.SettingRow
 import app.mynotes.ui.common.fileSize
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import app.mynotes.ui.common.Pane
 
 sealed interface ImportUi {
     data object Start : ImportUi
@@ -168,7 +169,7 @@ private fun Confirm(vm: ImportViewModel, plan: ImportPlan) = Column(Modifier.pad
     if (duplicate) Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.medium) { Text(stringResource(R.string.import_duplicate), Modifier.padding(14.dp), MaterialTheme.colorScheme.onTertiaryContainer) }
     Group { SettingRow(tree.pathName(vm.folder).ifEmpty { stringResource(R.string.no_folder) }, R.drawable.ic_folder) { dialog = "pick" } }
     plan.drafts.forEachIndexed { i, d ->
-        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Pane(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
             Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(vm.titles.getOrElse(i) { "" }, { t -> vm.titles = vm.titles.toMutableList().also { it[i] = t.replace('\n', ' ') } }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.title_hint)) }, singleLine = true)
                 val text = d.doc.blocks.take(12).joinToString("\n") { it.text }.take(600)

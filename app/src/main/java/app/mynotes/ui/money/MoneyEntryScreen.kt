@@ -44,7 +44,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
+import app.mynotes.ui.common.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -115,6 +115,9 @@ import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
+import app.mynotes.ui.common.Pane
+import app.mynotes.ui.theme.LocalGlass
+import androidx.compose.foundation.shape.RoundedCornerShape
 
 /** What is on the screen but not stored yet. Kept as text, so it survives the app being closed by the system. */
 @Serializable
@@ -206,7 +209,7 @@ fun MoneyEntryScreen(id: String, startDay: Int?, form: EntryForm, back: () -> Un
         Column(Modifier.fillMaxSize().padding(p)) {
             Row(Modifier.fillMaxWidth().padding(16.dp, 4.dp), Arrangement.spacedBy(10.dp)) { listOf(MoneyKind.INCOME, MoneyKind.EXPENSE, MoneyKind.TRANSFER).forEach { k ->
                 val on = k == d.kind; val line = if (!on) MaterialTheme.colorScheme.outlineVariant else when (k) { MoneyKind.INCOME -> incomeColor; MoneyKind.EXPENSE -> expenseColor; else -> MaterialTheme.colorScheme.onSurface }
-                Surface(Modifier.weight(1f).selectable(on, role = Role.Tab) { set(d.with(k)) }, MaterialTheme.shapes.medium, MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(if (on) 1.5.dp else 1.dp, line)) { Text(stringResource(k.label()), Modifier.padding(6.dp, 10.dp), if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(9.sp, 14.sp, 0.5.sp), style = MaterialTheme.typography.titleSmall) }
+                Pane(Modifier.weight(1f).selectable(on, role = Role.Tab) { set(d.with(k)) }, MaterialTheme.shapes.medium, if (on && LocalGlass.current != null) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(if (on) 1.5.dp else 1.dp, line)) { Text(stringResource(k.label()), Modifier.padding(6.dp, 10.dp), if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(9.sp, 14.sp, 0.5.sp), style = MaterialTheme.typography.titleSmall) }
             } }
             said?.let { (t, _) -> Text(stringResource(t), Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh).semantics { liveRegion = LiveRegionMode.Polite }.padding(16.dp, 8.dp), style = MaterialTheme.typography.bodyMedium) }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp, 4.dp)) {
@@ -296,7 +299,7 @@ private fun Words(label: Int, value: String, hint: Int?, single: Boolean, focuse
 }
 
 @Composable
-private fun PadFrame(title: Int, close: () -> Unit, middle: @Composable RowScope.() -> Unit = {}, content: @Composable () -> Unit) = Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow) { Column {
+private fun PadFrame(title: Int, close: () -> Unit, middle: @Composable RowScope.() -> Unit = {}, content: @Composable () -> Unit) = Pane(Modifier.fillMaxWidth(), if (LocalGlass.current != null) RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp) else androidx.compose.ui.graphics.RectangleShape, MaterialTheme.colorScheme.surfaceContainerLow, soft = 1f) { Column {
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text(stringResource(title), Modifier.weight(1f), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall); middle(); BarButton(R.drawable.ic_close, R.string.close, onClick = close) }
     content()
@@ -307,7 +310,7 @@ private fun NumberPad(title: Int, c: Currency, currency: (Currency) -> Unit, clo
     var open by remember { mutableStateOf(false) }; val label = stringResource(R.string.money_currency)
     // The two that are used every day are one tap away.
     listOf(Currency.USD, Currency.KHR).plus(if (c != Currency.USD && c != Currency.KHR) listOf(c) else emptyList()).forEach { x ->
-        Surface(Modifier.padding(horizontal = 3.dp).selectable(x == c, role = Role.RadioButton) { currency(x) }.semantics { contentDescription = "$label ${x.name}" }, MaterialTheme.shapes.small, if (x == c) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh) { Text(x.symbol, Modifier.padding(16.dp, 7.dp), if (x == c) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium) }
+        Pane(Modifier.padding(horizontal = 3.dp).selectable(x == c, role = Role.RadioButton) { currency(x) }.semantics { contentDescription = "$label ${x.name}" }, MaterialTheme.shapes.small, if (x == c) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh) { Text(x.symbol, Modifier.padding(16.dp, 7.dp), if (x == c) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium) }
     }
     Box { BarButton(R.drawable.ic_globe, R.string.money_currency) { open = true }; DropdownMenu(open, { open = false }) { Currency.entries.forEach { x -> DropdownMenuItem({ Text("${x.symbol}  ${x.name}") }, { currency(x); open = false }) } } }
 }) {
@@ -315,9 +318,9 @@ private fun NumberPad(title: Int, c: Currency, currency: (Currency) -> Unit, clo
     // A low window, such as a phone held sideways, gets lower keys, so that the form stays visible.
     val high = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height.toDp() / 15).coerceIn(30.dp, 52.dp) }
     fun press(k: String) { haptic.performHapticFeedback(HapticFeedbackType.VirtualKey); if (k == "✓") done() else key(k) }
-    @Composable fun Key(k: String, m: Modifier, tall: Boolean = false) = Surface({ press(k) }, m.padding(3.dp).height(if (tall) high * 2 + 6.dp else high), shape = MaterialTheme.shapes.medium,
+    @Composable fun Key(k: String, m: Modifier, tall: Boolean = false) = Pane({ press(k) }, m.padding(3.dp).height(if (tall) high * 2 + 6.dp else high), shape = MaterialTheme.shapes.medium,
         color = when (k) { "✓" -> fill.first; "+", "−", "×", "÷", "⌫" -> MaterialTheme.colorScheme.surfaceContainerHighest; else -> MaterialTheme.colorScheme.surfaceContainerHigh }) {
-        Box(contentAlignment = Alignment.Center) { when (k) { "⌫" -> AppIcon(R.drawable.ic_backspace, stringResource(R.string.money_backspace)); "✓" -> Text(stringResource(R.string.done), color = fill.second, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(9.sp, 14.sp, 0.5.sp), style = MaterialTheme.typography.titleSmall); else -> Text(k, style = MaterialTheme.typography.titleLarge) } }
+        Box(contentAlignment = Alignment.Center) { when (k) { "⌫" -> AppIcon(R.drawable.ic_backspace, stringResource(R.string.money_backspace)); "✓" -> Text(stringResource(R.string.done), color = if (LocalGlass.current != null) MaterialTheme.colorScheme.onSurface else fill.second, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(9.sp, 14.sp, 0.5.sp), style = MaterialTheme.typography.titleSmall); else -> Text(k, style = MaterialTheme.typography.titleLarge) } }
     }
     Row(Modifier.fillMaxWidth().padding(8.dp, 0.dp, 8.dp, 8.dp)) {
         Column(Modifier.weight(4f)) { listOf(listOf("7", "8", "9", "÷"), listOf("4", "5", "6", "×"), listOf("1", "2", "3", "−"), listOf(if (c.digits == 0) "00" else ".", "0", if (c.digits == 0) "000" else "00", "+")).forEach { r -> Row(Modifier.fillMaxWidth()) { r.forEach { Key(it, Modifier.weight(1f)) } } } }

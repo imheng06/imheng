@@ -35,10 +35,10 @@ import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
+import app.mynotes.ui.common.AlertDialog
+import app.mynotes.ui.common.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
+import app.mynotes.ui.common.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -51,7 +51,7 @@ import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.mynotes.ui.common.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import app.mynotes.container
@@ -109,6 +109,22 @@ import app.mynotes.ui.common.LocalSnackbar
 import app.mynotes.ui.theme.folderColor
 import app.mynotes.ui.theme.pin
 import kotlinx.coroutines.launch
+import app.mynotes.ui.theme.danger
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.CompositionLocalProvider
+import app.mynotes.ui.common.Pane
+import app.mynotes.ui.common.pane
+import app.mynotes.ui.common.clear
+import app.mynotes.ui.common.bleed
+import app.mynotes.ui.common.Drop
+import app.mynotes.ui.common.LocalBelow
+import app.mynotes.ui.common.pageInsets
+import app.mynotes.ui.common.rememberEntrance
+import app.mynotes.ui.theme.LocalGlass
+import app.mynotes.ui.theme.squeeze
+import app.mynotes.ui.theme.backdrop
+import app.mynotes.ui.theme.rememberBackdrop
 
 /** Where the home screen can lead. */
 class HomeNav(val note: (String) -> Unit, val new: (String?) -> Unit, val folder: (String) -> Unit, val go: (String) -> Unit, val back: () -> Unit)
@@ -144,6 +160,9 @@ fun NotesScreen(vm: NotesViewModel, nav: HomeNav) {
     val selecting = picked.isNotEmpty()
     val state = rememberLazyStaggeredGridState()
     val carry = remember { Carry() }
+    val own = LocalContext.current.container; val asks = own.cloud.state.collectAsStateWithLifecycle().value.report.asks
+    val low by androidx.compose.runtime.produceState(false, u?.all) { value = own.app.filesDir.usableSpace < app.mynotes.data.StorageUse.LOW }
+    val glass = LocalGlass.current != null; val below = rememberBackdrop(); val enter = rememberEntrance(u != null)
     BackHandler(selecting) { picked = emptySet() }
 
     fun undoable(text: Int, undo: () -> Unit) { picked = emptySet(); scope.launch { if (snackbar.showSnackbar(res.getString(text), res.getString(R.string.undo)) == SnackbarResult.ActionPerformed) undo() } }
@@ -159,10 +178,10 @@ fun NotesScreen(vm: NotesViewModel, nav: HomeNav) {
     }
 
     Scaffold(
-        contentWindowInsets = WindowInsets.safeDrawing, containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = pageInsets(), containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            if (!selecting && u != null && (home || folder != null || place == Place.Loose)) CreateButton(nav.new)
+            if (!selecting && u != null && (home || folder != null || place == Place.Loose)) CompositionLocalProvider(LocalBelow provides below) { CreateButton(nav.new) }
         },
         topBar = {
             val colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.background)
@@ -208,29 +227,28 @@ fun NotesScreen(vm: NotesViewModel, nav: HomeNav) {
         },
     ) { pad ->
         if (u == null) return@Scaffold
-        val grid = u.settings.view == ViewMode.GRID; val simple = !grid && u.settings.simpleList; val sorting = u.settings.sort == SortOrder.MANUAL
+        val grid = u.settings.view == ViewMode.GRID; val simple = !grid && u.settings.simpleList && !glass; val sorting = u.settings.sort == SortOrder.MANUAL
         val canSort by rememberUpdatedState(sorting); val pickedNow by rememberUpdatedState(picked)
         // Scrolls by itself while something is carried to the upper or lower edge.
         LaunchedEffect(carry.active) { while (carry.active) { withFrameNanos { }; val r = carry.list; val y = carry.at.y; val zone = 110f; val v = if (y < r.top + zone) (y - r.top - zone) / 6 else if (y > r.bottom - zone) (y - r.bottom + zone) / 6 else 0f; if (v != 0f) { state.scrollBy(v.coerceIn(-24f, 24f)); carry.aim(canSort) } } }
-        Box(Modifier.fillMaxSize().onGloballyPositioned { carry.list = it.boundsInRoot(); carry.root = carry.list.topLeft }) {
+        Box(Modifier.fillMaxSize().backdrop(below).onGloballyPositioned { carry.list = it.boundsInRoot(); carry.root = carry.list.topLeft }) {
             LazyVerticalStaggeredGrid(
                 StaggeredGridCells.Adaptive(if (grid) 156.dp else 340.dp), Modifier.fillMaxSize(), state,
                 contentPadding = PaddingValues(16.dp, pad.calculateTopPadding(), 16.dp, pad.calculateBottomPadding() + 88.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalItemSpacing = if (simple) 0.dp else 10.dp,
             ) {
                 fun full(key: String, content: @Composable () -> Unit) = item(key = key, span = StaggeredGridItemSpan.FullLine) { content() }
-                if (home) full("search") { SearchButton { nav.go("search") } }
+                if (home) full("search") { Box(enter(0)) { SearchButton { nav.go("search") } } }
                 val inside = if (home || place is Place.Folder && !smart) u.tree.childrenOf(folderId) else emptyList()
-                if (home) full("low") {
-                    val c = LocalContext.current.container; val low by androidx.compose.runtime.produceState(false, u.all) { value = c.app.filesDir.usableSpace < app.mynotes.data.StorageUse.LOW }
-                    if (low) Surface({ nav.go("storage") }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer) { Text(stringResource(R.string.storage_low), Modifier.padding(14.dp, 10.dp), MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium) }
+                // Cards lie a little apart; something that is not shown must not leave its gap.
+                if (home && (low || !glass)) full("low") {
+                    if (low) Pane({ nav.go("storage") }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer) { Text(stringResource(R.string.storage_low), Modifier.padding(14.dp, 10.dp), MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium) }
                 }
-                if (home) full("asks") {
-                    val asks = LocalContext.current.container.cloud.state.collectAsStateWithLifecycle().value.report.asks
-                    if (asks > 0) Surface({ nav.go("ai") }, Modifier.padding(top = 8.dp).fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer) { Text(stringResource(R.string.ai_asks), Modifier.padding(14.dp), MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.bodyMedium) }
+                if (home && (asks > 0 || !glass)) full("asks") {
+                    if (asks > 0) Pane({ nav.go("ai") }, Modifier.padding(top = 8.dp).fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer) { Text(stringResource(R.string.ai_asks), Modifier.padding(14.dp), MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.bodyMedium) }
                 }
                 if (home || inside.isNotEmpty()) full("folders") {
-                    FolderStrip(inside, u.counts, carry, menuFor, { menuFor = it }, vm, nav.folder, { dialog = "add" }, dialog == "add", { dialog = if (it == "smart") null.also { nav.go("smart/new") } else it }) { f, d -> if (d == "smart") nav.go("smart/${f.id}") else dialog = "$d:${f.id}" }
+                    Box(enter(1)) { FolderStrip(inside, u.counts, carry, menuFor, { menuFor = it }, vm, nav.folder, { dialog = "add" }, dialog == "add", { dialog = if (it == "smart") null.also { nav.go("smart/new") } else it }) { f, d -> if (d == "smart") nav.go("smart/${f.id}") else dialog = "$d:${f.id}" } }
                 }
                 if (home && u.tags.isNotEmpty()) full("places") {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
@@ -279,7 +297,7 @@ fun NotesScreen(vm: NotesViewModel, nav: HomeNav) {
                                 }
                             }
                         val tap = { if (selecting) picked = if (n.id in picked) picked - n.id else picked + n.id else nav.note(n.id) }
-                        val card = @Composable { NoteCard(n, grid, n.id in picked || carry.before == n.id, if (folderId == null || smart) u.tree.byId[n.folderId] else null, if (carried) look.zIndex(1f) else look, longClick = null, simple = simple, last = i2 == s.notes.lastIndex, click = tap) }
+                        val card = @Composable { NoteCard(n, grid, n.id in picked || carry.before == n.id, if (folderId == null || smart) u.tree.byId[n.folderId] else null, (if (carried) look.zIndex(1f) else look).then(if (i == 0) enter(2 + i2) else Modifier), longClick = null, simple = simple, last = i2 == s.notes.lastIndex, click = tap) }
                         if (grid || selecting) card() else SwipeCard(n, { vm.pin(setOf(n.id), !n.pinned) }, { trash(setOf(n.id)) }, card)
                     }
                 }
@@ -315,7 +333,7 @@ private fun SwipeCard(n: NoteItem, pin: () -> Unit, trash: () -> Unit, card: @Co
 }
 
 @Composable
-private fun SearchButton(onClick: () -> Unit) = Surface(onClick, Modifier.fillMaxWidth().padding(vertical = 2.dp), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+private fun SearchButton(onClick: () -> Unit) = Pane(onClick, Modifier.fillMaxWidth().padding(vertical = 2.dp), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
     Row(Modifier.heightIn(min = 46.dp).padding(horizontal = 14.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         AppIcon(R.drawable.ic_search, null, Modifier.size(20.dp), MaterialTheme.colorScheme.onSurfaceVariant)
         Text(stringResource(R.string.search_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
@@ -323,7 +341,7 @@ private fun SearchButton(onClick: () -> Unit) = Surface(onClick, Modifier.fillMa
 }
 
 @Composable
-internal fun PlaceChip(icon: Int?, text: String, go: () -> Unit) = Surface(go, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+internal fun PlaceChip(icon: Int?, text: String, go: () -> Unit) = Pane(go, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow) {
     Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 14.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { if (icon != null) AppIcon(icon, null, Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant); Text(text, maxLines = 1, style = MaterialTheme.typography.labelLarge) }
 }
 
@@ -331,18 +349,19 @@ internal fun PlaceChip(icon: Int?, text: String, go: () -> Unit) = Surface(go, s
 @Composable
 private fun FolderStrip(folders: List<FolderEntity>, counts: Map<String, Int>, carry: Carry, menuFor: String?, menu: (String?) -> Unit, vm: NotesViewModel, open: (String) -> Unit, create: () -> Unit, creating: Boolean, pick: (String?) -> Unit, act: (FolderEntity, String) -> Unit) = Column {
     Text(stringResource(R.string.folders), Modifier.padding(top = 10.dp, bottom = 8.dp).semantics { heading() }, MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    val glass = LocalGlass.current != null
+    LazyRow(if (glass) Modifier.bleed(16.dp) else Modifier, contentPadding = PaddingValues(horizontal = if (glass) 16.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items(folders, { it.id }) { f ->
             androidx.compose.runtime.DisposableEffect(f.id) { onDispose { carry.folders.remove(f.id) } }
             Box(Modifier.animateItem()) {
-                val aimed = carry.over == f.id && carry.active
+                val aimed = carry.over == f.id && carry.active; val source = remember { MutableInteractionSource() }
                 Surface(
-                    Modifier.width(136.dp).onGloballyPositioned { if (f.rule == null) carry.folders[f.id] = it.boundsInRoot() }.combinedClickable(onLongClickLabel = stringResource(R.string.more), onLongClick = { menu(f.id) }) { open(f.id) },
-                    shape = MaterialTheme.shapes.medium, color = if (aimed) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow, border = if (aimed) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+                    Modifier.width(136.dp).onGloballyPositioned { if (f.rule == null) carry.folders[f.id] = it.boundsInRoot() }.squeeze(source).pane(MaterialTheme.shapes.medium, 0f).combinedClickable(source, LocalIndication.current, onLongClickLabel = stringResource(R.string.more), onLongClick = { menu(f.id) }) { open(f.id) },
+                    shape = MaterialTheme.shapes.medium, color = if (aimed) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow.clear, contentColor = MaterialTheme.colorScheme.onSurface, border = if (aimed) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
                 ) {
                     Column(Modifier.padding(14.dp, 12.dp)) {
                         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                            FolderIcon(f)
+                            if (glass) Drop(size = 40.dp) { FolderIcon(f) } else FolderIcon(f)
                             if (f.pinned) AppIcon(R.drawable.ic_pin, stringResource(R.string.pinned), Modifier.size(16.dp), MaterialTheme.colorScheme.pin)
                         }
                         Text(f.name, Modifier.padding(top = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
@@ -356,9 +375,9 @@ private fun FolderStrip(folders: List<FolderEntity>, counts: Map<String, Int>, c
         }
         item {
             Box {
-                Surface(create, Modifier.width(120.dp), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.background, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                Pane(create, Modifier.width(120.dp), shape = MaterialTheme.shapes.medium, soft = 0f, color = MaterialTheme.colorScheme.background, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                     Column(Modifier.padding(14.dp, 12.dp)) {
-                        AppIcon(R.drawable.ic_add, null, tint = MaterialTheme.colorScheme.primary)
+                        if (glass) Drop(size = 40.dp) { AppIcon(R.drawable.ic_add, null) } else AppIcon(R.drawable.ic_add, null, tint = MaterialTheme.colorScheme.primary)
                         Text(stringResource(R.string.new_folder), Modifier.padding(top = 6.dp), MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                         Text("", style = MaterialTheme.typography.bodySmall)
                     }
@@ -371,7 +390,7 @@ private fun FolderStrip(folders: List<FolderEntity>, counts: Map<String, Int>, c
 
 @Composable
 internal fun MenuRow(icon: Int, label: Int, danger: Boolean = false, f: () -> Unit) {
-    val c = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    val c = if (danger) MaterialTheme.colorScheme.danger else MaterialTheme.colorScheme.onSurface
     DropdownMenuItem({ Text(stringResource(label), color = c) }, f, leadingIcon = { AppIcon(icon, null, tint = c) })
 }
 
@@ -384,8 +403,8 @@ private fun SortAndView(s: AppSettings, vm: NotesViewModel) = Row {
             listOf(SortOrder.EDITED to R.string.sort_edited, SortOrder.CREATED to R.string.sort_created, SortOrder.TITLE to R.string.sort_title, SortOrder.MANUAL to R.string.sort_manual).forEach { (o, l) ->
                 DropdownMenuItem({ Text(stringResource(l)) }, { vm.setSort(o); open = false }, Modifier.semantics { selected = o == s.sort }, leadingIcon = { RadioButton(o == s.sort, null) })
             }
-            HorizontalDivider(); DropdownMenuItem({ Text(stringResource(R.string.simple_list)) }, { vm.setSimple(!s.simpleList); open = false }, enabled = s.view == ViewMode.LIST, leadingIcon = { androidx.compose.material3.Checkbox(s.simpleList, null) })
-            if (s.sort == SortOrder.EDITED || s.sort == SortOrder.CREATED) { DropdownMenuItem({ Text(stringResource(R.string.group_by_date)) }, { vm.setGroup(!s.groupByDate); open = false }, leadingIcon = { androidx.compose.material3.Checkbox(s.groupByDate, null) }) }
+            HorizontalDivider(); DropdownMenuItem({ Text(stringResource(R.string.simple_list)) }, { vm.setSimple(!s.simpleList); open = false }, enabled = s.view == ViewMode.LIST, leadingIcon = { app.mynotes.ui.common.Checkbox(s.simpleList, null) })
+            if (s.sort == SortOrder.EDITED || s.sort == SortOrder.CREATED) { DropdownMenuItem({ Text(stringResource(R.string.group_by_date)) }, { vm.setGroup(!s.groupByDate); open = false }, leadingIcon = { app.mynotes.ui.common.Checkbox(s.groupByDate, null) }) }
         }
     }
     val grid = s.view == ViewMode.GRID

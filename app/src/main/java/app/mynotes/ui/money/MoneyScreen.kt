@@ -27,7 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.FilterChip
+import app.mynotes.ui.common.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
@@ -90,6 +90,11 @@ import app.mynotes.ui.common.EmptyState
 import app.mynotes.ui.common.Page
 import app.mynotes.ui.theme.LocalFill
 import java.time.LocalDate
+import app.mynotes.ui.common.Pane
+import app.mynotes.ui.common.LocalBelow
+import app.mynotes.ui.common.clear
+import app.mynotes.ui.theme.LocalGlass
+import app.mynotes.ui.theme.glass
 
 /** The money book: what came in and went out in one day, month or year. */
 @Composable
@@ -104,7 +109,7 @@ fun MoneyScreen(vm: MoneyViewModel, back: () -> Unit, go: (String) -> Unit) {
         BarButton(R.drawable.ic_settings, R.string.money_setup) { go("money/setup") }
     }, {
         val fill = LocalFill.current; val day = page?.report?.period?.takeIf { it.span == Span.DAY }?.start
-        Surface({ go("money/entry/new" + if (day != null && day != page?.today) "?day=${day.toEpochDay()}" else "") }, shape = MaterialTheme.shapes.large, color = fill.first, shadowElevation = 6.dp) { Box(Modifier.size(56.dp), Alignment.Center) { AppIcon(R.drawable.ic_add, stringResource(R.string.money_add), Modifier.size(28.dp), fill.second) } }
+        Pane(soft = 0.1f, spot = true, below = LocalBelow.current, onClick = { go("money/entry/new" + if (day != null && day != page?.today) "?day=${day.toEpochDay()}" else "") }, shape = MaterialTheme.shapes.large, color = fill.first, shadowElevation = 6.dp) { Box(Modifier.size(56.dp), Alignment.Center) { AppIcon(R.drawable.ic_add, stringResource(R.string.money_add), Modifier.size(28.dp), if (LocalGlass.current != null) MaterialTheme.colorScheme.onSurface else fill.second) } }
     }) { pad ->
         val p = page ?: return@Page; val names = names(p.names); val r = p.report
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, pad.calculateTopPadding(), 16.dp, pad.calculateBottomPadding() + 96.dp)) {
@@ -155,7 +160,7 @@ private fun Picker(p: Period, today: LocalDate, vm: MoneyViewModel) = Column(Mod
     }
 }
 
-@Composable internal fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) { Column(content = content) }
+@Composable internal fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Pane(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) { Column(content = content) }
 @Composable internal fun Line() = HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant)
 
 /** One line for each currency. They are added together only at the user's own rate, and that line says so. */
@@ -285,8 +290,8 @@ private fun LazyListScope.days(l: List<MoneyEntry>, names: Names, today: LocalDa
     l.groupBy { it.day }.forEach { (k, d) ->
         if (heads) item(key = "h$k") { DayHead(d.first().date, d, today) } else item(key = "h$k") { Box(Modifier.height(12.dp)) }
         items(d, { it.id }) { e ->
-            val first = e === d.first(); val last = e === d.last(); val r = 16.dp
-            Surface(Modifier.animateItem(), androidx.compose.foundation.shape.RoundedCornerShape(if (first) r else 0.dp, if (first) r else 0.dp, if (last) r else 0.dp, if (last) r else 0.dp), MaterialTheme.colorScheme.surfaceContainerLow) { Column { if (!first) Line(); EntryRow(e, names) { open(e) } } }
+            val first = e === d.first(); val last = e === d.last(); val r = if (LocalGlass.current != null) 25.dp else 16.dp
+            Surface(Modifier.animateItem().glass(MaterialTheme.shapes.large, 0.45f, first = first, last = last), androidx.compose.foundation.shape.RoundedCornerShape(if (first) r else 0.dp, if (first) r else 0.dp, if (last) r else 0.dp, if (last) r else 0.dp), MaterialTheme.colorScheme.surfaceContainerLow.clear, MaterialTheme.colorScheme.onSurface) { Column { if (!first) Line(); EntryRow(e, names) { open(e) } } }
         }
     }
 }

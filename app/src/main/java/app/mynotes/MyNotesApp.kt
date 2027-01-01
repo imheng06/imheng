@@ -24,6 +24,7 @@ import app.mynotes.data.FolderRepository
 import app.mynotes.data.Inbox
 import app.mynotes.data.MoneyRepository
 import app.mynotes.data.NoteRepository
+import app.mynotes.data.TodoInbox
 import app.mynotes.data.SettingsStore
 import app.mynotes.data.db.AppDatabase
 import app.mynotes.data.db.AttachmentEntity
@@ -40,6 +41,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import app.mynotes.quick.AppWidget
 
 open class MyNotesApp : Application() {
     open val container by lazy { AppContainer(this) }
@@ -62,6 +64,7 @@ class AppContainer(val app: Context, val db: AppDatabase = AppDatabase.open(app)
     val files = AttachmentStore(app, vault)
     val notes = NoteRepository(db, files, vault)
     val folders = FolderRepository(db)
+    val todos = TodoInbox(notes, settings)
     val money = MoneyRepository(db, files)
     val backup = BackupManager(db, notes, files, vault, BuildConfig.VERSION_NAME)
     val importer = ImportManager(app.contentResolver, notes, files)
@@ -95,7 +98,7 @@ class AppContainer(val app: Context, val db: AppDatabase = AppDatabase.open(app)
             exports.clear()
             // Pictures that were taken but never kept, because the app was closed in between.
             File(app.cacheDir, "camera").listFiles()?.forEach { if (it.lastModified() < System.currentTimeMillis() - 600_000) it.delete() }
-            NotesWidget.keepCurrent(this@AppContainer)
+            NotesWidget.keepCurrent(this@AppContainer); AppWidget.keepCurrent(this@AppContainer)
         }
     }
 }

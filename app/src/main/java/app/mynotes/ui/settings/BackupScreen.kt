@@ -174,7 +174,7 @@ fun BackupScreen(vm: BackupViewModel, back: () -> Unit) {
                         PasswordField(pw, stringResource(R.string.password), if (pw.isNotEmpty() && pw.length < Vault.MIN_PASSWORD) stringResource(R.string.password_short) else null) { pw = it }
                         PasswordField(pw2, stringResource(R.string.password_repeat), if (pw2.isNotEmpty() && pw2 != pw) stringResource(R.string.password_mismatch) else null) { pw2 = it }
                     }
-                    Button({ c.lock.expectResult(); create.launch("MyNotes-${LocalDate.now()}.mynotes") }, Modifier.fillMaxWidth(), enabled = !protect || (pw.length >= Vault.MIN_PASSWORD && pw == pw2)) { Text(stringResource(R.string.backup_choose)) }
+                    Button({ c.lock.expectResult(); create.launch("Jarvis-Note-${LocalDate.now()}.mynotes") }, Modifier.fillMaxWidth(), enabled = !protect || (pw.length >= Vault.MIN_PASSWORD && pw == pw2)) { Text(stringResource(R.string.backup_choose)) }
                 }
                 SectionTitle(stringResource(R.string.restore_title), Modifier.padding(top = 12.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

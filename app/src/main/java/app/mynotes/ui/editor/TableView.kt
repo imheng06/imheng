@@ -125,7 +125,7 @@ class TableView(context: Context, private val look: LineLook) : HorizontalScroll
         change(Table(List(rows) { i -> List(cols) { j -> data.getOrNull(i - r)?.getOrNull(j - c) ?: table.rows.getOrNull(i)?.getOrNull(j) ?: "" } }, if (table.widths.isEmpty()) emptyList() else List(cols) { table.widths.getOrElse(it) { 0 } }))
     }
 
-    private fun copy(rows: List<List<String>>) = context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("MyNotes", rows.joinToString("\n") { it.joinToString("\t") }))
+    private fun copy(rows: List<List<String>>) = context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Jarvis Note", rows.joinToString("\n") { it.joinToString("\t") }))
 
     private fun menu(anchor: View, x: Int, row: Boolean) {
         val (r, c) = focused() ?: return

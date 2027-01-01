@@ -22,7 +22,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
+import app.mynotes.ui.common.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -67,8 +67,15 @@ import app.mynotes.ui.theme.LocalDark
 import app.mynotes.ui.theme.markColors
 import app.mynotes.ui.theme.page
 import app.mynotes.ui.theme.textColors
+import app.mynotes.ui.theme.LocalGlass
+import app.mynotes.ui.theme.glass
+import androidx.compose.foundation.shape.RoundedCornerShape
 
 enum class Add { PHOTOS, CAMERA, SCAN, TEXT, AUDIO, DRAWING, FILE, TABLE, DIVIDER, LINK, NOTE, PAGE }
+
+/** In glass the bar floats a little above the lower edge. */
+@Composable
+private fun barSpace() = if (LocalGlass.current == null) Modifier else Modifier.navigationBarsPadding().padding(12.dp, 6.dp, 12.dp, 8.dp).glass(RoundedCornerShape(28.dp), 0.5f)
 
 @Composable
 private fun Toggle(icon: Int, label: Int, on: Boolean, enabled: Boolean = true, click: () -> Unit) {
@@ -82,7 +89,7 @@ private fun Toggle(icon: Int, label: Int, on: Boolean, enabled: Boolean = true, 
 /** The bar below the text. It shows what fits the moment: things to add, or formatting for selected text. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun EditorBar(s: EditorStatus, e: RichEditText, add: (Add) -> Unit) = Surface(color = MaterialTheme.colorScheme.page) {
+fun EditorBar(s: EditorStatus, e: RichEditText, add: (Add) -> Unit) = Surface(barSpace(), if (LocalGlass.current != null) RoundedCornerShape(28.dp) else androidx.compose.ui.graphics.RectangleShape, MaterialTheme.colorScheme.page, MaterialTheme.colorScheme.onBackground) {
     var format by rememberSaveable { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
     // The panel takes the place of the keyboard, so the text stays visible above it. The selection stays.
@@ -90,10 +97,11 @@ fun EditorBar(s: EditorStatus, e: RichEditText, add: (Add) -> Unit) = Surface(co
     val keyboard = WindowInsets.isImeVisible; var was by remember { mutableStateOf(keyboard) }
     // Tapping the text brings the keyboard back and closes the panel.
     LaunchedEffect(keyboard) { if (keyboard && !was) format = false; was = keyboard }
-    Column(Modifier.navigationBarsPadding()) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    val glass = LocalGlass.current != null
+    Column(if (glass) Modifier else Modifier.navigationBarsPadding()) {
+        if (!glass) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         AnimatedVisibility(format) { FormatPanel(s, e, { show(false) }) { add(Add.LINK) } }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 3.dp), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = if (glass) 12.dp else 8.dp, vertical = if (glass) 6.dp else 3.dp), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
             Toggle(R.drawable.ic_text, R.string.format, format) { show(!format) }
             if (s.selecting && !format) {
                 Toggle(R.drawable.ic_bold, R.string.bold, Inline.BOLD in s.inline) { e.toggleInline(Inline.BOLD) }

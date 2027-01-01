@@ -1,5 +1,6 @@
 package app.mynotes.ui.theme
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
@@ -52,6 +53,30 @@ private val Black = Dark.copy(
     background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black, surfaceContainerLow = Color(0xFF18191B), surfaceContainer = Color(0xFF141517), surfaceContainerHigh = Color(0xFF212326), outlineVariant = Color(0xFF292B2E),
 )
 
+// The colours of glass: only black, white and the greys between them. Places that lie on the water or on a pane are
+// clear or shaded a little; menus and messages, which open above everything, are not clear, so that they can be read.
+private val Clear = lightColorScheme(
+    primary = Color(0xFF17181A), onPrimary = Color.White, primaryContainer = Color(0x1F000000), onPrimaryContainer = Color(0xFF111214), inversePrimary = Color.White,
+    secondary = Color(0xFF3A3C40), onSecondary = Color.White, secondaryContainer = Color(0x24000000), onSecondaryContainer = Color(0xFF111214),
+    tertiary = Color(0xFF17181A), onTertiary = Color.White, tertiaryContainer = Color(0x17000000), onTertiaryContainer = Color(0xFF111214),
+    background = Color.Transparent, onBackground = Color(0xFF111214), surface = Color(0xFFEBEBEC), onSurface = Color(0xFF111214),
+    surfaceVariant = Color(0x12000000), onSurfaceVariant = Color(0xFF3F4145), outline = Color(0xFF6C6E72), outlineVariant = Color(0x21000000),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF1F1F2), surfaceContainer = Color(0xFFF0F0F1), surfaceContainerHigh = Color(0xFFEDEDEE), surfaceContainerHighest = Color(0x1C000000),
+    inverseSurface = Color(0xFF26272A), inverseOnSurface = Color.White,
+    error = Color(0xFFA32A21), errorContainer = Color(0x1F000000), onErrorContainer = Color(0xFF111214),
+)
+
+private val ClearDark = darkColorScheme(
+    primary = Color(0xFFF2F2F3), onPrimary = Color(0xFF151617), primaryContainer = Color(0x2EFFFFFF), onPrimaryContainer = Color(0xFFF7F7F8), inversePrimary = Color(0xFF151617),
+    secondary = Color(0xFFC9CBCF), onSecondary = Color(0xFF1C1D1F), secondaryContainer = Color(0x33FFFFFF), onSecondaryContainer = Color(0xFFF7F7F8),
+    tertiary = Color(0xFFF2F2F3), onTertiary = Color(0xFF151617), tertiaryContainer = Color(0x24FFFFFF), onTertiaryContainer = Color(0xFFF7F7F8),
+    background = Color.Transparent, onBackground = Color(0xFFF1F1F2), surface = Color(0xFF1D1E20), onSurface = Color(0xFFF1F1F2),
+    surfaceVariant = Color(0x1FFFFFFF), onSurfaceVariant = Color(0xFFBFC1C5), outline = Color(0xFF8C8E93), outlineVariant = Color(0x29FFFFFF),
+    surfaceContainerLowest = Color(0xFF101112), surfaceContainerLow = Color(0xFF232427), surfaceContainer = Color(0xFF26272A), surfaceContainerHigh = Color(0xFF282A2D), surfaceContainerHighest = Color(0x2EFFFFFF),
+    inverseSurface = Color(0xFFE9E9EA), inverseOnSurface = Color(0xFF17181A),
+    error = Color(0xFFF0A59E), errorContainer = Color(0x2EFFFFFF), onErrorContainer = Color(0xFFF7F7F8),
+)
+
 /** A theme colour: for text and symbols on light, soft areas on light, the same two on dark, and [dot] to show it. */
 class Accent(val name: Int, val dot: Color, val light: Color, val lightSoft: Color, val dark: Color, val darkSoft: Color)
 
@@ -67,8 +92,11 @@ val Accents = listOf(
 )
 private fun ColorScheme.with(a: Accent, d: Boolean) = if (d) copy(inversePrimary = a.light, primary = a.dark, onPrimary = Color(0xFF1C1B1A), primaryContainer = a.darkSoft, onPrimaryContainer = Color(0xFFF7F4EE)) else copy(inversePrimary = a.dark, primary = a.light, onPrimary = Color.White, primaryContainer = a.lightSoft, onPrimaryContainer = Color(0xFF26221A))
 
-/** The page one writes on. */
-val ColorScheme.page: Color @Composable get() = if (LocalDark.current) background else Color.White
+/** The page one writes on. Glass has none: there the page is a pane. */
+val ColorScheme.page: Color @Composable get() = if (LocalGlass.current != null) Color.Transparent else if (LocalDark.current) background else Color.White
+
+/** For words that delete something. Real problems keep their red in glass too, so that nobody overlooks them. */
+val ColorScheme.danger: Color @Composable get() = if (LocalGlass.current != null) onSurface else error
 
 /** Text colours and highlighters. A note stores only their number, so both themes stay readable. */
 private val InkLight = intArrayOf(0, 0xFFC0291F.toInt(), 0xFFAD5700.toInt(), 0xFF1D7440.toInt(), 0xFF1D5FBE.toInt(), 0xFF7A3FB8.toInt(), 0xFF71757A.toInt())
@@ -89,7 +117,11 @@ val LocalFill = staticCompositionLocalOf { Color.Black to Color.White }
 /** Whether text uses the font of the phone. */
 val LocalPhoneFont = staticCompositionLocalOf { false }
 
-@Composable fun folderColor(index: Int): Color = (if (LocalDark.current) FolderDark else FolderLight)[index.mod(FOLDER_COLORS)]
+@Composable fun folderColor(index: Int): Color = if (LocalGlass.current != null) MaterialTheme.colorScheme.onSurface else folderPaint(index)
+/** The colour itself, where one is chosen. */
+@Composable fun folderPaint(index: Int): Color = (if (LocalDark.current) FolderDark else FolderLight)[index.mod(FOLDER_COLORS)]
+/** Parts of a chart: the folder colours, or steps of grey in glass. */
+@Composable fun chartColor(index: Int): Color = if (LocalGlass.current == null) folderPaint(index) else MaterialTheme.colorScheme.onSurface.copy(alpha = floatArrayOf(0.92f, 0.5f, 0.74f, 0.34f, 0.84f, 0.42f, 0.62f, 0.26f)[index.mod(8)])
 
 @OptIn(ExperimentalTextApi::class)
 private fun face(w: Int) = Font(R.font.kantumruy, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
@@ -111,17 +143,25 @@ private fun type(f: FontFamily) = Typography(
 private val AppType = type(Kantumruy)
 private val PhoneType = type(FontFamily.Default)
 
+// Water has no sharp corners.
+private val Round = Shapes(extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(14.dp), medium = RoundedCornerShape(22.dp), large = RoundedCornerShape(25.dp), extraLarge = RoundedCornerShape(30.dp))
 private val Corners = Shapes(small = RoundedCornerShape(8.dp), medium = RoundedCornerShape(12.dp), large = RoundedCornerShape(16.dp), extraLarge = RoundedCornerShape(22.dp))
 
 @Composable
-fun MyNotesTheme(mode: ThemeMode = ThemeMode.SYSTEM, fontScale: Float = 1f, phoneFont: Boolean = false, black: Boolean = false, accent: Int = 0, content: @Composable () -> Unit) {
+fun MyNotesTheme(mode: ThemeMode = ThemeMode.SYSTEM, fontScale: Float = 1f, phoneFont: Boolean = false, black: Boolean = false, accent: Int = 0, glass: Boolean = false, content: @Composable () -> Unit) {
     val dark = when (mode) { ThemeMode.SYSTEM -> isSystemInDarkTheme(); ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
     val d = LocalDensity.current
     CompositionLocalProvider(LocalDark provides dark, LocalPhoneFont provides phoneFont, LocalDensity provides Density(d.density, d.fontScale * fontScale)) {
-        val colors = remember(dark, black, accent) { (if (!dark) Light else if (black) Black else Dark).with(Accents[accent.coerceIn(Accents.indices)], dark) }
+        val colors = remember(dark, black, accent, glass) { if (glass) (if (dark) ClearDark else Clear) else (if (!dark) Light else if (black) Black else Dark).with(Accents[accent.coerceIn(Accents.indices)], dark) }
         val a = Accents[accent.coerceIn(Accents.indices)]
-        val fill = remember(dark, a) { if (dark) a.dark to Color(0xFF1C1B1A) else if (accent == 0) a.dot to Color(0xFF2B2100) else a.light to Color.White }
-        CompositionLocalProvider(LocalFill provides fill) { MaterialTheme(colors, Corners, if (phoneFont) PhoneType else AppType, content) }
+        val fill = remember(dark, a, glass) { if (glass) (if (dark) ClearDark else Clear).run { primary to onPrimary } else if (dark) a.dark to Color(0xFF1C1B1A) else if (accent == 0) a.dot to Color(0xFF2B2100) else a.light to Color.White }
+        val water = remember(dark, glass) { if (glass) Glass(if (dark) 1f else 0f) else null }
+        CompositionLocalProvider(LocalFill provides fill, LocalGlass provides water) {
+            MaterialTheme(colors, if (glass) Round else Corners, if (phoneFont) PhoneType else AppType) {
+                // Always the same structure, so that a change of the look leaves everybody on the page where they are.
+                CompositionLocalProvider(LocalIndication provides if (glass) remember(dark) { WaterRing(dark) } else LocalIndication.current, content = content)
+            }
+        }
     }
 }
 

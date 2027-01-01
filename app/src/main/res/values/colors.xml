@@ -5,4 +5,7 @@
     <color name="widget_soft">#FF64676C</color>
     <color name="widget_accent">#FF8A6100</color>
     <color name="window">#FFF6F6F7</color>
+    <color name="widget_glass_soft">#FF3A3C40</color>
+    <color name="widget_box">#B3FFFFFF</color>
+    <color name="widget_box_line">#66000000</color>
 </resources>

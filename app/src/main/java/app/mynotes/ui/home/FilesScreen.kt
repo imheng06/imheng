@@ -18,9 +18,9 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.DropdownMenu
+import app.mynotes.ui.common.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
+import app.mynotes.ui.common.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,6 +54,8 @@ import app.mynotes.ui.common.Thumbnail
 import app.mynotes.ui.common.fileSize
 import app.mynotes.ui.editor.icon
 import kotlinx.coroutines.launch
+import app.mynotes.ui.common.pane
+import app.mynotes.ui.common.clear
 
 /** All files of all notes in one place. Files of private notes are left out. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -76,7 +78,7 @@ fun FilesScreen(back: () -> Unit, largest: Boolean, open: (AttachmentItem) -> Un
             items(shown, { it.id }) { a ->
                 var menu by remember { mutableStateOf(false) }
                 Box {
-                    Surface(Modifier.combinedClickable(onLongClick = { menu = true }, onLongClickLabel = stringResource(R.string.more)) { open(a) }, shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    Surface(Modifier.pane(MaterialTheme.shapes.small, 0.2f).combinedClickable(onLongClick = { menu = true }, onLongClickLabel = stringResource(R.string.more)) { open(a) }, shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerLow.clear, contentColor = MaterialTheme.colorScheme.onSurface) {
                         Column {
                             Box(Modifier.fillMaxWidth().aspectRatio(1f), Alignment.Center) { if (a.kind == FileKind.AUDIO || a.kind == FileKind.FILE) AppIcon(a.kind.icon(), null, Modifier.size(34.dp), MaterialTheme.colorScheme.onSurfaceVariant) else Thumbnail(a.id, 320, a.name, Modifier.fillMaxSize(), key = a.version) }
                             Text(a.name, Modifier.padding(8.dp, 6.dp, 8.dp, 0.dp), maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = MaterialTheme.typography.labelMedium)

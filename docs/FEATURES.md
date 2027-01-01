@@ -1,4 +1,4 @@
-# Features and test report, version 1.0.0
+# Features and test report, version 1.1.0
 
 Tested on 31 December 2026 in the cloud. Nobody has run this version on a Vivo V50 Lite yet: whatever only a real
 phone can show is listed in part 5 and has to be checked there.
@@ -15,9 +15,9 @@ phone can show is listed in part 5 and has to be checked there.
 
 | | Run | Passed | Failed | Skipped |
 |---|---|---|---|---|
-| App tests (`./gradlew testDebugUnitTest`, with a real local server for the 15 sync tests) | 155 | 155 | 0 | 0 |
+| App tests (`./gradlew testDebugUnitTest`, with a real local server for the sync and assistant tests) | 162 | 162 | 0 | 0 |
 | Server tests (`cd cloud && npm test`) | 38 | 38 | 0 | 0 |
-| **Together** | **193** | **193** | 0 | 0 |
+| **Together** | **200** | **200** | 0 | 0 |
 
 Known critical errors in this version: none. The tests found real errors on the way; the important ones are in part 4.
 
@@ -45,7 +45,9 @@ Known critical errors in this version: none. The tests found real errors on the 
 | Import by Share: text, formatted text, pictures, PDF, Word, sound, several files | Automatic, emulator | Your phone: what the Vivo Notes app really shares |
 | Backup and restore, with or without password | Automatic | Choosing the file is part of Android. Your phone |
 | Storage page, warning when space is low | Automatic, emulator | Nothing is ever deleted by itself, except Trash after 30 days |
-| Widget, quick tile, app shortcuts, quick note | Shortcuts and quick note: emulator. Widget: automatic | Your phone: widget and tile in OriginOS |
+| Glass like water: clear panes without colours, light and dark; one switch in Settings brings the plain look back | Automatic (the switch), emulator | How smooth it runs on your phone: the emulator has no real graphics chip |
+| Home screen widgets: to-do list (tick and add without opening the app), notes of one folder, folders, newest notes | Automatic; emulator with a small test home screen: tick, add, choose a folder | Your phone: the home screen of OriginOS, and "Add to home screen" in the app |
+| Quick tile, app shortcuts, quick note | Shortcuts and quick note: emulator | Your phone: the tile in OriginOS |
 | English and Khmer, light, dark, pure black, colours, letter size | Automatic, emulator | Income and expenses are always in English |
 | Income and expenses | Automatic, emulator | See part 3 |
 | Own cloud: sync, conflicts, second phone | Automatic and emulator, with the real server program running locally | 25 more checks passed on a real server at Cloudflare: account, sync, files, AI logins, undo, erase |
@@ -117,12 +119,12 @@ Five to ten minutes, best before you move important notes:
 2. Settings: app lock with fingerprint; make one private note.
 3. Record ten seconds with the screen off, then "Write down what was said".
 4. Scan one page of paper.
-5. Share one note from Vivo Notes to MyNotes.
+5. Share one note from Vivo Notes to Jarvis Note.
 6. Make a backup, and look whether the file is in the place you chose.
-7. Widget on the home screen, quick tile.
+7. Widgets on the home screen (tick a to-do there), quick tile.
 8. Scroll fast and write for a while: is it smooth and does the phone stay cool?
 
-If OriginOS stops sync or recording in the background: phone Settings > Battery > MyNotes > allow background use. The
+If OriginOS stops sync or recording in the background: phone Settings > Battery > Jarvis Note > allow background use. The
 name of this page can differ.
 
 ## 6. Not possible, or not built

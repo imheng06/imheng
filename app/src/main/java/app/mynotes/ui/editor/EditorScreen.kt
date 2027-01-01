@@ -30,7 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import app.mynotes.ui.common.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -83,6 +83,9 @@ import app.mynotes.ui.theme.page
 import app.mynotes.ui.theme.pin
 import app.mynotes.ui.theme.textColors
 import kotlinx.coroutines.launch
+import app.mynotes.ui.theme.LocalGlass
+import app.mynotes.ui.common.pane
+import androidx.compose.ui.graphics.Color
 
 /** Where a note can lead to. */
 class EditorNav(val back: () -> Unit, val file: (String) -> Unit, val note: (String) -> Unit, val page: (String) -> Unit, val tag: (String) -> Unit, val camera: (String) -> Unit, val scan: (String) -> Unit, val textScan: (String) -> Unit, val picture: (String) -> Unit, val markup: (String) -> Unit)
@@ -240,10 +243,10 @@ private fun Ready(vm: EditorViewModel, phase: EditorPhase.Ready, isNew: Boolean,
             else FileCard(e, fields.files[e.file]) { f, a -> fileAction(f, a, e, update, remove) }
         }
         val dark = LocalDark.current
-        val look = remember(scheme, dark, page) { EditorFields.Look(scheme.onBackground.toArgb(), scheme.onSurfaceVariant.toArgb(), scheme.primary.toArgb(), scheme.primary.copy(alpha = 0.28f).toArgb(), scheme.outlineVariant.toArgb(), (if (dark) scheme.surfaceContainerLow else scheme.background).toArgb(), scheme.error.toArgb(), page.toArgb(), textColors(dark), markColors(dark), dark) }
+        val look = remember(scheme, dark, page) { EditorFields.Look(scheme.onBackground.toArgb(), scheme.onSurfaceVariant.toArgb(), scheme.primary.toArgb(), scheme.primary.copy(alpha = 0.28f).toArgb(), scheme.outlineVariant.toArgb(), (if (page == Color.Transparent) scheme.surfaceVariant else if (dark) scheme.surfaceContainerLow else scheme.background).toArgb(), scheme.error.toArgb(), page.toArgb(), textColors(dark), markColors(dark), dark, page == Color.Transparent) }
         AndroidView(
             { fields.also { f -> f.parentContext = parent; f.card = { e, u, r -> card(e, u, r) }; f.header.setParentCompositionContext(parent); f.header.setContent { header() } } },
-            Modifier.fillMaxSize().padding(pad), update = { it.look(look, sp) },
+            (if (LocalGlass.current == null) Modifier.fillMaxSize().padding(pad) else Modifier.fillMaxSize().padding(pad).padding(12.dp, 2.dp, 12.dp, 6.dp).pane(MaterialTheme.shapes.extraLarge, 1f)), update = { it.look(look, sp) },
         )
     }
     EditorDialogs(vm, fields, tree, files, dialog, private, vault == VaultState.UNLOCKED, settings, nav, { finding = true }) { dialog = it }
@@ -254,7 +257,7 @@ const val NOTE_LINK = "note:"
 /** Inserts a link to another note at the cursor. */
 internal fun RichEditText.insertNoteLink(id: String, title: String) = insert(RichDoc(blocks = listOf(Block(runs = listOf(Run(title, link = NOTE_LINK + id), Run(" "))))))
 
-internal fun copyText(c: android.content.Context, s: String) = c.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("MyNotes", s))
+internal fun copyText(c: android.content.Context, s: String) = c.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Jarvis Note", s))
 
 @Composable
 private fun Header(vm: EditorViewModel, folder: String, characters: Int, move: () -> Unit) = Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 6.dp)) {

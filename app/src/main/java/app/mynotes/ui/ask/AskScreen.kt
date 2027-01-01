@@ -27,7 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.AlertDialog
+import app.mynotes.ui.common.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
@@ -39,7 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
+import app.mynotes.ui.common.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -97,6 +97,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.IOException
+import app.mynotes.ui.common.Pane
+import app.mynotes.ui.theme.LocalGlass
+import app.mynotes.ui.theme.water
+import app.mynotes.ui.theme.Shore
 
 /** What to tell the user when the assistant could not do something. */
 internal fun assistError(e: Exception): Int = when ((e as? CloudException)?.code) {
@@ -155,8 +159,8 @@ fun AskScreen(vm: AskViewModel, back: () -> Unit, note: (String) -> Unit, go: (S
                 actions = { if (vm.turns.isNotEmpty() || vm.waiting != null) TextButton({ vm.clear() }) { Text(stringResource(R.string.ask_new)) } })
         },
         bottomBar = {
-            if (state == Assistant.State.ON) Column(Modifier.background(scheme.background).navigationBarsPadding().padding(12.dp, 4.dp, 12.dp, 10.dp), Arrangement.spacedBy(4.dp)) {
-                Surface(shape = RoundedCornerShape(26.dp), color = scheme.surfaceContainerHigh) { Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (state == Assistant.State.ON) Column((if (LocalGlass.current == null) Modifier.background(scheme.background) else Modifier.water(Shore.ABOVE)).navigationBarsPadding().padding(12.dp, 4.dp, 12.dp, 10.dp), Arrangement.spacedBy(4.dp)) {
+                Pane(shape = RoundedCornerShape(26.dp), color = scheme.surfaceContainerHigh) { Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextField(
                         vm.text, { vm.text = it.take(2000) }, Modifier.weight(1f), placeholder = { Text(stringResource(R.string.ask_hint)) }, maxLines = 5, textStyle = MaterialTheme.typography.bodyLarge,
                         colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
@@ -174,7 +178,7 @@ fun AskScreen(vm: AskViewModel, back: () -> Unit, note: (String) -> Unit, go: (S
                 if (vm.turns.isEmpty() && vm.waiting == null) {
                     item { Text(stringResource(R.string.ask_start), Modifier.padding(top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.headlineSmall) }
                     items(listOf(R.string.ask_example1, R.string.ask_example2, R.string.ask_example3, R.string.ask_example4)) { e -> val q = stringResource(e)
-                        Surface({ vm.send(q) }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = scheme.surfaceContainerLow) { Text(q, Modifier.padding(16.dp, 14.dp), style = MaterialTheme.typography.bodyLarge) }
+                        Pane({ vm.send(q) }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = scheme.surfaceContainerLow) { Text(q, Modifier.padding(16.dp, 14.dp), style = MaterialTheme.typography.bodyLarge) }
                     }
                     item { Body(stringResource(R.string.ask_about)) }
                 }
@@ -183,7 +187,7 @@ fun AskScreen(vm: AskViewModel, back: () -> Unit, note: (String) -> Unit, go: (S
                     SelectionContainer { RichText(t.doc) { note(it) } }
                     if (t.cut) Body(stringResource(R.string.ask_cut))
                     if (t.sources.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { t.sources.forEach { s ->
-                        Surface({ note(s.id) }, Modifier.widthIn(max = 300.dp), shape = CircleShape, color = scheme.surfaceContainerHigh) { Row(Modifier.padding(12.dp, 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { AppIcon(R.drawable.ic_note, null, Modifier.size(16.dp), scheme.onSurfaceVariant); Text(s.title.ifBlank { stringResource(R.string.untitled) }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge) } }
+                        Pane({ note(s.id) }, Modifier.widthIn(max = 300.dp), shape = CircleShape, color = scheme.surfaceContainerHigh) { Row(Modifier.padding(12.dp, 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { AppIcon(R.drawable.ic_note, null, Modifier.size(16.dp), scheme.onSurfaceVariant); Text(s.title.ifBlank { stringResource(R.string.untitled) }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge) } }
                     } }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         BarButton(R.drawable.ic_copy, R.string.copy, tint = scheme.onSurfaceVariant) { copyText(context, t.doc.plainText.replace(Regex(" ?\\[\\d+]"), "")); scope.launch { snackbar.showSnackbar(res.getString(R.string.copied)) } }

@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DropdownMenu
+import app.mynotes.ui.common.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +44,8 @@ import app.mynotes.ui.common.BarButton
 import app.mynotes.ui.common.Body
 import app.mynotes.ui.common.FolderIcon
 import app.mynotes.ui.common.ScrollPage
+import app.mynotes.ui.common.Pane
+import app.mynotes.ui.common.clear
 
 /** All places where notes can be, with the folders as a tree that opens and closes. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -110,16 +112,16 @@ private fun Section(name: Int, open: Boolean, toggle: () -> Unit, extra: @Compos
 }
 
 @Composable
-private fun TagChip(text: String, click: () -> Unit) = Surface(click, shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceVariant) { Text(text, Modifier.padding(14.dp, 8.dp), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall) }
+private fun TagChip(text: String, click: () -> Unit) = Pane(click, shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceVariant) { Text(text, Modifier.padding(14.dp, 8.dp), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall) }
 
-@Composable private fun Panel(content: @Composable ColumnScope.() -> Unit) = Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) { Column(content = content) }
+@Composable private fun Panel(content: @Composable ColumnScope.() -> Unit) = Pane(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) { Column(content = content) }
 @Composable private fun Line() = HorizontalDivider(Modifier.padding(start = 56.dp), color = MaterialTheme.colorScheme.outlineVariant)
 
 @Composable
 private fun Count(n: Int) = Text(n.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 
 @Composable
-private fun PlaceRow(icon: Int, label: Int, count: Int?, hint: Int? = null, click: () -> Unit) = Surface(click, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+private fun PlaceRow(icon: Int, label: Int, count: Int?, hint: Int? = null, click: () -> Unit) = Surface(click, color = MaterialTheme.colorScheme.surfaceContainerLow.clear, contentColor = MaterialTheme.colorScheme.onSurface) {
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         AppIcon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f).padding(vertical = if (hint != null) 10.dp else 0.dp)) { Text(stringResource(label), style = MaterialTheme.typography.bodyLarge); if (hint != null) Text(stringResource(hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }

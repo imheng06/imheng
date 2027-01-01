@@ -66,14 +66,8 @@ class NotesViewModel(private val c: AppContainer, val place: Place) : ViewModel(
             is Place.Tag -> { val want = f.names.map(Tags::key); all.filter { n -> val have = n.tags.mapTo(HashSet(), Tags::key); if (f.all) have.containsAll(want) else want.any { it in have } } }
         }
         val sections = if (place == Place.Viewed) (if (here.isEmpty()) emptyList() else listOf(NoteSection("viewed", R.string.recently_viewed, null, here))) else sections(here, s)
-        NotesUi(sections, tree, counts(all, tree, now), s, here.size, tags(all), f, archived.size, all.size, all.count { it.folderId == null || it.folderId !in tree.byId }, list.count { it.isPrivate })
+        NotesUi(sections, tree, countsIn(all, tree, now), s, here.size, tags(all), f, archived.size, all.size, all.count { it.folderId == null || it.folderId !in tree.byId }, list.count { it.isPrivate })
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    private fun matching(all: List<NoteItem>, r: SmartRule, tree: FolderTree, now: Long): List<NoteItem> {
-        val day = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val under = HashMap<String, Set<String>>()
-        return all.filter { n -> r.matches(n, now, day) { at, folder -> at != null && at in under.getOrPut(folder) { tree.subtree(folder) } } }
-    }
 
     private fun tags(all: List<NoteItem>): List<Pair<String, Int>> {
         val names = HashMap<String, String>(); val n = HashMap<String, Int>()
@@ -115,12 +109,6 @@ class NotesViewModel(private val c: AppContainer, val place: Place) : ViewModel(
         return out.map { (k, v) -> NoteSection(k, v.first as? Int, v.first as? String, v.second) }
     }
 
-    /** Notes per folder, including the folders inside it. */
-    private fun counts(all: List<NoteItem>, tree: FolderTree, now: Long): Map<String, Int> {
-        val direct = all.groupingBy { it.folderId }.eachCount()
-        return tree.folders.associate { f -> f.id to (SmartRule.fromJson(f.rule)?.let { matching(all, it, tree, now).size } ?: tree.subtree(f.id).sumOf { direct[it] ?: 0 }) }
-    }
-
     fun setSort(s: SortOrder) = viewModelScope.launch { c.settings.setSort(s) }
     fun setView(v: ViewMode) = viewModelScope.launch { c.settings.setView(v) }
     fun setSimple(v: Boolean) = viewModelScope.launch { c.settings.setSimpleList(v) }
@@ -151,4 +139,20 @@ class NotesViewModel(private val c: AppContainer, val place: Place) : ViewModel(
     /** Swaps a folder with its neighbour. */
     fun shiftFolder(id: String, by: Int) = c.scope.launch { c.folders.shift(id, by) }
     fun deleteFolder(id: String, how: FolderDeletion) = c.scope.launch { c.folders.delete(id, how) }
+}
+
+private fun matching(all: List<NoteItem>, r: SmartRule, tree: FolderTree, now: Long): List<NoteItem> {
+    val day = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val under = HashMap<String, Set<String>>()
+    return all.filter { n -> r.matches(n, now, day) { at, folder -> at != null && at in under.getOrPut(folder) { tree.subtree(folder) } } }
+}
+
+/** The notes that lie directly in [f], or those that a smart folder collects. */
+internal fun notesIn(all: List<NoteItem>, tree: FolderTree, f: FolderEntity, now: Long = System.currentTimeMillis()): List<NoteItem> =
+    SmartRule.fromJson(f.rule)?.let { matching(all, it, tree, now) } ?: all.filter { it.folderId == f.id }
+
+/** Notes per folder, including the folders inside it. */
+internal fun countsIn(all: List<NoteItem>, tree: FolderTree, now: Long = System.currentTimeMillis()): Map<String, Int> {
+    val direct = all.groupingBy { it.folderId }.eachCount()
+    return tree.folders.associate { f -> f.id to (SmartRule.fromJson(f.rule)?.let { matching(all, it, tree, now).size } ?: tree.subtree(f.id).sumOf { direct[it] ?: 0 }) }
 }

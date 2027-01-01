@@ -29,6 +29,8 @@ class LineLook(val density: Float) {
     /** Index 0 is unused; the numbers in a note point into these lists. */
     var highlights = IntArray(6); var colors = IntArray(7)
     var width = 0
+    /** Boxes to tick look like drops. */
+    var glass = false
     val margin = (30 * density).toInt()
     val indent = (24 * density).toInt()
     val gutter = (20 * density).toInt()
@@ -115,17 +117,28 @@ internal class LineSpan(val k: Block, private val look: LineLook) : MetricAffect
                 BlockType.NUMBERED -> { p.style = Paint.Style.FILL; val s = "$number."; c.drawText(s, if (dir > 0) x0 + (24 * d - p.measureText(s)).coerceAtLeast(0f) else x0 - 24 * d, baseline.toFloat(), p) }
                 else -> {
                     val r = 9.5f * d
+                    if (look.glass) drop(c, p, cx, cy, d) else {
                     p.strokeWidth = 1.6f * d; p.color = if (checked) look.accent else look.muted
                     p.style = if (checked) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
                     c.drawCircle(cx, cy, r, p)
                     if (checked) {
                         p.style = Paint.Style.STROKE; p.color = if (light(look.accent)) 0xFF1B1B1D.toInt() else 0xFFFFFFFF.toInt(); p.strokeWidth = 2.1f * d
                         c.drawPath(Path().apply { moveTo(cx - 4.2f * d, cy + 0.2f * d); lineTo(cx - 1.2f * d, cy + 3.4f * d); lineTo(cx + 4.4f * d, cy - 3.4f * d) }, p)
-                    }
+                    } }
                 }
             }
         }
         p.style = style; p.color = color; p.strokeWidth = width; p.isStrikeThruText = strike; p.typeface = face; p.textSkewX = skew
+    }
+
+    private fun drop(c: Canvas, p: Paint, cx: Float, cy: Float, d: Float) {
+        val r = 10 * d; val round = 7 * d; val dark = light(look.accent)
+        p.style = Paint.Style.FILL; p.color = if (dark) 0x30FFFFFF else 0x8CFFFFFF.toInt(); c.drawRoundRect(cx - r, cy - r, cx + r, cy + r, round, round, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = d; p.color = if (dark) 0x80FFFFFF.toInt() else 0x59000000; c.drawRoundRect(cx - r, cy - r, cx + r, cy + r, round, round, p)
+        p.strokeWidth = 1.3f * d; p.color = if (dark) 0x4DFFFFFF else -1; val i = r - 1.3f * d; c.drawRoundRect(cx - i, cy - i, cx + i, cy + i, round - d, round - d, p)
+        if (!checked) return
+        p.color = look.accent; p.strokeWidth = 2.2f * d; val cap = p.strokeCap; p.strokeCap = Paint.Cap.ROUND
+        c.drawPath(Path().apply { moveTo(cx - 4.4f * d, cy + 0.3f * d); lineTo(cx - 1.3f * d, cy + 3.5f * d); lineTo(cx + 4.8f * d, cy - 3.5f * d) }, p); p.strokeCap = cap
     }
 
     private fun light(c: Int) = ((c shr 16 and 255) * 3 + (c shr 8 and 255) * 6 + (c and 255)) > 1500

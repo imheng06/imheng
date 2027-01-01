@@ -1,7 +1,7 @@
 # Your cloud, ChatGPT and Claude
 
 ```
-             MyNotes on your phone  (the main copy, works offline)
+             Jarvis Note on your phone  (the main copy, works offline)
                         |  sync, only if you switch it on
               your own small server  (one database, on your Cloudflare account)
                         |
@@ -12,7 +12,7 @@
 There is one copy in the cloud and everybody uses that one. If ChatGPT changes a note, Claude and the phone see
 the change, and the other way round. It keeps working while the phone is off.
 
-Everything here is optional. Without it MyNotes never uses the internet for your notes.
+Everything here is optional. Without it Jarvis Note never uses the internet for your notes.
 
 ## 1. Put the server on your Cloudflare account
 
@@ -43,30 +43,30 @@ npx wrangler deploy
 
 ## 2. Connect the phone
 
-MyNotes > Settings > Cloud account: type the address, then the setup code, then choose a password with at least
+Jarvis Note > Settings > Cloud account: type the address, then the setup code, then choose a password with at least
 10 characters. The setup code works only for creating the account; a second account is impossible.
 
 Private notes go up encrypted with your password for private notes. The server never gets that password.
 
 ## 3. Connect ChatGPT
 
-1. In MyNotes: Settings > ChatGPT and Claude > Allow access. The screen shows an address that ends in `/mcp`.
+1. In Jarvis Note: Settings > ChatGPT and Claude > Allow access. The screen shows an address that ends in `/mcp`.
 2. In ChatGPT on a computer open <https://chatgpt.com/plugins>, tap **+**, then **Add custom MCP server**.
 3. Name it MyNotes and paste the address. Sign-in method: OAuth. Confirm the warning and choose **Create as a plugin**.
-4. A page of your own server opens. In MyNotes tap **Show a code** and type it there. Choose reading only, or
+4. A page of your own server opens. In Jarvis Note tap **Show a code** and type it there. Choose reading only, or
    reading and changing.
 5. Install the plugin. In a chat type `@MyNotes` and ask: "Find my notes about marketing."
 
 **Which ChatGPT plan?** This is not clear, and it could not be tried with your account. OpenAI's
 [help page](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt) lists full
 custom servers for Business, Enterprise and Edu, on the web only; Free, Go, Plus and Pro are not named. If you do not see
-"Add custom MCP server", your plan does not have it. Then use Claude, or the questions inside MyNotes.
+"Add custom MCP server", your plan does not have it. Then use Claude, or the questions inside Jarvis Note.
 
 ## 4. Connect Claude
 
 1. Open <https://claude.ai/customize/connectors>, choose Add > Add custom connector, and paste the same address.
    [All plans](https://claude.com/docs/connectors/custom/remote-mcp) can do this; Free allows one custom connector.
-2. Tap Connect. The page of your server opens; type the code from MyNotes as above.
+2. Tap Connect. The page of your server opens; type the code from Jarvis Note as above.
 3. Ask: "Create a note about my business strategy in MyNotes."
 
 Claude Code: `claude mcp add --transport http mynotes https://YOUR-ADDRESS/mcp`, then `/mcp` to sign in.
@@ -83,14 +83,14 @@ Claude Code: `claude mcp add --transport http mynotes https://YOUR-ADDRESS/mcp`,
 | move notes to Trash (30 days) | see more than the folders you chose for that connection |
 
 - **Large changes** wait: more than 10 notes in one request, or more than 30 different notes within ten minutes.
-  MyNotes shows a card on the first screen, and nothing changes before you tap Allow. New notes do not count.
+  Jarvis Note shows a card on the first screen, and nothing changes before you tap Allow. New notes do not count.
 - **Activity** (Settings > ChatGPT and Claude) lists every search, reading and change with the name of the AI and
   the time. Tap an entry to open the note, or Undo to put back what was there. The menu of a note shows what was
   done in that note.
 - **Disconnect** ends a connection at once. Logins expire after an hour and are renewed until you disconnect.
 - What ChatGPT or Claude read is sent to OpenAI or Anthropic. That is how they can answer.
 
-## The assistant inside MyNotes
+## The assistant inside Jarvis Note
 
 "Ask your notes", "Picture to note" and "Summary and next steps" use Workers AI on the same Cloudflare account.
 They are off until you agree in the app, and never get private notes or hidden folders. Cloudflare says it
@@ -106,10 +106,10 @@ Prices as read in December 2026. They can change, so look at the linked pages.
 |---|---|---|
 | Server, sync and storage: [Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) | [1 GB](https://developers.cloudflare.com/durable-objects/platform/limits/) for this server, 5 million rows read and 100,000 rows written a day | Workers Paid, from 5 US dollars a month: up to 10 GB; above 5 GB each GB costs 0.20 dollars a month |
 | Assistant in the app: [Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) | 10,000 "neurons" a day; one question took about 3 in a test | 0.011 dollars per 1,000 neurons, only on Workers Paid |
-| ChatGPT and Claude | nothing extra from MyNotes | the subscription you already have |
+| ChatGPT and Claude | nothing extra from Jarvis Note | the subscription you already have |
 
 On the free plan a limit means an error until the next day (00:00 UTC), not a bill. Notes on the phone keep
-working and are sent later. Of the 1 GB, files may use 800 MB, so that notes always have room; MyNotes says when
+working and are sent later. Of the 1 GB, files may use 800 MB, so that notes always have room; Jarvis Note says when
 that is full. A few thousand notes with some pictures fit easily, many videos do not. On the paid plan set the
 variable `STORAGE_MB` to, for example, 9000.
 
@@ -125,7 +125,7 @@ variable `STORAGE_MB` to, for example, 9000.
 | To look after | nothing; one small program without other packages | database updates and rules | rules, and a Google library in the app |
 
 The pause after a week is what ruled out Supabase: the connection to ChatGPT would stop after a holiday. Firebase
-would put a Google library into the app. The cost of Cloudflare is that this server is written for MyNotes, so
+would put a Google library into the app. The cost of Cloudflare is that this server is written for Jarvis Note, so
 there is no ready-made admin page for the notes.
 
 ## Security

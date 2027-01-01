@@ -628,7 +628,7 @@ class RichEditText(context: Context) : EditText(context) {
                 if (a < 0 || a == b) return true
                 val d = docOf(text, a, b); val plain = Export.text("", d)
                 copied = plain to d
-                try { context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newHtmlText("MyNotes", plain, Export.html("", d, page = false))) } catch (e: RuntimeException) { return super.onTextContextMenuItem(id) }
+                try { context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newHtmlText("Jarvis Note", plain, Export.html("", d, page = false))) } catch (e: RuntimeException) { return super.onTextContextMenuItem(id) }
                 if (id == android.R.id.cut) { val o = text.getSpans(a, b, ObjectSpan::class.java).isNotEmpty(); text.delete(a, b); if (o) onObjects() } else setSelection(b)
                 return true
             }

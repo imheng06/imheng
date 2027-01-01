@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
+import app.mynotes.ui.common.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -53,6 +53,13 @@ import app.mynotes.ui.common.SwitchRow
 import app.mynotes.ui.common.activity
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import app.mynotes.quick.AppWidget
+import app.mynotes.quick.TodoWidget
+import app.mynotes.quick.NotesWidget
+import app.mynotes.quick.FolderWidget
+import app.mynotes.quick.FoldersWidget
+import app.mynotes.ui.common.WidgetHelp
+import app.mynotes.ui.common.AppIcon
 
 @Composable
 fun SettingsScreen(back: (() -> Unit)?, go: (String) -> Unit) {
@@ -89,11 +96,21 @@ fun SettingsScreen(back: (() -> Unit)?, go: (String) -> Unit) {
         SectionTitle(stringResource(R.string.appearance))
         Group {
             SettingRow(stringResource(R.string.theme), R.drawable.ic_theme, themes.first { it.first == s.theme }.second) { dialog = "theme" }
-            Colors(s.accent) { scope.launch { c.settings.setAccent(it) } }
-            SwitchRow(stringResource(R.string.black_theme), s.black, null, stringResource(R.string.black_theme_body), enabled = s.theme != ThemeMode.LIGHT) { scope.launch { c.settings.setBlack(it) } }
+            SwitchRow(stringResource(R.string.glass), s.glass, R.drawable.ic_drop, stringResource(R.string.glass_body)) { scope.launch { c.settings.setGlass(it) } }
+            // Glass is clear, so a colour can only be chosen without it.
+            if (!s.glass) Colors(s.accent) { scope.launch { c.settings.setAccent(it) } }
+            SwitchRow(stringResource(R.string.black_theme), s.black, null, stringResource(R.string.black_theme_body), enabled = s.theme != ThemeMode.LIGHT && !s.glass) { scope.launch { c.settings.setBlack(it) } }
             SettingRow(stringResource(R.string.language), R.drawable.ic_globe, languages.firstOrNull { it.first == language }?.second ?: language) { dialog = "language" }
             SettingRow(stringResource(R.string.font_size), R.drawable.ic_text, "${(s.fontScale * 100).roundToInt()}%") { dialog = "font" }
             SwitchRow(stringResource(R.string.phone_font), s.phoneFont, null, stringResource(R.string.phone_font_body)) { scope.launch { c.settings.setPhoneFont(it) } }
+        }
+        var how by remember { mutableStateOf(false) }; if (how) WidgetHelp { how = false }
+        SectionTitle(stringResource(R.string.home_screen))
+        Group {
+            listOf(Triple(R.drawable.ic_check, R.string.todo, R.string.widget_todo_body) to TodoWidget::class.java, Triple(R.drawable.ic_note, R.string.notes_tab, R.string.widget_body) to NotesWidget::class.java,
+                Triple(R.drawable.ic_folder, R.string.widget_folder_name, R.string.widget_folder_body) to FolderWidget::class.java, Triple(R.drawable.ic_folder, R.string.folders, R.string.widget_folders_body) to FoldersWidget::class.java).forEach { (t, widget) ->
+                SettingRow(stringResource(t.second), t.first, stringResource(t.third), trailing = { AppIcon(R.drawable.ic_widget, stringResource(R.string.add_widget)) }) { if (!AppWidget.place(context, widget)) how = true }
+            }
         }
         SectionTitle(stringResource(R.string.notes_section))
         Group {
@@ -135,7 +152,7 @@ fun SettingsScreen(back: (() -> Unit)?, go: (String) -> Unit) {
         SectionTitle(stringResource(R.string.about))
         Group {
             SettingRow(stringResource(R.string.privacy), R.drawable.ic_shield) { go("privacy") }
-            SettingRow(stringResource(R.string.version), R.drawable.ic_info, "MyNotes ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n${stringResource(R.string.font_credit)}")
+            SettingRow(stringResource(R.string.version), R.drawable.ic_info, "${stringResource(R.string.app_name)} ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n${stringResource(R.string.font_credit)}")
         }
         Text("", Modifier.padding(16.dp))
     }

@@ -47,6 +47,7 @@ import app.mynotes.domain.Run
 import app.mynotes.ui.theme.MyNotesTheme
 import kotlinx.coroutines.launch
 import java.util.UUID
+import app.mynotes.ui.common.Pane
 
 /**
  * A small window over any app for one thought. It only ever adds a note and shows none, so it also works
@@ -55,13 +56,15 @@ import java.util.UUID
 class QuickNoteActivity : ComponentActivity() {
     internal var text by mutableStateOf("")
     internal var finished = false
+    /** What is typed becomes a to-do instead of a note. */
+    private val todo get() = intent.getBooleanExtra(TODO, false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         text = savedInstanceState?.getString("text").orEmpty()
         setContent {
             val s by container.settings.settings.collectAsStateWithLifecycle(AppSettings())
-            MyNotesTheme(s.theme, s.fontScale, s.phoneFont, s.black, s.accent) { QuickNote(text, { text = it }, { finished = true; finish() }, { more() }) { save(); finish() } }
+            MyNotesTheme(s.theme, s.fontScale, s.phoneFont, s.black, s.accent, s.glass) { QuickNote(todo, text, { text = it }, { finished = true; finish() }, { more() }) { save(); finish() } }
         }
     }
 
@@ -73,8 +76,8 @@ class QuickNoteActivity : ComponentActivity() {
         if (finished || text.isBlank()) return null
         finished = true
         val id = UUID.randomUUID().toString(); val doc = document(text); val app = applicationContext
-        val c = container
-        c.scope.launch { c.notes.create("", doc, id = id) }
+        val c = container; val t = text; val title = getString(R.string.todo)
+        c.scope.launch { if (todo) { c.todos.add(t, title); TodoWidget().draw(c) } else c.notes.create("", doc, id = id) }
         Toast.makeText(app, R.string.quick_saved, Toast.LENGTH_SHORT).show()
         return id
     }
@@ -88,16 +91,17 @@ class QuickNoteActivity : ComponentActivity() {
 
     companion object {
         fun document(t: String) = RichDoc(blocks = t.trim().lines().map { Block(BlockType.PARAGRAPH, false, if (it.isEmpty()) emptyList() else listOf(Run(it))) }).normalized()
-        fun intent(c: Context): Intent = Intent(c, QuickNoteActivity::class.java).setAction(Intent.ACTION_VIEW).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        private const val TODO = "todo"
+        fun intent(c: Context, todo: Boolean = false): Intent = Intent(c, QuickNoteActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra(TODO, todo).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     }
 }
 
 @Composable
-private fun QuickNote(text: String, change: (String) -> Unit, discard: () -> Unit, more: () -> Unit, save: () -> Unit) = Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+private fun QuickNote(todo: Boolean, text: String, change: (String) -> Unit, discard: () -> Unit, more: () -> Unit, save: () -> Unit) = Pane(Modifier.fillMaxWidth(), soft = 1f, shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
     val focus = remember { FocusRequester() }
     Column(Modifier.padding(20.dp, 18.dp, 20.dp, 14.dp), Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.quick_note), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); TextButton(more) { Text(stringResource(R.string.quick_more)) } }
-        OutlinedTextField(text, change, Modifier.fillMaxWidth().heightIn(120.dp, 260.dp).focusRequester(focus), placeholder = { Text(stringResource(R.string.quick_hint)) }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+        Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(if (todo) R.string.add_todo else R.string.quick_note), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); if (!todo) TextButton(more) { Text(stringResource(R.string.quick_more)) } }
+        OutlinedTextField(text, change, Modifier.fillMaxWidth().heightIn(if (todo) 56.dp else 120.dp, 260.dp).focusRequester(focus), placeholder = { Text(stringResource(R.string.quick_hint)) }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.End)) { TextButton(discard) { Text(stringResource(R.string.quick_discard)) }; Button(save, enabled = text.isNotBlank()) { Text(stringResource(R.string.save)) } }
     }
     LaunchedEffect(Unit) { focus.requestFocus() }

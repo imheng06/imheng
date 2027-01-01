@@ -1,6 +1,6 @@
 # Backup format, version 1
 
-File name `MyNotes-YYYY-MM-DD.mynotes`. Without a password it is an ordinary ZIP file (rename it to `.zip`).
+File name `Jarvis-Note-YYYY-MM-DD.mynotes` (before version 1.1.0: `MyNotes-YYYY-MM-DD.mynotes`; the contents are the same). Without a password it is an ordinary ZIP file (rename it to `.zip`).
 
 | Entry, in this order | Content |
 |---|---|

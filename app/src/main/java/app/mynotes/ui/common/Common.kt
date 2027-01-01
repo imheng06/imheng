@@ -33,7 +33,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,10 +43,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
@@ -83,6 +80,17 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.runtime.CompositionLocalProvider
+import app.mynotes.ui.theme.LocalGlass
+import app.mynotes.ui.theme.LocalDrops
+import app.mynotes.ui.theme.squeeze
+import app.mynotes.ui.theme.danger
+import app.mynotes.ui.theme.rememberBackdrop
+import app.mynotes.ui.theme.backdrop
 
 /** Shows short messages from any screen. */
 val LocalSnackbar = compositionLocalOf { SnackbarHostState() }
@@ -94,12 +102,20 @@ fun AppIcon(@DrawableRes id: Int, label: String?, modifier: Modifier = Modifier,
     Icon(painterResource(id), label, modifier.size(24.dp), tint)
 
 @Composable
-fun BarButton(@DrawableRes id: Int, label: Int, enabled: Boolean = true, tint: Color = MaterialTheme.colorScheme.onSurface, onClick: () -> Unit) =
-    IconButton(onClick, enabled = enabled) { AppIcon(id, stringResource(label), tint = if (enabled) tint else tint.copy(alpha = 0.35f)) }
+fun BarButton(@DrawableRes id: Int, label: Int, enabled: Boolean = true, tint: Color = MaterialTheme.colorScheme.onSurface, onClick: () -> Unit) {
+    val shade = if (enabled) tint else tint.copy(alpha = 0.35f)
+    if (LocalGlass.current == null || !LocalDrops.current) IconButton(onClick, enabled = enabled) { AppIcon(id, stringResource(label), tint = shade) }
+    else {
+        val source = remember { MutableInteractionSource() }
+        Box(Modifier.size(48.dp).squeeze(source, 0.86f).clickable(source, null, enabled, role = Role.Button, onClick = onClick), Alignment.Center) { Drop { AppIcon(id, stringResource(label), Modifier.size(22.dp), shade) } }
+    }
+}
 
 /** Frame of all secondary screens. */
 @Composable
-fun Page(title: String, back: (() -> Unit)?, actions: @Composable () -> Unit = {}, fab: @Composable () -> Unit = {}, content: @Composable (PaddingValues) -> Unit) = Scaffold(
+fun Page(title: String, back: (() -> Unit)?, actions: @Composable () -> Unit = {}, fab: @Composable () -> Unit = {}, content: @Composable (PaddingValues) -> Unit) {
+    val below = rememberBackdrop()
+    Scaffold(
     topBar = {
         TopAppBar(
             title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge) },
@@ -108,12 +124,16 @@ fun Page(title: String, back: (() -> Unit)?, actions: @Composable () -> Unit = {
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer),
         )
     },
-    floatingActionButton = fab,
+    floatingActionButton = { CompositionLocalProvider(LocalBelow provides below, content = fab) },
     snackbarHost = { SnackbarHost(LocalSnackbar.current) },
-    contentWindowInsets = WindowInsets.safeDrawing,
+    contentWindowInsets = pageInsets(),
     containerColor = MaterialTheme.colorScheme.background,
-    content = content,
-)
+    ) { p -> Box(Modifier.fillMaxSize().backdrop(below)) { content(p) } }
+}
+
+/** The free part of the screen: inside the system bars, and above the bar of the app where that floats. */
+@Composable
+fun pageInsets(): WindowInsets { val bar = LocalBarSpace.current; return if (bar == 0.dp) WindowInsets.safeDrawing else WindowInsets.safeDrawing.union(WindowInsets.navigationBars.add(WindowInsets(bottom = bar))) }
 
 /** A scrolling page whose content stays readable on wide screens. */
 @Composable
@@ -135,11 +155,11 @@ fun Body(text: String, modifier: Modifier = Modifier, color: Color = MaterialThe
 
 /** Rows that belong together, on one surface. */
 @Composable
-fun Group(content: @Composable ColumnScope.() -> Unit) = Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) { Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), content = content) }
+fun Group(content: @Composable ColumnScope.() -> Unit) = Pane(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) { Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), content = content) }
 
 @Composable
 fun SettingRow(title: String, @DrawableRes icon: Int? = null, body: String? = null, danger: Boolean = false, enabled: Boolean = true, trailing: @Composable (() -> Unit)? = null, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
-    val c = (if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface).copy(alpha = if (enabled) 1f else 0.45f)
+    val c = (if (danger) MaterialTheme.colorScheme.danger else MaterialTheme.colorScheme.onSurface).copy(alpha = if (enabled) 1f else 0.45f)
     Row(
         (if (onClick != null && enabled) modifier.clickable(role = Role.Button, onClick = onClick) else modifier).fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
@@ -172,7 +192,7 @@ fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) = Row(
 @Composable
 fun ConfirmDialog(title: String, body: String, action: String, danger: Boolean = true, dismiss: () -> Unit, confirm: () -> Unit) = AlertDialog(
     onDismissRequest = dismiss, title = { Text(title) }, text = { Text(body) },
-    confirmButton = { TextButton({ dismiss(); confirm() }, colors = ButtonDefaults.textButtonColors(contentColor = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)) { Text(action) } },
+    confirmButton = { TextButton({ dismiss(); confirm() }, colors = ButtonDefaults.textButtonColors(contentColor = if (danger) MaterialTheme.colorScheme.danger else MaterialTheme.colorScheme.primary)) { Text(action) } },
     dismissButton = { TextButton(dismiss) { Text(stringResource(R.string.cancel)) } },
 )
 
@@ -243,3 +263,7 @@ fun longDate(at: Long): String {
 
 /** Date and time for names of photos and recordings, short and without characters that file names cannot hold. */
 fun stamp(context: Context, at: Long): String = java.text.SimpleDateFormat("yyyy-MM-dd HH.mm", java.util.Locale.ROOT).format(java.util.Date(at))
+
+/** For a phone whose home screen does not let an app place its widgets. */
+@Composable
+fun WidgetHelp(dismiss: () -> Unit) = AlertDialog(dismiss, { TextButton(dismiss) { Text(stringResource(R.string.done)) } }, title = { Text(stringResource(R.string.add_widget)) }, text = { Text(stringResource(R.string.widget_how)) })

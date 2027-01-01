@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.AlertDialog
+import app.mynotes.ui.common.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -75,6 +75,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.IOException
+import app.mynotes.ui.common.Pane
 
 private const val MIN_CLOUD_PASSWORD = 10
 
@@ -280,7 +281,7 @@ private fun Entry(l: AiAction, open: (() -> Unit)?, undo: (() -> Unit)?) {
 
 /** A change to many notes at once, which happens only after a yes. */
 @Composable
-private fun Request(h: AiRequest, answer: (allow: Boolean, free: Boolean) -> Unit) = Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
+private fun Request(h: AiRequest, answer: (allow: Boolean, free: Boolean) -> Unit) = Pane(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
     Column(Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(8.dp)) {
         Text(pluralStringResource(R.plurals.ai_wants, h.count, h.client, h.count), style = MaterialTheme.typography.titleMedium)
         Text(listOf(stringResource(when (h.tool) { "move_notes" -> R.string.move; "trash_notes" -> R.string.move_to_trash; "archive_notes" -> R.string.archive; "change_tags" -> R.string.tags; else -> R.string.edit }), h.summary).filter { it.isNotBlank() }.joinToString(": "), maxLines = 8, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)

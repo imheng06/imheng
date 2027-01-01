@@ -129,12 +129,12 @@ class EditorFields(context: Context, private val vm: EditorViewModel, phoneFont:
         version = p.version
     }
 
-    class Look(val text: Int, val muted: Int, val accent: Int, val select: Int, val line: Int, val mono: Int, val error: Int, val page: Int, val colors: IntArray, val marks: IntArray, val dark: Boolean)
+    class Look(val text: Int, val muted: Int, val accent: Int, val select: Int, val line: Int, val mono: Int, val error: Int, val page: Int, val colors: IntArray, val marks: IntArray, val dark: Boolean, val glass: Boolean = false)
 
     fun look(k: Look, sp: Float) {
         for (v in listOf(title, body)) { v.setTextColor(k.text); v.setHintTextColor(k.muted); v.highlightColor = k.select; v.textCursorDrawable?.mutate()?.let { it.setTint(k.accent); v.textCursorDrawable = it } }
         val l = body.look
-        l.accent = k.accent; l.muted = k.muted; l.line = k.line; l.mono = k.mono; l.error = k.error; l.colors = k.colors; l.highlights = k.marks
+        l.accent = k.accent; l.muted = k.muted; l.line = k.line; l.mono = k.mono; l.error = k.error; l.colors = k.colors; l.highlights = k.marks; l.glass = k.glass
         l.find = if (k.dark) 0xFF5E5210.toInt() else 0xFFFFF0A3.toInt(); l.findNow = if (k.dark) 0xFFB07800.toInt() else 0xFFFFC53D.toInt()
         textColor = k.text; page = k.page; palette = k.colors; textSize = 16.5f * sp
         title.setTextSize(TypedValue.COMPLEX_UNIT_PX, 25 * sp); body.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)

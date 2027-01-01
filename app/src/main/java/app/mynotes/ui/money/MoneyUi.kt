@@ -45,10 +45,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import app.mynotes.ui.theme.LocalGlass
 
 // Two colours that stay apart for every kind of colour blindness and on both backgrounds (checked, not guessed).
-val incomeColor: Color @Composable get() = Color(if (LocalDark.current) 0xFF3987E5 else 0xFF2A78D6)
-val expenseColor: Color @Composable get() = Color(if (LocalDark.current) 0xFFE2614D else 0xFFD9503F)
+val incomeColor: Color @Composable get() = if (LocalGlass.current != null) MaterialTheme.colorScheme.onSurface else Color(if (LocalDark.current) 0xFF3987E5 else 0xFF2A78D6)
+val expenseColor: Color @Composable get() = if (LocalGlass.current != null) Color(if (LocalDark.current) 0xFF7E8085 else 0xFF8E9095) else Color(if (LocalDark.current) 0xFFE2614D else 0xFFD9503F)
 
 /** The names that come with the app, in the language of the app. */
 private val usual = mapOf(

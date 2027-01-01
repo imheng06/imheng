@@ -44,12 +44,20 @@ import app.mynotes.ui.common.Thumbnail
 import app.mynotes.ui.common.shortDate
 import app.mynotes.ui.theme.folderColor
 import app.mynotes.ui.theme.pin
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
+import app.mynotes.ui.common.pane
+import app.mynotes.ui.common.clear
+import app.mynotes.ui.theme.squeeze
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun NoteCard(n: NoteItem, grid: Boolean, picked: Boolean, folder: FolderEntity?, modifier: Modifier = Modifier, snippet: String? = null, find: List<String> = emptyList(), longClick: (() -> Unit)? = null, simple: Boolean = false, last: Boolean = true, /** The file in which the search words are. */ hit: AttachmentItem? = null, click: () -> Unit) = Surface(
-    modifier.fillMaxWidth().clip(if (simple) RectangleShape else MaterialTheme.shapes.medium).combinedClickable(onLongClick = longClick, onClick = click).semantics { selected = picked },
-    shape = if (simple) RectangleShape else MaterialTheme.shapes.medium, color = if (picked) MaterialTheme.colorScheme.primaryContainer else if (simple) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surfaceContainerLow,
+fun NoteCard(n: NoteItem, grid: Boolean, picked: Boolean, folder: FolderEntity?, modifier: Modifier = Modifier, snippet: String? = null, find: List<String> = emptyList(), longClick: (() -> Unit)? = null, simple: Boolean = false, last: Boolean = true, /** The file in which the search words are. */ hit: AttachmentItem? = null, click: () -> Unit) {
+    val source = remember { MutableInteractionSource() }; val shape = if (simple) RectangleShape else MaterialTheme.shapes.medium
+    Surface(
+    modifier.fillMaxWidth().squeeze(source, 0.97f).pane(shape).clip(shape).combinedClickable(source, LocalIndication.current, onLongClick = longClick, onClick = click).semantics { selected = picked },
+    shape = shape, color = if (picked) MaterialTheme.colorScheme.primaryContainer else if (simple) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surfaceContainerLow.clear, contentColor = MaterialTheme.colorScheme.onSurface,
     border = if (picked && !simple) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
 ) {
     Column {
@@ -81,6 +89,7 @@ fun NoteCard(n: NoteItem, grid: Boolean, picked: Boolean, folder: FolderEntity?,
         }
         if (simple && !last) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
+}
 }
 
 /** Puts a colour behind every word that was searched for. */

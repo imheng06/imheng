@@ -24,6 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import java.io.ByteArrayOutputStream
 import java.io.File
+import androidx.compose.ui.test.performSemanticsAction
 
 /** Drives the real app through its screens. With -Dshots.dir=… it also saves a picture of each one. */
 @RunWith(AndroidJUnit4::class)
@@ -45,7 +46,7 @@ class ScreensTest {
     private fun str(id: Int) = app.getString(id)
     private fun see(t: String) { ui.waitUntil(10_000) { ui.onAllNodesWithText(t, substring = true).fetchSemanticsNodes().isNotEmpty() } }
     private fun tap(t: String) { see(t); ui.onAllNodesWithText(t, substring = true).onFirst().performClick(); ui.waitForIdle() }
-    private fun tapScroll(t: String) { see(t); val exact = ui.onAllNodesWithText(t).fetchSemanticsNodes().isNotEmpty(); ui.onAllNodesWithText(t, substring = !exact).onFirst().performScrollTo().performClick(); ui.waitForIdle() }
+    private fun tapScroll(t: String) { see(t); val exact = ui.onAllNodesWithText(t).fetchSemanticsNodes().isNotEmpty(); ui.onAllNodesWithText(t, substring = !exact).onFirst().performScrollTo().let { n -> if (n.fetchSemanticsNode().config.contains(androidx.compose.ui.semantics.SemanticsActions.OnClick)) n.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }; ui.waitForIdle() }
     private fun icon(id: Int) { ui.waitUntil(10_000) { ui.onAllNodesWithContentDescription(str(id)).fetchSemanticsNodes().isNotEmpty() }; ui.onAllNodesWithContentDescription(str(id)).onFirst().performClick(); ui.waitForIdle() }
 
     /** A button of the bottom bar: the last thing on the screen with this text. */
@@ -92,6 +93,28 @@ class ScreensTest {
     @Test fun khmerDark() { seed(); runBlocking { c.settings.setTheme(ThemeMode.DARK); c.settings.setView(ViewMode.GRID) }; RuntimeEnvironment.setQualifiers("+km"); start(); tour("km_dark") }
     @Test fun largeFontNarrow() { seed(); runBlocking { c.settings.setFontScale(1.6f) }; RuntimeEnvironment.setQualifiers("+w320dp-h640dp"); start(); tour("big") }
     @Test fun landscape() { seed(); RuntimeEnvironment.setQualifiers("+w914dp-h411dp-land"); start(); see("ផែនការ"); shot("land_home"); tap("ផែនការបើកហាងកាហ្វេ"); shot("land_editor") }
+
+    @Test fun plainLook() { seed(); runBlocking { c.settings.setGlass(false) }; start(); tour("plain") }
+    @Test fun plainDark() { seed(); runBlocking { c.settings.setGlass(false); c.settings.setTheme(ThemeMode.DARK) }; start(); see("ផែនការ"); shot("plain_dark_home"); tab(R.string.todo); see("Positioning map"); shot("plain_dark_todo") }
+
+    /** One tap leads from glass to the look from before and back; the colour chosen for it is still there. */
+    @Test fun glassIsSwitchedOffAndOn() {
+        seed(); runBlocking { c.settings.setAccent(3) }; start(); tab(R.string.settings); see(str(R.string.glass)); ui.onAllNodesWithText(str(R.string.accent)).assertCountEquals(0)
+        tapScroll(str(R.string.glass)); ui.waitUntil(10_000) { !runBlocking { c.settings.now().glass } }; see(str(R.string.accent)); shot("switch_plain"); tab(R.string.folders); see("Study"); tab(R.string.settings)
+        tapScroll(str(R.string.glass)); ui.waitUntil(10_000) { runBlocking { c.settings.now().glass } }; ui.waitUntil(10_000) { ui.onAllNodesWithText(str(R.string.accent)).fetchSemanticsNodes().isEmpty() }; assert(runBlocking { c.settings.now().accent } == 3)
+        tab(R.string.notes_tab); see("ផែនការ")
+    }
+
+    /** What the widgets open: the to-do list, the folders, one folder, and a new note inside it. */
+    @Test fun widgetsLeadToTheirPlace() {
+        seed(); val study = runBlocking { c.folders.currentTree().folders.single { it.name == "Study" }.id }; start(); see("ផែនការ")
+        fun send(vararg x: Pair<String, String>) { s.onActivity { a -> androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(a, android.content.Intent(app, MainActivity::class.java).apply { x.forEach { putExtra(it.first, it.second) } }) }; ui.waitForIdle() }
+        send(MainActivity.EXTRA_OPEN to "todo"); see("Positioning map"); see(str(R.string.add_todo)); send(MainActivity.EXTRA_OPEN to "folders"); see(str(R.string.my_folders))
+        send(MainActivity.EXTRA_FOLDER to study); see("Marketing lecture 4"); ui.onAllNodesWithText("Gym plan").assertCountEquals(0)
+        send(MainActivity.EXTRA_OPEN to "new", MainActivity.EXTRA_FOLDER to study); icon(R.string.back); see("Marketing lecture 4")
+        // Nonsense from outside is left alone.
+        send(MainActivity.EXTRA_FOLDER to "../x?y"); see("Marketing lecture 4")
+    }
 
     /** The real server of cloud/ answers here; skipped without -Pcloud.url. */
     @Test fun cloudAndAi() {

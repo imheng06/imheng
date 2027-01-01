@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
+import app.mynotes.ui.common.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +61,7 @@ import app.mynotes.ui.common.AppIcon
 import app.mynotes.ui.common.BarButton
 import app.mynotes.ui.common.Thumbnail
 import app.mynotes.ui.common.fileSize
+import app.mynotes.ui.theme.danger
 
 enum class FileAction { SUMMARY, OPEN, SIZE, RENAME, SHARE, SAVE, TEXT, MARKUP, DELETE, ALL_SMALL, ALL_LARGE }
 
@@ -107,7 +108,7 @@ fun FileCard(e: Embed, f: AttachmentItem?, act: (AttachmentItem?, FileAction) ->
         }
     }
     if (f != null) DropdownMenu(menu, { menu = false }) {
-        @Composable fun row(icon: Int, label: Int, a: FileAction, danger: Boolean = false) { val c = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface; DropdownMenuItem({ Text(stringResource(label), color = c) }, { menu = false; act(f, a) }, leadingIcon = { AppIcon(icon, null, tint = c) }) }
+        @Composable fun row(icon: Int, label: Int, a: FileAction, danger: Boolean = false) { val c = if (danger) MaterialTheme.colorScheme.danger else MaterialTheme.colorScheme.onSurface; DropdownMenuItem({ Text(stringResource(label), color = c) }, { menu = false; act(f, a) }, leadingIcon = { AppIcon(icon, null, tint = c) }) }
         row(f.kind.icon(), R.string.open, FileAction.OPEN)
         if (f.kind == FileKind.IMAGE || f.kind == FileKind.PDF) row(R.drawable.ic_pen, R.string.markup, FileAction.MARKUP)
         if (f.kind == FileKind.IMAGE || f.kind == FileKind.PDF || f.kind == FileKind.DRAWING) row(R.drawable.ic_textscan, R.string.extract_text, FileAction.TEXT)
@@ -181,7 +182,7 @@ fun LinkCard(e: Embed, open: () -> Unit, remove: () -> Unit) = Box(Modifier.padd
             Column { Text(e.name.ifBlank { e.url.orEmpty() }, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall); if (e.name.isNotBlank()) Text(e.url.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium) }
         }
     }
-    DropdownMenu(menu, { menu = false }) { DropdownMenuItem({ Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }, { menu = false; remove() }) }
+    DropdownMenu(menu, { menu = false }) { DropdownMenuItem({ Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.danger) }, { menu = false; remove() }) }
 }
 
 /** A page inside this note: its icon and its present title. Taking the row away does not delete the page. */

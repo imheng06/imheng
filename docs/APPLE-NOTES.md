@@ -1,9 +1,9 @@
-# What Apple Notes does, and how MyNotes does it
+# What Apple Notes does, and how Jarvis Note does it
 
-Research for MyNotes 1.0. The left side comes from Apple's iPhone guide for iOS 27, read in December 2026 (links in
-each part). MyNotes is a separate app with its own design. It copies no Apple name, symbol, font or picture.
+Research for version 1.0, when the app was called MyNotes. The left side comes from Apple's iPhone guide for iOS 27, read in December 2026 (links in
+each part). Jarvis Note is a separate app with its own design. It copies no Apple name, symbol, font or picture.
 
-**Status words:** *Built* = works in MyNotes. *Partly* = something named in the row is missing. *Different* = the
+**Status words:** *Built* = works in Jarvis Note. *Partly* = something named in the row is missing. *Different* = the
 aim is reached another way. *Not built* = missing. How each part was tested is in [FEATURES.md](FEATURES.md).
 
 ## Feasibility in short
@@ -17,16 +17,16 @@ aim is reached another way. *Not built* = missing. How each part was tested is i
 | Left out on purpose | working on one note with other people (see 26) |
 
 OriginOS on the Vivo can stop apps in the background, hide widgets behind its own list, and ask for extra
-permissions. MyNotes therefore never relies on staying alive: recording uses a visible notification, sync uses
+permissions. Jarvis Note therefore never relies on staying alive: recording uses a visible notification, sync uses
 Android's job scheduler, and everything is saved at once.
 
 ## The 30 areas
 
-Every row: what Apple does → what you do and see in MyNotes → how it is made → permission → what is missing.
+Every row: what Apple does → what you do and see in Jarvis Note → how it is made → permission → what is missing.
 
 ### Writing ([guide](https://support.apple.com/guide/iphone/create-and-format-notes-iph1ac0b3a2/ios))
 
-| # | Apple Notes | MyNotes | How | Permission | Missing |
+| # | Apple Notes | Jarvis Note | How | Permission | Missing |
 |---|---|---|---|---|---|
 | 1 | **New note.** First line is the title | Pencil button. Tap for the ways to begin, hold for an empty note. The title has its own field. *Built* | Saved 0.4 s after typing stops; an empty new note disappears | none | – |
 | 2 | **Styles.** Title, heading, subheading, body, monospaced, quote; bold, italic, underline, strikethrough, highlight, colour | Format button opens a panel over the keyboard; Ctrl+B, I, U with a keyboard. *Built* | Styles inside one native text field | none | – |
@@ -41,7 +41,7 @@ Every row: what Apple does → what you do and see in MyNotes → how it is made
 
 ### Things inside a note
 
-| # | Apple Notes | MyNotes | How | Permission | Missing |
+| # | Apple Notes | Jarvis Note | How | Permission | Missing |
 |---|---|---|---|---|---|
 | 11 | **Photos and videos** ([guide](https://support.apple.com/guide/iphone/add-photos-video-and-more-iph23f4d9aa9/ios)) | Take, choose several, view large, small or large in the note, save a copy, share, remove. *Built* | CameraX and Android's photo picker, which needs no access to the gallery; large photos can be saved smaller | Camera, when first used | Position is by line; no text beside a picture |
 | 12 | **Document scanner** ([guide](https://support.apple.com/guide/iphone/scan-text-and-documents-iph653f28965/ios)) | Automatic or manual, corners by hand, straightened, turned, colour, grey, black and white, many pages, one PDF. *Built* | Own edge finder and straightening | Camera | – |
@@ -56,7 +56,7 @@ Every row: what Apple does → what you do and see in MyNotes → how it is made
 
 ### Keeping order
 
-| # | Apple Notes | MyNotes | How | Permission | Missing |
+| # | Apple Notes | Jarvis Note | How | Permission | Missing |
 |---|---|---|---|---|---|
 | 21 | **Folders** ([guide](https://support.apple.com/guide/iphone/organize-in-folders-ipha61270292/ios)) | Folders in folders, colours, emoji, pin, move, rename; deleting asks what happens to the notes. *Partly* | – | none | Folders are moved by menu, not by dragging |
 | 22 | **Pin, swipe, select, gallery, sort** | Swipe right to pin, left to Trash with Undo; hold to select; list or grid; by edited, created, title or by hand; grouped by date; hold and drag a note to another place or onto a folder. *Partly* | – | none | Oldest first |
@@ -66,7 +66,7 @@ Every row: what Apple does → what you do and see in MyNotes → how it is made
 
 ### Sharing, safety and settings
 
-| # | Apple Notes | MyNotes | How | Permission | Missing |
+| # | Apple Notes | Jarvis Note | How | Permission | Missing |
 |---|---|---|---|---|---|
 | 26 | **Working together** ([guide](https://support.apple.com/guide/iphone/share-and-collaborate-iphe4d04f674/ios)) | *Not built.* A copy can be shared | It needs accounts for other people, invitations and rights on the server. That is a larger risk for private notes than it is worth for one person | – | All of it |
 | 27 | **Export and print** ([guide](https://support.apple.com/guide/iphone/export-or-print-notes-iphdf551cfa2/ios)) | Text, Markdown, web page, PDF, print. *Built* | PDFs hold the whole note, also attached PDFs as pictures of their pages | none | – |
@@ -95,13 +95,13 @@ Every row: what Apple does → what you do and see in MyNotes → how it is made
 A vibration confirms selecting, ticking and a finished swipe. Movements are short and stop if the phone's setting
 "Remove animations" is on.
 
-## What Apple Notes has and MyNotes does not
+## What Apple Notes has and Jarvis Note does not
 
 Working together, handwritten maths, handwriting search without the cloud, live transcript, call recordings, links to
 sections, recognised dates and phone numbers, objects in pictures, page tools for PDFs, dragging folders,
 oldest first, Image Wand, Siri.
 
-## What MyNotes has and Apple Notes does not
+## What Jarvis Note has and Apple Notes does not
 
 Khmer (whole app, search, text in pictures, speech), text colours for every style, To-do page over all notes, notes
 with emoji, Archive, search in Word, PowerPoint and Excel, backup files you can open without the app, questions to

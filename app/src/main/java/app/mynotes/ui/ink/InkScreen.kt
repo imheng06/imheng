@@ -26,11 +26,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
+import app.mynotes.ui.common.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
+import app.mynotes.ui.common.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
+import app.mynotes.ui.common.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -39,7 +39,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.mynotes.ui.common.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -99,6 +99,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import app.mynotes.ui.theme.danger
 
 /** Loads and stores a drawing, or the layer on top of a picture or PDF. */
 class InkViewModel(private val c: AppContainer, val id: String) : ViewModel() {
@@ -209,7 +210,7 @@ fun InkScreen(vm: InkViewModel, back: () -> Unit) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             if (picked > 0) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.selected, picked), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelLarge)
-                BarButton(R.drawable.ic_copy, R.string.duplicate) { view.duplicateSelection() }; BarButton(R.drawable.ic_trash, R.string.delete, tint = MaterialTheme.colorScheme.error) { view.deleteSelection() }
+                BarButton(R.drawable.ic_copy, R.string.duplicate) { view.duplicateSelection() }; BarButton(R.drawable.ic_trash, R.string.delete, tint = MaterialTheme.colorScheme.danger) { view.deleteSelection() }
             }
             if (adjust && mode == InkMode.DRAW) Column(Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
                 val p = pens.getValue(tool)

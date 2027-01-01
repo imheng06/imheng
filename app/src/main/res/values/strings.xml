@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MyNotes</string>
+    <string name="app_name">Jarvis Note</string>
     <string name="search_hint">Search notes</string>
     <string name="settings">Settings</string>
     <string name="folders">Folders</string>
@@ -116,14 +116,14 @@
     <string name="grid">Grid</string>
     <string name="security">Security</string>
     <string name="app_lock">Lock the app</string>
-    <string name="app_lock_body">Ask for fingerprint or screen lock when opening MyNotes</string>
+    <string name="app_lock_body">Ask for fingerprint or screen lock when opening Jarvis Note</string>
     <string name="app_lock_none">Set up a screen lock or fingerprint in your phone settings first</string>
     <string name="lock_after">Lock after leaving the app</string>
     <string name="lock_now">Immediately</string>
     <string name="lock_30s">30 seconds</string>
     <string name="lock_1m">1 minute</string>
     <string name="lock_5m">5 minutes</string>
-    <string name="app_locked">MyNotes is locked</string>
+    <string name="app_locked">Jarvis Note is locked</string>
     <string name="unlock">Unlock</string>
     <string name="private_notes">Private notes</string>
     <string name="private_intro">Private notes are encrypted with a password that only you know. Even someone who copies this phone’s storage cannot read them.</string>
@@ -185,8 +185,8 @@
     <string name="restore_done">Restored %1$d notes. Unchanged or kept: %2$d.</string>
     <string name="restore_vault">Private notes were restored too. Unlock them with the private password you used when the backup was made.</string>
     <string name="restore_private_skipped">%1$d private notes were skipped.</string>
-    <string name="err_not_backup">This is not a MyNotes backup file</string>
-    <string name="err_newer">This backup was made by a newer version of MyNotes. Update the app first.</string>
+    <string name="err_not_backup">This is not a Jarvis Note backup file</string>
+    <string name="err_newer">This backup was made by a newer version of Jarvis Note. Update the app first.</string>
     <string name="err_damaged">The backup file is damaged or incomplete. Nothing was changed.</string>
     <string name="err_storage">Not enough free storage</string>
     <string name="err_general">Something went wrong</string>
@@ -194,15 +194,15 @@
     <string name="storage_notes">Notes and folders</string>
     <string name="storage_files">Pictures and PDFs</string>
     <string name="storage_free">Free on this phone</string>
-    <string name="import_title">Import into MyNotes</string>
+    <string name="import_title">Import into Jarvis Note</string>
     <string name="import_files">Import files</string>
     <string name="import_files_body">Text, Word, pictures, PDF, sound and other files</string>
     <string name="import_vivo">Move notes from Vivo Notes</string>
-    <string name="import_vivo_steps">1. Open a note in Vivo Notes and tap Share.\n2. Choose MyNotes. If you can choose a format, choose text; pictures and PDF work too.\n3. Check the preview here and tap Import.\n\nIf MyNotes is not in the list: save or export the note as a file and use “Import files”, or copy the text and use “Paste from clipboard”.\n\nVivo does not let other apps read its notes directly, so each note has to be shared once.</string>
+    <string name="import_vivo_steps">1. Open a note in Vivo Notes and tap Share.\n2. Choose Jarvis Note. If you can choose a format, choose text; pictures and PDF work too.\n3. Check the preview here and tap Import.\n\nIf Jarvis Note is not in the list: save or export the note as a file and use “Import files”, or copy the text and use “Paste from clipboard”.\n\nVivo does not let other apps read its notes directly, so each note has to be shared once.</string>
     <string name="import_clipboard">Paste from clipboard</string>
     <string name="import_clipboard_empty">There is no text to paste</string>
     <string name="import_reading">Reading…</string>
-    <string name="import_nothing">There is nothing here that MyNotes can import</string>
+    <string name="import_nothing">There is nothing here that Jarvis Note can import</string>
     <string name="import_skipped">Could not be read, so left out: %1$s</string>
     <string name="import_duplicate">You already imported this</string>
     <string name="import_anyway">Import again</string>
@@ -212,7 +212,7 @@
     <string name="about">About</string>
     <string name="version">Version</string>
     <string name="privacy">Privacy</string>
-    <string name="privacy_text">MyNotes keeps your notes on this phone. There is no advertising and no tracking, and nothing is collected.\n\nThe app uses the internet only for what you switch on yourself: the copy on your own cloud server, the assistant (AI), and the download of the Khmer speech model. All of them are off until you choose them.\n\nWith the cloud on, your notes and files travel encrypted to your server and are stored there. Private notes are encrypted on the phone first, and the server cannot open them.\n\nWith the assistant on, your question and the matching parts of your notes go to your server, where an AI run by Cloudflare reads them. Pictures and transcripts go there only when you tap the button for it. If you also connect ChatGPT or Claude, the notes they read go to OpenAI or Anthropic. Private notes and folders you hide are never given to any of them.\n\nYour income and expenses stay on this phone. They are never sent to your cloud server or given to any AI. Only a backup or a table that you save yourself takes them out of the app.\n\nWords in pictures, PDFs and documents are found on this phone, and speech is turned into text on this phone.\n\nPrivate notes are encrypted with AES-256. Normal notes are protected by Android’s own storage encryption and app separation, but are not encrypted a second time.\n\nLocking the app hides your notes from someone holding your unlocked phone. It is not encryption. Use private notes for anything truly sensitive.</string>
+    <string name="privacy_text">Jarvis Note keeps your notes on this phone. There is no advertising and no tracking, and nothing is collected.\n\nThe app uses the internet only for what you switch on yourself: the copy on your own cloud server, the assistant (AI), and the download of the Khmer speech model. All of them are off until you choose them.\n\nWith the cloud on, your notes and files travel encrypted to your server and are stored there. Private notes are encrypted on the phone first, and the server cannot open them.\n\nWith the assistant on, your question and the matching parts of your notes go to your server, where an AI run by Cloudflare reads them. Pictures and transcripts go there only when you tap the button for it. If you also connect ChatGPT or Claude, the notes they read go to OpenAI or Anthropic. Private notes and folders you hide are never given to any of them.\n\nYour income and expenses stay on this phone. They are never sent to your cloud server or given to any AI. Only a backup or a table that you save yourself takes them out of the app.\n\nWords in pictures, PDFs and documents are found on this phone, and speech is turned into text on this phone.\n\nPrivate notes are encrypted with AES-256. Normal notes are protected by Android’s own storage encryption and app separation, but are not encrypted a second time.\n\nLocking the app hides your notes from someone holding your unlocked phone. It is not encryption. Use private notes for anything truly sensitive.</string>
     <string name="font_credit">Font: Kantumruy Pro, SIL Open Font License 1.1</string>
     <string name="copy">Copy</string>
     <string name="copied">Copied</string>
@@ -273,7 +273,7 @@
     <string name="back_10">Back 10 seconds</string>
     <string name="forward_10">Forward 10 seconds</string>
     <string name="camera">Camera</string>
-    <string name="camera_denied">MyNotes may not use the camera. You can allow it in the phone\'s settings under Apps, MyNotes, Permissions.</string>
+    <string name="camera_denied">Jarvis Note may not use the camera. You can allow it in the phone\'s settings under Apps, Jarvis Note, Permissions.</string>
     <string name="camera_failed">The camera did not work. Please try again.</string>
     <string name="clear_format">Remove formatting</string>
     <string name="clear_sheet">Clear the sheet</string>
@@ -418,7 +418,7 @@
     <string name="ocr_nothing">No text was found</string>
     <string name="open">Open</string>
     <string name="open_elsewhere">Open in another app</string>
-    <string name="open_elsewhere_hint">MyNotes keeps this file but cannot show it.</string>
+    <string name="open_elsewhere_hint">Jarvis Note keeps this file but cannot show it.</string>
     <string name="paper">Background</string>
     <string name="paper_plain">Plain</string>
     <string name="paper_lines">Lines</string>
@@ -429,7 +429,7 @@
     <string name="position">Position</string>
     <string name="print">Print</string>
     <string name="record_audio">Record sound</string>
-    <string name="record_denied">MyNotes may not use the microphone. You can allow it in the phone\'s settings under Apps, MyNotes, Permissions.</string>
+    <string name="record_denied">Jarvis Note may not use the microphone. You can allow it in the phone\'s settings under Apps, Jarvis Note, Permissions.</string>
     <string name="record_done">Finish and save</string>
     <string name="record_failed">The recording did not work</string>
     <string name="record_full">Recording stopped because the phone\'s storage is almost full. What was recorded is saved.</string>
@@ -560,6 +560,8 @@
     <string name="edit">Edit</string>
     <string name="collapse">Collapse</string>
     <string name="expand">Expand</string>
+    <string name="glass">Glass like water</string>
+    <string name="glass_body">Clear glass without colours. Turn this off to get the plain look and your colour back.</string>
     <string name="black_theme">Pure black background</string>
     <string name="black_theme_body">Used with the dark theme. Saves a little battery on this kind of screen.</string>
     <string name="phone_font">Use the font of my phone</string>
@@ -575,7 +577,7 @@
     <string name="save_gallery">Also save to the gallery</string>
     <string name="save_gallery_body">Photos taken in the app. Never those of private notes.</string>
     <string name="speech_language">Language of recordings</string>
-    <string name="storage_of">MyNotes uses %s</string>
+    <string name="storage_of">Jarvis Note uses %s</string>
     <string name="storage_free_n">%s free on this phone</string>
     <string name="storage_low">This phone is almost full. Free some space so that new notes and files can be saved.</string>
     <string name="storage_trash">Files of notes in Trash</string>
@@ -584,7 +586,7 @@
     <string name="cache_cleared">Temporary files cleared</string>
     <string name="khmer_model">Khmer speech recognition</string>
     <string name="khmer_model_body">Works without the internet once downloaded. It makes mistakes, and often leaves out numbers.</string>
-    <string name="storage_never">MyNotes never deletes notes or files to free space. Only you can do that.</string>
+    <string name="storage_never">Jarvis Note never deletes notes or files to free space. Only you can do that.</string>
     <string name="storage_large">See the largest files</string>
     <string name="signature_delete">Delete saved signature</string>
     <string name="n_files_size">%1$d, %2$s</string>
@@ -632,7 +634,7 @@
     <string name="cloud_create">Create account</string>
     <string name="cloud_sign_in">Sign in</string>
     <string name="cloud_wrong_setup">The setup code is not right</string>
-    <string name="cloud_not_mynotes">There is no MyNotes server at this address</string>
+    <string name="cloud_not_mynotes">There is no Jarvis Note server at this address</string>
     <string name="cloud_too_many">Too many attempts. Wait 10 minutes.</string>
     <string name="cloud_other_vault">The cloud holds private notes with a different password. The private notes of this phone stay here only.</string>
     <string name="cloud_now">Synchronise now</string>
@@ -690,13 +692,30 @@
     <string name="link_name">Text</string>
     <string name="link_failed">This link cannot be opened</string>
     <string name="quick_note">Quick note</string>
-    <string name="quick_more">Open in MyNotes</string>
+    <string name="quick_more">Open in Jarvis Note</string>
     <string name="quick_hint">What is on your mind?</string>
     <string name="quick_discard">Discard</string>
-    <string name="quick_saved">Saved in MyNotes</string>
-    <string name="widget_locked">Notes are hidden here because MyNotes is locked</string>
+    <string name="quick_saved">Saved in Jarvis Note</string>
+    <string name="widget_locked">Notes are hidden here because Jarvis Note is locked</string>
     <string name="widget_empty">No notes yet</string>
     <string name="widget_body">Your latest notes, and buttons for a new one</string>
+    <string name="widget_todo_body">Your to-do list. Tap a line to tick it off.</string>
+    <string name="widget_folder_body">The notes of one folder that you choose</string>
+    <string name="widget_folders_body">Your folders, one tap away</string>
+    <string name="widget_folder_name">Notes of one folder</string>
+    <string name="widget_change_folder">Choose another folder</string>
+    <string name="widget_choose">Tap here to choose a folder</string>
+    <string name="widget_folder_gone">This folder is not there any more. Tap here to choose another one.</string>
+    <string name="widget_folder_empty">No notes in this folder yet</string>
+    <string name="widget_no_folders">No folders yet</string>
+    <string name="widget_sample_1">Call the market</string>
+    <string name="widget_sample_2">Plan the week</string>
+    <string name="widget_sample_3">Work</string>
+    <string name="widget_sample_4">Ideas</string>
+    <string name="home_screen">Home screen</string>
+    <string name="add_widget">Add to home screen</string>
+    <string name="widget_how">Your phone does not let the app do this by itself. Hold an empty place on the home screen, tap Widgets, then Jarvis Note.</string>
+    <string name="widget_sent">Now confirm it on the home screen</string>
     <string name="backup_some">Only some folders</string>
     <string name="backup_some_off">Everything is saved</string>
     <string name="loose_notes">Notes without a folder</string>
@@ -830,7 +849,7 @@
     <string name="money_remove_name" translatable="false">Remove “%1$s”?</string>
     <string name="money_remove_name_body" translatable="false">It is no longer offered for new entries. What is already recorded stays as it is.</string>
     <string name="money_repeating" translatable="false">Repeating entries</string>
-    <string name="money_repeating_body" translatable="false">MyNotes writes these by itself when their day comes. Check that they really happened.</string>
+    <string name="money_repeating_body" translatable="false">Jarvis Note writes these by itself when their day comes. Check that they really happened.</string>
     <string name="money_next" translatable="false">next on %1$s</string>
     <string name="money_stop" translatable="false">Stop repeating?</string>
     <string name="money_stop_body" translatable="false">Nothing that is already recorded is removed.</string>
@@ -839,7 +858,7 @@
     <string name="money_rate_off" translatable="false">Shown apart. Enter your own rate to see one total as well.</string>
     <string name="money_rate_on" translatable="false">$1 = %1$s. Totals with “≈” use this rate.</string>
     <string name="money_rate_hint" translatable="false">Riel for one dollar</string>
-    <string name="money_rate_body" translatable="false">This is your own rate. MyNotes does not look it up. Leave it empty to show the two apart only.</string>
+    <string name="money_rate_body" translatable="false">This is your own rate. Jarvis Note does not look it up. Leave it empty to show the two apart only.</string>
     <string name="money_export" translatable="false">Export as a table</string>
     <string name="money_export_body" translatable="false">A CSV file for Excel or Google Sheets. Whoever gets it can read all amounts.</string>
     <string name="money_backup" translatable="false">Back up</string>

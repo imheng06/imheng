@@ -67,6 +67,47 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".quick.TodoWidget"
+            android:exported="false"
+            android:label="@string/todo">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_todo_info" />
+        </receiver>
+
+        <receiver
+            android:name=".quick.FolderWidget"
+            android:exported="false"
+            android:label="@string/widget_folder_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_folder_info" />
+        </receiver>
+
+        <receiver
+            android:name=".quick.FoldersWidget"
+            android:exported="false"
+            android:label="@string/folders">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_folders_info" />
+        </receiver>
+
+        <activity
+            android:name=".quick.FolderWidgetActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/widget_folder_name"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".importer.ImportActivity"
             android:excludeFromRecents="true"

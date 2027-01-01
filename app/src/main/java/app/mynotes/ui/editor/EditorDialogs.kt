@@ -38,9 +38,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import app.mynotes.ui.common.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import app.mynotes.ui.common.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -104,6 +104,8 @@ import app.mynotes.ui.common.Thumbnail
 import app.mynotes.ui.common.fileSize
 import app.mynotes.ui.settings.UnlockVaultPanel
 import kotlinx.coroutines.launch
+import app.mynotes.ui.theme.danger
+import app.mynotes.ui.common.Pane
 
 /** Everything that opens on top of the note. */
 @Composable
@@ -141,7 +143,7 @@ internal fun EditorDialogs(
         is EditorDialog.Remove -> ConfirmDialog(stringResource(R.string.remove_attachment), stringResource(R.string.remove_attachment_text, d.f.name), stringResource(R.string.delete), dismiss = close) { close(); d.done() }
         is EditorDialog.Rename -> TextDialog(R.string.rename, d.f.name, close) { close(); vm.rename(d.f.id, it) }
         is EditorDialog.Maths -> MathsDialog(d.t, body, close) { say(R.string.copied) }
-        is EditorDialog.Graph -> AlertDialog(close, { TextButton({ close(); body.updateGraph(fields, d.view) }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) } }, title = { Text(stringResource(R.string.graph)) }, text = { Text(stringResource(R.string.graph_hint)) }, dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } })
+        is EditorDialog.Graph -> AlertDialog(close, { TextButton({ close(); body.updateGraph(fields, d.view) }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.danger) } }, title = { Text(stringResource(R.string.graph)) }, text = { Text(stringResource(R.string.graph_hint)) }, dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } })
         EditorDialog.Record -> RecordSheet(vm.noteId, private, settings, false, close)
         EditorDialog.Dictate -> RecordSheet(vm.noteId, private, settings, true, close)
         is EditorDialog.Consent -> AssistantConsent(close, d.then)
@@ -170,7 +172,7 @@ private fun RichEditText.updateGraph(f: EditorFields, v: android.view.View) { f.
 
 @Composable
 fun SheetRow(icon: Int, label: Int, danger: Boolean = false, value: String? = null, click: () -> Unit) = Row(Modifier.fillMaxWidth().clickable(onClick = click).heightIn(min = 52.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-    val c = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    val c = if (danger) MaterialTheme.colorScheme.danger else MaterialTheme.colorScheme.onSurface
     AppIcon(icon, null, tint = c); Text(stringResource(label), Modifier.weight(1f), c, style = MaterialTheme.typography.bodyLarge)
     if (value != null) Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 }
@@ -181,7 +183,7 @@ private fun MenuSheet(vm: EditorViewModel, fields: EditorFields, private: Boolea
     val pinned = vm.meta?.pinned == true
     Column(Modifier.verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
-            @Composable fun quick(icon: Int, label: Int, click: () -> Unit) = Surface(click, Modifier.weight(1f), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
+            @Composable fun quick(icon: Int, label: Int, click: () -> Unit) = Pane(click, Modifier.weight(1f), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
                 Column(Modifier.padding(4.dp, 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) { AppIcon(icon, null); Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center) }
             }
             quick(R.drawable.ic_search, R.string.find, find)
@@ -230,7 +232,7 @@ private fun LinkDialog(d: EditorDialog.Link, close: () -> Unit, ok: (String?, St
             OutlinedTextField(label, { label = it.replace('\n', ' ') }, label = { Text(stringResource(R.string.link_name)) }, singleLine = true)
             TextButton(note) { AppIcon(R.drawable.ic_note, null, tint = MaterialTheme.colorScheme.primary); Text(stringResource(R.string.link_note), Modifier.padding(start = 8.dp)) }
         } },
-        dismissButton = { Row { if (d.url.isNotEmpty()) TextButton({ ok(null, "") }) { Text(stringResource(R.string.remove_link), color = MaterialTheme.colorScheme.error) }; TextButton(close) { Text(stringResource(R.string.cancel)) } } })
+        dismissButton = { Row { if (d.url.isNotEmpty()) TextButton({ ok(null, "") }) { Text(stringResource(R.string.remove_link), color = MaterialTheme.colorScheme.danger) }; TextButton(close) { Text(stringResource(R.string.cancel)) } } })
 }
 
 @Composable

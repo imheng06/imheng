@@ -84,6 +84,33 @@ import app.mynotes.ui.settings.StorageScreen
 import app.mynotes.ui.trash.TrashScreen
 import app.mynotes.ui.viewer.ViewerScreen
 import java.util.UUID
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.navigation.NavBackStackEntry
+import app.mynotes.ui.common.BAR_SPACE
+import app.mynotes.ui.common.BarPlace
+import app.mynotes.ui.common.FloatingBar
+import app.mynotes.ui.common.LocalBarSpace
+import app.mynotes.ui.theme.LocalGlass
+import app.mynotes.ui.theme.backdrop
+import app.mynotes.ui.theme.rememberBackdrop
 
 class MainActivity : ComponentActivity() {
     private var target by mutableStateOf<String?>(null)
@@ -99,17 +126,19 @@ class MainActivity : ComponentActivity() {
 
     private fun read(i: Intent) {
         val note = i.getStringExtra(EXTRA_NOTE)?.takeIf { id -> runCatching { UUID.fromString(id) }.isSuccess }
-        val open = i.getStringExtra(EXTRA_OPEN)
+        val open = i.getStringExtra(EXTRA_OPEN); val folder = i.getStringExtra(EXTRA_FOLDER)?.takeIf { id -> id.length in 1..64 && id.all { it.isLetterOrDigit() || it == '-' } }
         target = when {
-            open == "new" -> "note/${UUID.randomUUID()}?new=true"
+            open == "new" -> "note/${UUID.randomUUID()}?new=true" + (folder?.let { "&folder=$it" } ?: "")
             note != null -> "note/$note"
+            folder != null -> "folder/$folder"
+            open == "todo" || open == "folders" -> open
             // Widget and shortcuts: a new note that starts with this.
             open in setOf("checklist", "audio", "scan", "camera", "dictate", "picture", "drawing") -> "note/${UUID.randomUUID()}?new=true&start=$open"
             else -> null
         }
     }
 
-    companion object { const val EXTRA_NOTE = "note"; const val EXTRA_OPEN = "open" }
+    companion object { const val EXTRA_NOTE = "note"; const val EXTRA_OPEN = "open"; const val EXTRA_FOLDER = "folder" }
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -122,28 +151,37 @@ private fun Navigation(target: String?, consumed: () -> Unit) {
     fun go(route: String) = nav.navigate(route) { launchSingleTop = true }
     // From one note to another both screens are the same destination, so only the id tells a second tap from a new note.
     fun goNote(id: String, rest: String = "") { val e = nav.currentBackStackEntry; if (e?.destination?.route?.startsWith("note/") != true || e.arguments?.getString("id") != id) nav.navigate("note/$id$rest") }
-    LaunchedEffect(target) { if (target != null) { goNote(target.removePrefix("note/").substringBefore('?'), target.dropWhile { it != '?' }); consumed() } }
+    LaunchedEffect(target) { if (target != null) {
+        if (target.startsWith("note/")) goNote(target.removePrefix("note/").substringBefore('?'), target.dropWhile { it != '?' })
+        else if (target.startsWith("folder/")) { val e = nav.currentBackStackEntry; if (e?.destination?.route != "folder/{id}" || "folder/" + e.arguments?.getString("id") != target) nav.navigate(target) }
+        else nav.navigate(target) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+        consumed()
+    } }
     val note = { id: String -> goNote(id) }
     val new = { folder: String?, start: String? -> if (start == "money") go("money/entry/new") else go("note/${UUID.randomUUID()}?new=true" + (folder?.let { "&folder=$it" } ?: "") + (start?.let { "&start=$it" } ?: "")) }
     val folder = { id: String -> nav.navigate("folder/$id") }
 
     val at by nav.currentBackStackEntryAsState()
     val bar = at?.destination?.route in Tab.entries.map { it.route } && !WindowInsets.isImeVisible
-    Column(Modifier.fillMaxSize()) { Box(Modifier.weight(1f).then(if (bar) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) { NavHost(
+    val glass = LocalGlass.current != null; val below = rememberBackdrop(); val opening = remember { Opening() }
+    SideEffect { below?.used = bar }
+    Column(Modifier.fillMaxSize()) { Box(Modifier.weight(1f).then(if (bar && !glass) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier).then(if (glass) opening.watch else Modifier)) { Box(Modifier.fillMaxSize().backdrop(below)) { NavHost(
         nav, "home",
-        enterTransition = { slideInHorizontally(tween(220)) { it / 8 } + fadeIn(tween(180)) }, exitTransition = { fadeOut(tween(120)) },
-        popEnterTransition = { fadeIn(tween(180)) }, popExitTransition = { slideOutHorizontally(tween(200)) { it / 8 } + fadeOut(tween(140)) },
+        enterTransition = { if (glass) opening.enter(this) else slideInHorizontally(tween(220)) { it / 8 } + fadeIn(tween(180)) }, exitTransition = { if (glass) opening.leave(this) else fadeOut(tween(120)) },
+        popEnterTransition = { if (glass) opening.back(this) else fadeIn(tween(180)) }, popExitTransition = { if (glass) opening.close(this) else slideOutHorizontally(tween(200)) { it / 8 } + fadeOut(tween(140)) },
     ) {
+        // The floating bar takes its space on the four screens that have it, also while they come and go.
+        @Composable fun withBar(content: @Composable () -> Unit) = CompositionLocalProvider(LocalBarSpace provides if (glass) BAR_SPACE else 0.dp, content = content)
         @Composable fun list(p: Place) { val smart = (p as? Place.Folder)?.id; NotesScreen(viewModel { NotesViewModel(c, p) }, HomeNav(note, { new(smart, it) }, folder, ::go, back)) }
-        composable("home") { list(Place.Home) }
+        composable("home") { withBar { list(Place.Home) } }
         composable("folder/{id}") { e -> list(Place.Folder(e.arguments!!.getString("id")!!)) }
         composable("tag/{name}") { e -> list(Place.Tag(e.arguments!!.getString("name")!!)) }
         composable("storage") { StorageScreen(back, ::go) }
         composable("tagged") { list(Place.Tagged) }
         composable("loose") { list(Place.Loose) }
         composable("locked") { list(Place.Private) }
-        composable("folders") { FoldersScreen(viewModel { NotesViewModel(c, Place.Home) }, folder, ::go) { new(null, it) } }
-        composable("todo") { TodoScreen(viewModel { TodoViewModel(c) }, note) }
+        composable("folders") { withBar { FoldersScreen(viewModel { NotesViewModel(c, Place.Home) }, folder, ::go) { new(null, it) } } }
+        composable("todo") { withBar { TodoScreen(viewModel { TodoViewModel(c) }, note) } }
         composable("viewed") { list(Place.Viewed) }
         composable("archive") { list(Place.Archive) }
         composable("files?large={large}") { FilesScreen(back, it.arguments?.getString("large") == "true", { a -> if (a.kind == FileKind.AUDIO) note(a.noteId) else go(if (a.kind == FileKind.DRAWING) "ink/${a.id}" else "file/${a.id}") }, note) }
@@ -163,7 +201,7 @@ private fun Navigation(target: String?, consumed: () -> Unit) {
         composable("money/setup") { val vm = viewModel { MoneyViewModel(c) }; InEnglish { MoneySetupScreen(vm, back, ::go) } }
         composable("money/entry/{id}?day={day}") { e -> val form = rememberEntryForm(); InEnglish { MoneyEntryScreen(e.arguments!!.getString("id")!!, e.arguments!!.getString("day")?.toIntOrNull(), form, back, { go("camera/money/${CameraUse.RECEIPT}") }) { go("money/setup") } } }
         composable("trash") { TrashScreen(back) }
-        composable("settings") { SettingsScreen(null, ::go) }
+        composable("settings") { withBar { SettingsScreen(null, ::go) } }
         composable("private") { PrivateScreen(back) }
         composable("backup") { BackupScreen(viewModel { BackupViewModel(c) }, back) }
         composable("import") { ImportScreen(viewModel { ImportViewModel(c) }, false, back) { id -> back(); note(id) } }
@@ -171,12 +209,43 @@ private fun Navigation(target: String?, consumed: () -> Unit) {
         composable("ai") { AiScreen(back, { go("cloud") }, note) }
         composable("privacy") { PrivacyScreen(back) }
     } }
-    if (bar) NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
+        val to = { t: Tab -> nav.navigate(t.route) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true } }
+        if (glass) {
+            val here = Tab.entries.indexOfFirst { it.route == at?.destination?.route }; var last by remember { mutableIntStateOf(0) }; if (here >= 0) last = here
+            androidx.compose.animation.AnimatedVisibility(bar, Modifier.align(Alignment.BottomCenter), slideInVertically(spring(0.8f, 320f)) { it } + fadeIn(tween(160)), slideOutVertically(tween(200)) { it } + fadeOut(tween(160))) {
+                FloatingBar(remember { Tab.entries.map { BarPlace(it.icon, it.label) } }, last, below) { to(Tab.entries[it]) }
+            }
+        }
+    }
+    if (bar && !glass) NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
         Tab.entries.forEach { t ->
             NavigationBarItem(at?.destination?.route == t.route, { nav.navigate(t.route) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true } }, { AppIcon(t.icon, null, tint = LocalContentColor.current) }, label = { Text(stringResource(t.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer, selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedTextColor = MaterialTheme.colorScheme.primary))
         }
     } }
+}
+
+/**
+ * How screens follow each other in glass. A note grows out of the place that was touched and goes back there; the
+ * places of the bar glide past each other. What leaves is gone before the new screen is there, because both are clear.
+ */
+private class Opening {
+    private var finger = TransformOrigin.Center; private val from = HashMap<String, TransformOrigin>()
+    private val soft = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+    val watch = Modifier.pointerInput(Unit) { awaitEachGesture { val d = awaitFirstDown(false, PointerEventPass.Initial); finger = TransformOrigin((d.position.x / size.width).coerceIn(0f, 1f), (d.position.y / size.height).coerceIn(0f, 1f)) } }
+
+    private fun tab(e: NavBackStackEntry) = Tab.entries.indexOfFirst { it.route == e.destination.route }
+    /** Which way the bar moves, or 0 if this is no change from one of its places to another. */
+    private fun way(s: AnimatedContentTransitionScope<NavBackStackEntry>): Int { val a = tab(s.initialState); val b = tab(s.targetState); return if (a < 0 || b < 0) 0 else b.compareTo(a) }
+
+    fun enter(s: AnimatedContentTransitionScope<NavBackStackEntry>): EnterTransition {
+        val w = way(s); if (w != 0) return slideInHorizontally(tween(420, easing = soft)) { it / 7 * w } + fadeIn(tween(240, 70))
+        val o = finger.also { from[s.targetState.id] = it }
+        return scaleIn(tween(460, easing = soft), 0.86f, o) + fadeIn(tween(220, 50))
+    }
+    fun leave(s: AnimatedContentTransitionScope<NavBackStackEntry>): ExitTransition { val w = way(s); return if (w != 0) slideOutHorizontally(tween(260)) { -it / 9 * w } + fadeOut(tween(110)) else scaleOut(tween(240), 1.03f) + fadeOut(tween(120)) }
+    fun back(s: AnimatedContentTransitionScope<NavBackStackEntry>): EnterTransition { val w = way(s); return if (w != 0) enter(s) else scaleIn(tween(420, easing = soft), 1.03f) + fadeIn(tween(240, 60)) }
+    fun close(s: AnimatedContentTransitionScope<NavBackStackEntry>): ExitTransition { val w = way(s); return if (w != 0) leave(s) else scaleOut(tween(300), 0.86f, from[s.initialState.id] ?: TransformOrigin.Center) + fadeOut(tween(160)) }
 }
 
 private enum class Tab(val route: String, val icon: Int, val label: Int) { NOTES("home", R.drawable.ic_note, R.string.notes_tab), FOLDERS("folders", R.drawable.ic_folder, R.string.folders), TODO("todo", R.drawable.ic_check, R.string.todo), SETTINGS("settings", R.drawable.ic_settings, R.string.settings) }

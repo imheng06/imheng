@@ -4,7 +4,7 @@ One Android module with one activity (plus small ones for sharing into the app a
 optional server in `cloud/`. Dependencies in the app point one way:
 
 ```
-ui/        Compose screens and their ViewModels
+ui/        Compose screens and their ViewModels; ui/theme/Glass.kt draws the glass, ui/common/Panes.kt has the glass controls
   data/    NoteRepository, FolderRepository, SettingsStore    the only way to the notes
     data/db   Room        data/files   AttachmentStore        security/   Vault
 backup/  importer/  cloud/  media/  quick/     features that talk to the repositories
@@ -87,5 +87,5 @@ Android's job scheduler runs the sync when there is a connection.
 
 ChatGPT and Claude talk to the server, not to the phone, with the Model Context Protocol and OAuth 2.1. A tool's
 change, its undo record and its line in the activity list are written in one transaction. Large changes are stored
-as a request until the phone allows them. The questions inside MyNotes run on the server too, because an AI key in
+as a request until the phone allows them. The questions inside the app run on the server too, because an AI key in
 an app can be read by anybody who has the app. Set-up, limits and costs: [CLOUD.md](CLOUD.md).

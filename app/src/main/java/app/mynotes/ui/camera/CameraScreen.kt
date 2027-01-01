@@ -234,7 +234,7 @@ private fun Photos(noteId: String, receipt: Boolean, back: () -> Unit) {
 }
 
 private fun AppContainer.toGallery(f: File, name: String) = runCatching {
-    val r = app.contentResolver; val v = android.content.ContentValues().apply { put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "$name.jpg"); put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg"); put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/MyNotes"); put(android.provider.MediaStore.Images.Media.IS_PENDING, 1) }
+    val r = app.contentResolver; val v = android.content.ContentValues().apply { put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "$name.jpg"); put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg"); put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Jarvis Note"); put(android.provider.MediaStore.Images.Media.IS_PENDING, 1) }
     val u = r.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)!!; r.openOutputStream(u)!!.use { o -> f.inputStream().use { it.copyTo(o) } }; v.clear(); v.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0); r.update(u, v, null, null)
 }
 

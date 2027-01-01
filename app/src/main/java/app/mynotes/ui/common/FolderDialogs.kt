@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -30,11 +29,9 @@ import androidx.emoji2.emojipicker.EmojiPickerView
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Checkbox
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,6 +60,16 @@ import app.mynotes.data.FolderTree
 import app.mynotes.data.db.FolderEntity
 import app.mynotes.ui.theme.FOLDER_COLORS
 import app.mynotes.ui.theme.folderColor
+import androidx.compose.material3.BottomSheetDefaults
+import app.mynotes.ui.theme.glass
+import app.mynotes.ui.theme.folderPaint
+import app.mynotes.ui.theme.LocalGlass
+import app.mynotes.ui.theme.danger
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 
 /** The emoji of a folder or, without one, the folder symbol in its colour. */
 @Composable
@@ -106,11 +113,12 @@ fun FolderDialog(folder: FolderEntity?, dismiss: () -> Unit, save: (name: String
                     FolderIcon(icon, color, false); Text(stringResource(if (icon.isEmpty()) R.string.add_icon else R.string.change_icon), style = MaterialTheme.typography.bodyLarge)
                 }
                 val label = stringResource(R.string.color)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Glass has no colours; the one chosen before is kept for the plain look.
+                if (LocalGlass.current == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     repeat(FOLDER_COLORS) { i ->
                         Box(Modifier.size(48.dp).clip(CircleShape).selectable(i == color, role = Role.RadioButton) { color = i }.semantics { contentDescription = "$label ${i + 1}" }, Alignment.Center) {
                             Box(Modifier.size(if (i == color) 38.dp else 0.dp).border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape))
-                            Box(Modifier.size(28.dp).background(folderColor(i), CircleShape))
+                            Box(Modifier.size(28.dp).background(folderPaint(i), CircleShape))
                         }
                     }
                 }
@@ -126,7 +134,7 @@ fun DeleteFolderDialog(folder: FolderEntity, tree: FolderTree, notes: Int, dismi
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(stringResource(R.string.delete_folder_title, folder.name)) },
-        confirmButton = { TextButton({ dismiss(); delete(target) }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.delete)) } },
+        confirmButton = { TextButton({ dismiss(); delete(target) }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.danger)) { Text(stringResource(R.string.delete)) } },
         dismissButton = { TextButton(dismiss) { Text(stringResource(R.string.cancel)) } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -147,7 +155,14 @@ fun DeleteFolderDialog(folder: FolderEntity, tree: FolderTree, notes: Int, dismi
 
 
 @Composable
-fun Sheet(close: () -> Unit, full: Boolean = false, content: @Composable ColumnScope.() -> Unit) = ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = full), containerColor = MaterialTheme.colorScheme.surfaceContainerLow) { Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) { content() } }
+fun Sheet(close: () -> Unit, full: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    // The glass belongs to what moves, not to the window around it: one pane behind the handle and one behind the rest, without a seam.
+    val shape = BottomSheetDefaults.ExpandedShape; val edges = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+    ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = full), containerColor = MaterialTheme.colorScheme.surfaceContainerLow.clear, contentWindowInsets = { WindowInsets(0) },
+        dragHandle = { Box(Modifier.fillMaxWidth().glass(shape, 1f, last = false), Alignment.Center) { BottomSheetDefaults.DragHandle() } }) {
+        Column(Modifier.fillMaxWidth().glass(shape, 1f, first = false, last = false).windowInsetsPadding(edges).padding(bottom = 12.dp)) { content() }
+    }
+}
 
 /** All folders, or a choice of them. The answer is null for all; "" stands for notes without a folder. */
 @Composable

@@ -13,9 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import app.mynotes.ui.common.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
+import app.mynotes.ui.common.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -59,6 +59,7 @@ import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
+import app.mynotes.ui.theme.danger
 
 /** Accounts with what is in them, categories, what repeats, and the ways out of the app. */
 @Composable
@@ -129,7 +130,7 @@ private fun NameDialog(n: MoneyName?, type: Int, names: Names, balances: List<Ba
         // A name that came with the app keeps following the language until it is really changed.
         if (n == null || name.trim() != shown || icon != n.icon) vm.saveName(n?.id, type, if (n != null && n.name.isEmpty() && name.trim() == shown) "" else name, icon)
         if (n != null && now != null) vm.setBalance(n.id, c, now, balances.firstOrNull { it.currency == c.name }?.amount ?: 0); dismiss()
-    }, enabled = good) { Text(stringResource(R.string.save)) } }, dismissButton = { Row { if (n != null && !n.hidden) TextButton({ removing = true }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.remove)) }; TextButton(dismiss) { Text(stringResource(R.string.cancel)) } } },
+    }, enabled = good) { Text(stringResource(R.string.save)) } }, dismissButton = { Row { if (n != null && !n.hidden) TextButton({ removing = true }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.danger)) { Text(stringResource(R.string.remove)) }; TextButton(dismiss) { Text(stringResource(R.string.cancel)) } } },
         title = { Text(if (n != null) shown else stringResource(if (type == MoneyName.ACCOUNT) R.string.money_new_account else R.string.money_new_category)) }, text = { Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth().clickable { picking = true }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Emoji(icon); Text(stringResource(R.string.change_icon), style = MaterialTheme.typography.bodyLarge) }
             OutlinedTextField(name, { name = it.take(40) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.money_name)) }, singleLine = true, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences))

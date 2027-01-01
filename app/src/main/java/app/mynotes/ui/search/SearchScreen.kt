@@ -20,7 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
+import app.mynotes.ui.common.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,7 +47,7 @@ import app.mynotes.data.NoteItem
 import app.mynotes.domain.FileKind
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
+import app.mynotes.ui.common.FilterChip
 import app.mynotes.data.SearchResult
 import app.mynotes.data.db.FolderEntity
 import app.mynotes.domain.SearchText
@@ -65,6 +65,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.shape.CircleShape
+import app.mynotes.ui.theme.glass
 
 data class SearchUi(val query: String = "", val results: List<SearchResult> = emptyList(), val folders: List<FolderEntity> = emptyList(), val tree: FolderTree = FolderTree(emptyList()), val recent: List<String> = emptyList(), val titles: List<String> = emptyList(), val hiddenPrivate: Boolean = false, val filter: SearchFilter? = null)
 
@@ -111,7 +113,7 @@ fun SearchScreen(vm: SearchViewModel, back: () -> Unit, openNote: (String) -> Un
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 title = {
                     TextField(
-                        q, vm::set, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true, placeholder = { Text(stringResource(R.string.search_hint)) }, textStyle = MaterialTheme.typography.bodyLarge,
+                        q, vm::set, Modifier.fillMaxWidth().glass(CircleShape, 0.3f).focusRequester(focus), singleLine = true, placeholder = { Text(stringResource(R.string.search_hint)) }, textStyle = MaterialTheme.typography.bodyLarge,
                         colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions { vm.remember(); keyboard?.hide() },
                     )

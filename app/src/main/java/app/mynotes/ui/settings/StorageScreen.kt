@@ -45,8 +45,9 @@ import app.mynotes.ui.common.SettingRow
 import app.mynotes.ui.common.fileSize
 import app.mynotes.ui.editor.KhmerModel
 import app.mynotes.ui.home.kindNames
-import app.mynotes.ui.theme.folderColor
+import app.mynotes.ui.theme.chartColor
 import kotlinx.coroutines.launch
+import app.mynotes.ui.theme.danger
 
 /** What takes space, and the ways to get some back. */
 @Composable
@@ -65,7 +66,7 @@ fun StorageScreen(back: () -> Unit, go: (String) -> Unit) = ScrollPage(stringRes
     Text(stringResource(R.string.storage_of, fileSize(u.total)), style = MaterialTheme.typography.headlineSmall)
     Body(stringResource(R.string.storage_free_n, fileSize(u.free)))
     if (u.low) Text(stringResource(R.string.storage_low), Modifier.padding(top = 8.dp), MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-    @Composable fun tint(i: Int) = if (i < 0) MaterialTheme.colorScheme.outline else folderColor(i)
+    @Composable fun tint(i: Int) = if (i < 0) MaterialTheme.colorScheme.outline else chartColor(i)
     Row(Modifier.fillMaxWidth().padding(vertical = 14.dp).height(14.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), Arrangement.spacedBy(1.dp)) {
         parts.filter { it.second > u.total / 200 }.forEach { (_, b, i) -> Box(Modifier.weight(b.toFloat()).fillMaxHeight().background(tint(i))) }
     }
@@ -87,7 +88,7 @@ fun StorageScreen(back: () -> Unit, go: (String) -> Unit) = ScrollPage(stringRes
     Spacer(Modifier.height(16.dp))
     Group {
         SettingRow(stringResource(R.string.khmer_model), R.drawable.ic_mic, stringResource(R.string.khmer_model_body))
-        Column(Modifier.padding(16.dp, 0.dp, 16.dp, 12.dp)) { if (model is Speech.Model.Ready) TextButton({ confirm = true }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) } else KhmerModel(model) {} }
+        Column(Modifier.padding(16.dp, 0.dp, 16.dp, 12.dp)) { if (model is Speech.Model.Ready) TextButton({ confirm = true }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.danger) } else KhmerModel(model) {} }
     }
     Body(stringResource(R.string.storage_never), Modifier.padding(vertical = 16.dp))
     if (confirm) ConfirmDialog(stringResource(R.string.khmer_model), stringResource(R.string.khmer_model_body), stringResource(R.string.delete), dismiss = { confirm = false }) { confirm = false; c.speech.deleteModel(); round++ }

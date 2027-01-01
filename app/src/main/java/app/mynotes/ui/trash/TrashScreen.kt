@@ -38,6 +38,8 @@ import app.mynotes.ui.common.EmptyState
 import app.mynotes.ui.common.LocalSnackbar
 import app.mynotes.ui.common.Page
 import kotlinx.coroutines.launch
+import app.mynotes.ui.theme.danger
+import app.mynotes.ui.common.Pane
 
 @Composable
 fun TrashScreen(back: () -> Unit) {
@@ -48,20 +50,20 @@ fun TrashScreen(back: () -> Unit) {
     val snackbar = LocalSnackbar.current
     val res = LocalResources.current
     val l = notes
-    Page(stringResource(R.string.trash), back, { if (!l.isNullOrEmpty()) BarButton(R.drawable.ic_trash, R.string.empty_trash, tint = MaterialTheme.colorScheme.error) { confirm = "" } }) { pad ->
+    Page(stringResource(R.string.trash), back, { if (!l.isNullOrEmpty()) BarButton(R.drawable.ic_trash, R.string.empty_trash, tint = MaterialTheme.colorScheme.danger) { confirm = "" } }) { pad ->
         if (l == null) return@Page
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, pad.calculateTopPadding(), 16.dp, pad.calculateBottomPadding() + 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { Body(stringResource(R.string.trash_info), Modifier.padding(4.dp)) }
             if (l.isEmpty()) item { EmptyState(R.drawable.ic_trash, stringResource(R.string.trash_empty), modifier = Modifier.padding(top = 48.dp)) }
             items(l, { it.id }) { n ->
-                Surface(Modifier.fillMaxWidth().animateItem(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Pane(Modifier.animateItem().fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow) {
                     Column(Modifier.padding(16.dp, 12.dp, 8.dp, 4.dp)) {
                         Text(n.heading.ifBlank { stringResource(if (n.locked) R.string.locked_note else R.string.untitled) }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
                         if (n.preview.isNotBlank()) Text(n.preview.replace('\n', ' '), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             val left = (NoteRepository.TRASH_DAYS - (System.currentTimeMillis() - (n.deletedAt ?: 0)) / NoteRepository.DAY).toInt().coerceAtLeast(0)
                             Text(pluralStringResource(R.plurals.days_left, left, left), Modifier.weight(1f), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                            TextButton({ confirm = n.id }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
+                            TextButton({ confirm = n.id }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.danger) }
                             TextButton({ scope.launch { c.notes.restore(listOf(n.id)); snackbar.showSnackbar(res.getString(R.string.restored)) } }) { Text(stringResource(R.string.restore)) }
                         }
                     }

@@ -37,6 +37,7 @@ import app.mynotes.ui.common.AppIcon
 import app.mynotes.ui.common.LocalSnackbar
 import app.mynotes.ui.common.activity
 import app.mynotes.ui.theme.MyNotesTheme
+import app.mynotes.ui.theme.water
 import kotlinx.coroutines.launch
 
 /** Theme, messages and the lock screen, shared by all activities. */
@@ -54,9 +55,9 @@ fun AppFrame(content: @Composable () -> Unit) {
         WindowCompat.getInsetsController(activity.window, activity.window.decorView).run { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
         if (secret) activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
-    MyNotesTheme(s.theme, s.fontScale, s.phoneFont, s.black, s.accent) {
+    MyNotesTheme(s.theme, s.fontScale, s.phoneFont, s.black, s.accent, s.glass) {
         CompositionLocalProvider(LocalSnackbar provides remember { SnackbarHostState() }) {
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Surface(Modifier.fillMaxSize().water(), color = MaterialTheme.colorScheme.background) {
                 when (locked) { null -> {}; true -> LockScreen(); false -> content() }
             }
         }
